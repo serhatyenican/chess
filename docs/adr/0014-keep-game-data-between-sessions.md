@@ -36,13 +36,25 @@ Option 1: a gp3 EBS disk of 1 GiB, encrypted, in a fixed availability zone (`eu-
 same availability zone, and attaches it with `stop_instance_before_detaching`, so the server is shut down before the
 disk is detached. The boot script mounts the disk at `/data`, and Postgres keeps its data folder at `/data/postgres`.
 
-This supersedes the "throwaway data" part of ADR 0013.
+The database password lives as long as the data. Postgres reads `POSTGRES_PASSWORD` only when it initializes an
+empty data folder and keeps the password inside the data from then on, so a new password per session (as ADR 0013
+planned) would lock the app out of the kept data from the second session on. Instead, `infra/terraform/account/`
+generates it once with `random_password` and stores it in SSM Parameter Store as a `SecureString` (free, encrypted
+with AWS's default key). The session's boot script reads it with the server's instance role, which may read only
+that parameter, and writes it to the server's `.env`. So the password is in neither the boot script (which anyone
+who can read EC2 settings can see) nor the session's Terraform state: only in `account/`'s local state, in SSM and
+on the server.
+
+This supersedes two parts of ADR 0013: the throwaway data, and a database password generated for each session.
 
 ## Consequences
 - A game can be resumed via its link in any later session, as v1 promises. `destroy.sh` leaves the disk and the
   budget alert, and only the disk costs money (about $0.10 per month).
-- The disk is detached only after the server has stopped, so Docker stops Postgres cleanly and its files are never
-  cut off mid-write. Destroying a session takes a little longer because of it.
+- The disk is detached only after the server has stopped, so Postgres is stopped before its disk goes away, never
+  the other way round. Destroying a session takes a little longer because of it.
+- Docker gives a container 10 seconds after the stop signal before it kills it, so `compose.prod.yml` gives Postgres
+  a longer grace period (`stop_grace_period`). If Postgres is killed anyway, its write-ahead log brings the data back
+  to the last committed transaction at the next start: an unclean stop costs a slower start, not games.
 - The server is tied to the disk's availability zone. If that zone has no `t3.small` capacity, a session can't start
   there until the disk is moved (via a snapshot).
 - The disk is the only copy of the data. EBS keeps it redundant within its availability zone, but that isn't a
@@ -55,4 +67,5 @@ This supersedes the "throwaway data" part of ADR 0013.
   of real data when they change existing rows.
 - Deleting the data is a deliberate step: remove `prevent_destroy`, then run `terraform destroy` in
   `infra/terraform/account/`. The README's "Run on AWS" section describes it (#123).
+- Changing the database password now means changing it inside Postgres too (`ALTER ROLE`), not only in SSM.
 - Moving to RDS later (see ADR 0013) stays possible: dump the database from the disk and restore it into RDS.
