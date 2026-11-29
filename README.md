@@ -66,6 +66,20 @@ throwaway Testcontainers Postgres (Docker must still be running; games are lost 
 
 The API documentation is at http://localhost:8080/swagger-ui.html, where you can also try the calls.
 
+### Run the backend as a Docker image
+
+The `Dockerfile` packages the backend with its Java runtime, the way the server runs it. To try the image locally
+instead of step 2, against the Postgres from step 1:
+
+```bash
+docker build -t chess .
+docker run --rm --env-file .env -e POSTGRES_HOST=host.docker.internal -p 8080:8080 chess
+```
+
+Inside the container, `localhost` is the container itself, so `POSTGRES_HOST=host.docker.internal` points the app at
+your machine's Postgres. `docker ps` shows the container as `healthy` once `/actuator/health` answers `UP`.
+On Apple Silicon this builds an ARM image; the x86 image for the server will come from CI.
+
 ## Tests
 
 - Backend: `./gradlew test`. The tests start their own throwaway Postgres with
