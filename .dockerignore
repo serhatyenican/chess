@@ -1,0 +1,10 @@
+# Keep the build context small and free of secrets: the Dockerfile needs only the Gradle files and src/main.
+.env
+.git
+.gradle
+.idea
+build
+docs
+frontend
+infra
+*.iml
