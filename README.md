@@ -78,7 +78,8 @@ docker run --rm --env-file .env -e POSTGRES_HOST=host.docker.internal -p 8080:80
 
 Inside the container, `localhost` is the container itself, so `POSTGRES_HOST=host.docker.internal` points the app at
 your machine's Postgres. `docker ps` shows the container as `healthy` once `/actuator/health` answers `UP`.
-On Apple Silicon this builds an ARM image; the x86 image for the server will come from CI.
+On Apple Silicon this builds an ARM image. The x86 image for the server is built by CI on every push to `main` and
+published as `ghcr.io/serhatyenican/chess`, tagged with the commit sha and `latest`.
 
 ## Tests
 
