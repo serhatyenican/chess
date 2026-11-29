@@ -5,13 +5,13 @@
 FROM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 
-# The wrapper and build files first, then the sources: Docker reuses these layers while only the code changes.
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
 COPY src/main src/main
 
-# Tests are CI's job. The cache mount keeps Gradle's downloads (the wrapper distribution and the dependencies) between
-# builds on the same machine; it is not part of the image.
+# Tests are CI's job. This step runs again whenever the code changes. What saves the downloads (the Gradle
+# distribution and the dependencies) is the cache mount: it keeps Gradle's folder between builds on the same machine,
+# and is not part of the image. A fresh machine, such as a CI runner, starts with an empty cache.
 RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon bootJar
 
 # Split the jar into layers (dependencies, Spring Boot's loader, our code), so a code change only changes the last
@@ -45,5 +45,8 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=3 \
     CMD curl --fail --silent http://localhost:8080/actuator/health || exit 1
 
 # The heap may use up to half the memory the container sees (the JVM's default is a quarter). On the server's 2 GB
-# (ADR 0013) that leaves about 1 GB for the JVM's own memory, Postgres and the system. Set here, so it's easy to tune.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50", "-jar", "application.jar"]
+# (ADR 0013) that leaves about 1 GB for the JVM's own memory, Postgres and the system. An environment variable rather
+# than a flag in ENTRYPOINT, so it can be tuned without a new image (`-e JDK_JAVA_OPTIONS=...` or Compose's
+# `environment`): options on the java command line would always win over it.
+ENV JDK_JAVA_OPTIONS="-XX:MaxRAMPercentage=50"
+ENTRYPOINT ["java", "-jar", "application.jar"]
