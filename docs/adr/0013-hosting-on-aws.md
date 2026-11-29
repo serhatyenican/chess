@@ -6,8 +6,8 @@
 ## Context
 v1 runs only on a laptop. In v2 two people play from different devices, often a phone, so the server must be
 reachable from the internet, over HTTPS (phones and browsers expect it, and some browser features, such as copying
-a link to the clipboard, work only on secure pages). The app is a learning project with no users yet: it runs for a test session of an hour or two and is
-then switched off. What matters:
+a link to the clipboard, work only on secure pages). The app is a learning project with no users yet: it runs for
+a test session of an hour or two and is then switched off. What matters:
 - **Cost**: close to nothing while nothing runs, a few cents per hour while it does.
 - **Fits the app as it is**: a Spring Boot app with a PostgreSQL database (ADR 0005), and from v2 · M3 long-lived
   WebSocket connections with STOMP (ADR 0003). The server keeps the STOMP subscriptions in memory.
@@ -26,9 +26,9 @@ Where the app runs:
 3. **ECS on EC2**: ECS's deployment model on our own instance. All of option 2's ECS setup, plus the instance to
    manage, for a single container we can start with Compose.
 4. **Lambda with API Gateway**: pay per request, nothing to run. It doesn't fit the app: a Lambda runs per request
-   and can't keep a connection open, so it can't hold STOMP subscriptions in memory. WebSockets via API Gateway would need a different
-   design (connection ids stored in a database, a function per message), and Spring Boot's start-up time makes
-   cold starts slow.
+   and can't keep a connection open, so it can't hold STOMP subscriptions in memory. WebSockets via API Gateway
+   would need a different design (connection ids stored in a database, a function per message), and Spring Boot's
+   start-up time makes cold starts slow.
 
 Where the data lives:
 1. **Postgres in Docker on the same server**: no extra cost, the same image as locally. The data lives on the
