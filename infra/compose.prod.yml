@@ -1,0 +1,45 @@
+# Runs the app and Postgres on the server (ADR 0013): docker compose -f infra/compose.prod.yml up -d
+# The values come from an .env file next to this file (Compose reads it from the project folder, infra/), written on
+# the server by its boot script (#121) and never committed. ${VAR:?} stops Compose with an error if a value is
+# missing, instead of starting Postgres without a password.
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # Docker otherwise kills a container 10 seconds after the stop signal, which can cut off Postgres's shutdown
+    # (ADR 0014).
+    stop_grace_period: 60s
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    volumes:
+      # On the server, the data disk that outlives a session (ADR 0014, #128). A local test sets POSTGRES_DATA_DIR to
+      # a folder of its own: without it, Docker can't create /data on a laptop and Compose stops.
+      - ${POSTGRES_DATA_DIR:-/data/postgres}:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    # No ports: only the app reaches Postgres, over Compose's network.
+
+  app:
+    image: ghcr.io/serhatyenican/chess:${IMAGE_TAG:-latest}
+    # The image is built for x86 only, like the server (ADR 0013). On an ARM laptop Docker emulates it.
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Compose's network finds the other service by its name.
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      # application.yaml logs every SQL statement for local development; not on the server.
+      SPRING_JPA_SHOW_SQL: "false"
+    # The image's HEALTHCHECK checks /actuator/health. The security group lets only CloudFront reach this port (#121).
+    ports:
+      - "8080:8080"
