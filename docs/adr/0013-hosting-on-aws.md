@@ -1,6 +1,6 @@
 # 0013. Host test sessions on AWS: one EC2 server with Docker Compose, the frontend on S3 and CloudFront
 
-- Status: Accepted
+- Status: Accepted; the throwaway game data is replaced by [0014](0014-keep-game-data-between-sessions.md)
 - Date: 2026-11-29
 
 ## Context
