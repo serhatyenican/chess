@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.srt.chess.TestcontainersConfiguration;
+import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,9 +45,22 @@ class GameRepositoryTests {
 
         assertThat(game.id()).isNotNull();
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
+        assertThat(game.mode()).isEqualTo(GameMode.SOLO);
         assertThat(game.winner()).isEmpty();
         assertThat(game.fen()).isEqualTo(Fen.STARTING_POSITION);
         assertThat(game.moves()).isEmpty();
+        assertThat(game.players()).isEmpty();
+    }
+
+    @Test
+    void newFriendGameIsInProgressWithoutPlayers() {
+        Game game = Game.startFriendGame();
+
+        assertThat(game.id()).isNotNull();
+        assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
+        assertThat(game.mode()).isEqualTo(GameMode.FRIEND);
+        assertThat(game.fen()).isEqualTo(Fen.STARTING_POSITION);
+        assertThat(game.players()).isEmpty();
     }
 
     @Test
@@ -70,6 +84,8 @@ class GameRepositoryTests {
 
         assertThat(loaded).isNotSameAs(game);
         assertThat(loaded.status()).isEqualTo(GameStatus.IN_PROGRESS);
+        assertThat(loaded.mode()).isEqualTo(GameMode.SOLO);
+        assertThat(loaded.players()).isEmpty();
         assertThat(loaded.winner()).isEmpty();
         assertThat(loaded.fen()).isEqualTo(Fen.STARTING_POSITION);
         assertThat(loaded.createdAt()).isNotNull();
@@ -80,6 +96,51 @@ class GameRepositoryTests {
                         tuple(1, Move.of("e2e4")),
                         tuple(2, Move.of("e7e5")));
         assertThat(loaded.moves()).allSatisfy(move -> assertThat(move.playedAt()).isNotNull());
+    }
+
+    @Test
+    void loadsASavedFriendGameWithItsPlayers() {
+        Game game = Game.startFriendGame();
+        game.addPlayer(Color.WHITE, "white-hash");
+        game.addPlayer(Color.BLACK, "black-hash");
+        gameRepository.saveAndFlush(game);
+        entityManager.clear();
+
+        Game loaded = gameRepository.findById(game.id()).orElseThrow();
+
+        assertThat(loaded.mode()).isEqualTo(GameMode.FRIEND);
+        assertThat(loaded.players())
+                .extracting(Player::color, Player::tokenHash)
+                .containsExactlyInAnyOrder(
+                        tuple(Color.WHITE, "white-hash"),
+                        tuple(Color.BLACK, "black-hash"));
+        assertThat(loaded.players()).allSatisfy(player -> assertThat(player.joinedAt()).isNotNull());
+    }
+
+    @Test
+    void rejectsASecondPlayerOfTheSameColor() {
+        Game game = Game.startFriendGame();
+        game.addPlayer(Color.WHITE, "first-hash");
+        gameRepository.saveAndFlush(game);
+
+        // The same race as two people pressing "Join" at once: both see the color free, only one may get it.
+        game.addPlayer(Color.WHITE, "second-hash");
+        assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .rootCause().hasMessageContaining("players_one_per_color");
+    }
+
+    @Test
+    void rejectsTheSameTokenHashForTwoPlayers() {
+        Game first = Game.startFriendGame();
+        first.addPlayer(Color.WHITE, "same-hash");
+        gameRepository.saveAndFlush(first);
+
+        Game second = Game.startFriendGame();
+        second.addPlayer(Color.BLACK, "same-hash");
+        assertThatThrownBy(() -> gameRepository.saveAndFlush(second))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .rootCause().hasMessageContaining("players_token_hash_unique");
     }
 
     @Test
@@ -186,6 +247,37 @@ class GameRepositoryTests {
                 "update games set status = ?2, winner = ?3 where id = ?1", game.id(), status, winner))
                 .isInstanceOf(PersistenceException.class)
                 .rootCause().hasMessageContaining(constraint);
+    }
+
+    @Test
+    void rejectsAnUnknownMode() {
+        Game game = gameRepository.saveAndFlush(Game.start());
+
+        assertThatThrownBy(() -> execute("update games set mode = 'BOT' where id = ?1", game.id()))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("games_mode_known");
+    }
+
+    @Test
+    void rejectsAGameWithoutAMode() {
+        // The migration's default is only for the games stored before it, so a new game must set its mode.
+        assertThatThrownBy(() -> execute(
+                "insert into games (id, status, fen, version, created_at, updated_at) "
+                        + "values (?1, 'IN_PROGRESS', ?2, 0, now(), now())",
+                UUID.randomUUID(), Fen.STARTING_POSITION))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("\"mode\"");
+    }
+
+    @Test
+    void rejectsAPlayerWithAnUnknownColor() {
+        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+
+        assertThatThrownBy(() -> execute(
+                "insert into players (game_id, color, token_hash, joined_at) values (?1, 'GREEN', 'hash', now())",
+                game.id()))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("players_color_known");
     }
 
     @ParameterizedTest
