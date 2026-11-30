@@ -67,6 +67,9 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
         registry.enableSimpleBroker("/topic")
                 .setHeartbeatValue(HEARTBEAT)
                 .setTaskScheduler(messageBrokerTaskScheduler);
+        // Messages to one connection leave in the order they were sent, not in parallel: a later presence must not be
+        // overtaken by an earlier one (see PresenceInterceptor).
+        registry.setPreservePublishOrder(true);
     }
 
     @Override

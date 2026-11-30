@@ -100,7 +100,14 @@ class PresenceInterceptor implements ExecutorChannelInterceptor {
         gameIdOf(destination, GameBroadcaster.PRESENCE_SUFFIX).ifPresent(this::sendPresence);
     }
 
-    private void sendPresence(UUID gameId) {
+    /**
+     * Reads the game's presence and sends it in one step, under this object's lock. Presence messages carry no
+     * version, so the last one to arrive wins. Without the lock, two players' connections, handled on two threads,
+     * could each read the presence and then send it in the other order, and an older presence would win. Sending in
+     * order is not enough on its own: the broker also keeps the order per connection ({@code setPreservePublishOrder}
+     * in {@link WebSocketConfiguration}). Calls are rare and short, so one lock for all games is fine.
+     */
+    private synchronized void sendPresence(UUID gameId) {
         gameBroadcaster.sendPresence(gameId, presenceTracker.presence(gameId));
     }
 
