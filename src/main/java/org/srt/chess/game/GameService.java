@@ -1,10 +1,12 @@
 package org.srt.chess.game;
 
+import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Move;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.util.random.RandomGenerator;
 
 /**
  * The game logic between the API and the engine. It knows nothing about HTTP, so the STOMP handlers of v2 can use it
@@ -19,15 +21,30 @@ class GameService {
 
     private final GameRepository gameRepository;
 
-    GameService(GameRepository gameRepository) {
+    private final RandomGenerator colorRandom;
+
+    GameService(GameRepository gameRepository, RandomGenerator colorRandom) {
         this.gameRepository = gameRepository;
+        this.colorRandom = colorRandom;
     }
 
     /**
-     * Starts a game in the starting position and saves it.
+     * Starts a game of this mode in the starting position and saves it. In a friend game the caller becomes its
+     * first player, with a random color, and the answer carries their token.
      */
-    GameResponse start() {
-        return GameResponse.of(gameRepository.save(Game.start()));
+    GameResponse start(GameMode mode) {
+        return switch (mode) {
+            case SOLO -> GameResponse.of(gameRepository.save(Game.start()));
+            case FRIEND -> startFriendGame();
+        };
+    }
+
+    private GameResponse startFriendGame() {
+        Color color = colorRandom.nextBoolean() ? Color.WHITE : Color.BLACK;
+        PlayerToken token = PlayerToken.generate();
+        Game game = Game.startFriendGame();
+        game.addPlayer(color, token.hash());
+        return GameResponse.forNewPlayer(gameRepository.save(game), color, token);
     }
 
     /**

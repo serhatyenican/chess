@@ -11,8 +11,12 @@ export const NEW_GAME: Game = {
   sideToMove: 'WHITE',
   check: false,
   status: 'IN_PROGRESS',
+  mode: 'SOLO',
+  waitingForOpponent: false,
   winner: null,
   legalMoves: ['e2e4', 'g1f3'],
+  yourColor: null,
+  playerToken: null,
 }
 
 /** After 1. e4 f6 2. Qh5+, as the API answered it: Black is in check, and g7g6 is the only way out. */

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -31,7 +32,7 @@ import java.util.UUID;
  * requests as 400 by itself: an id that is not a UUID, a missing body, or a blank {@code move}.
  * <p>
  * The OpenAPI annotations (ADR 0012) add only what springdoc can't see in the code: the 201 and {@code Location} of
- * {@link #start()}, and the error answers, which come from the exception handler.
+ * {@link #start}, and the error answers, which come from the exception handler.
  */
 @Tag(name = "Games", description = "Start a game, open it again, play moves, leave it")
 @RestController
@@ -48,15 +49,22 @@ class GameController {
 
     /**
      * Starts a game. Answers 201 with the game, and its URL in the {@code Location} header.
+     * <p>
+     * The body is optional, so the v1 frontend, which sends none, still starts a solo game. For
+     * {@code {"mode": "FRIEND"}} the answer also carries the creator's color and token (ADR 0015).
      */
-    @Operation(summary = "Start a game")
+    @Operation(summary = "Start a game", description = "Without a body, starts a solo game. With "
+            + "`{\"mode\": \"FRIEND\"}`, the caller becomes the first player and gets `yourColor` and `playerToken`.")
     @ApiResponse(responseCode = "201", description = "The new game",
             headers = @Header(name = "Location", description = "The game's URL",
                     schema = @Schema(type = "string", format = "uri")),
             content = @Content(schema = @Schema(implementation = GameResponse.class)))
+    @ApiResponse(responseCode = "400", description = "An unknown mode, or another field in the body",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping
-    ResponseEntity<GameResponse> start() {
-        GameResponse game = gameService.start();
+    ResponseEntity<GameResponse> start(@RequestBody(required = false) StartGameRequest request) {
+        GameMode mode = Optional.ofNullable(request).map(StartGameRequest::mode).orElse(GameMode.SOLO);
+        GameResponse game = gameService.start(mode);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(game.id())

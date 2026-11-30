@@ -1,6 +1,8 @@
 package org.srt.chess.game;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.srt.chess.TestcontainersConfiguration;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
@@ -47,8 +49,40 @@ class GameApiTests {
         assertThat(game.sideToMove()).isEqualTo(Color.WHITE);
         assertThat(game.check()).isFalse();
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
+        assertThat(game.mode()).isEqualTo(GameMode.SOLO);
+        assertThat(game.waitingForOpponent()).isFalse();
         assertThat(game.winner()).isNull();
         assertThat(game.legalMoves()).hasSize(20).contains("e2e4", "g1f3");
+        assertThat(game.yourColor()).isNull();
+        assertThat(game.playerToken()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"mode\": null}", "{\"mode\": \"SOLO\"}"})
+    void startsASoloGameWithoutAMode(String body) {
+        GameResponse game = client.post().uri("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody(GameResponse.class)
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(game).isNotNull();
+        assertThat(game.mode()).isEqualTo(GameMode.SOLO);
+        assertThat(game.playerToken()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"mode\": \"BOT\"}", "{\"opponent\": \"FRIEND\"}"})
+    void rejectsAnUnknownModeOrField(String body) {
+        client.post().uri("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     @Test
@@ -82,7 +116,11 @@ class GameApiTests {
                           "sideToMove": "WHITE",
                           "check": false,
                           "status": "IN_PROGRESS",
-                          "winner": null
+                          "mode": "SOLO",
+                          "waitingForOpponent": false,
+                          "winner": null,
+                          "yourColor": null,
+                          "playerToken": null
                         }
                         """)
                 .jsonPath("$.id").isNotEmpty()

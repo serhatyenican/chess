@@ -1,6 +1,8 @@
 package org.srt.chess;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -57,15 +59,35 @@ class OpenApiDocsTests {
     }
 
     @Test
-    void marksEveryFieldOfTheGameAsRequiredAndTheWinnerAsNullable() {
+    void marksEveryFieldOfTheGameAsRequired() {
         client.get().uri("/v3/api-docs")
                 .exchange()
                 .expectBody()
                 .jsonPath("$.components.schemas.GameResponse.required").value((List<String> required) ->
                         assertThat(required).containsExactlyInAnyOrder(
-                                "id", "fen", "sideToMove", "check", "status", "winner", "legalMoves"))
-                .jsonPath("$.components.schemas.GameResponse.properties.winner.type").value((List<String> types) ->
-                        assertThat(types).containsExactlyInAnyOrder("string", "null"));
+                                "id", "fen", "sideToMove", "check", "status", "mode", "waitingForOpponent", "winner",
+                                "legalMoves", "yourColor", "playerToken"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"winner", "yourColor", "playerToken"})
+    void marksTheFieldsOfTheGameThatCanBeNullAsNullable(String field) {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.components.schemas.GameResponse.properties." + field + ".type")
+                .value((List<String> types) -> assertThat(types).containsExactlyInAnyOrder("string", "null"));
+    }
+
+    @Test
+    void makesTheBodyForStartingAGameOptional() {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                // A request body without "required" is optional in OpenAPI, so the generated type makes it optional.
+                .jsonPath("$.paths['/api/games'].post.requestBody").exists()
+                .jsonPath("$.paths['/api/games'].post.requestBody.required").doesNotExist()
+                .jsonPath("$.components.schemas.StartGameRequest.required").doesNotExist();
     }
 
     @Test
