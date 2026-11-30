@@ -27,6 +27,9 @@ See `docs/adr/` for the reasoning behind each choice.
 - Game types, in build order: solo (v1), two players via a shared link (v2), against a bot (v3).
 - No user accounts in the first version: games are joined through a shareable link.
   Accounts and login come in a later phase.
+- Players without accounts (ADR 0015): in a two-player game each player holds a secret token, returned once when
+  they create or join the game and sent as `Authorization: Bearer`. The server stores only its SHA-256 hash, in a
+  `players` table (game, color, token hash). Anyone with the link but no token watches. Solo games have no players.
 - The server is the authority on chess rules and validates every move.
 - REST endpoints handle the game lifecycle and moves; from v2, WebSockets push moves to the opponent.
 - REST API style (ADR 0010): plural resource nouns (`/api/games`), moves nested under their game
