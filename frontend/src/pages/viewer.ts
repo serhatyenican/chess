@@ -1,0 +1,54 @@
+import type { Color, Game } from '../api/game'
+
+/**
+ * Who is looking at a game, which decides what the game page offers them (ADR 0015). One case per situation, so the
+ * page can't mix them up, e.g. show a Join button to a player.
+ *
+ * It comes from the game alone: the API client sends this browser's token with every request for the game, and the
+ * server answers with `yourColor` when the token belongs to one of its players.
+ */
+export type Viewer =
+  /** A solo game: anyone with the link moves both sides, as in v1. */
+  | { kind: 'solo' }
+  /** One of the two players of a friend game. */
+  | { kind: 'player'; color: Color }
+  /** Someone without a token for a friend game that still waits for its second player. */
+  | { kind: 'canJoin' }
+  /** Someone without a token for a friend game that is full or has ended: they can only watch. */
+  | { kind: 'watcher' }
+
+export function viewerOf(game: Game): Viewer {
+  if (game.mode === 'SOLO') {
+    return { kind: 'solo' }
+  }
+  if (game.yourColor) {
+    return { kind: 'player', color: game.yourColor }
+  }
+  if (game.status === 'IN_PROGRESS' && game.waitingForOpponent) {
+    return { kind: 'canJoin' }
+  }
+  return { kind: 'watcher' }
+}
+
+/** The side at the bottom of the board: a player's own, White for everyone else. */
+export function boardSide(viewer: Viewer): Color {
+  return viewer.kind === 'player' ? viewer.color : 'WHITE'
+}
+
+/** Whether the viewer may move now: in a solo game always, in a friend game only a player on their own turn. */
+export function canMoveNow(viewer: Viewer, game: Game): boolean {
+  switch (viewer.kind) {
+    case 'solo':
+      return true
+    case 'player':
+      return viewer.color === game.sideToMove
+    case 'canJoin':
+    case 'watcher':
+      return false
+  }
+}
+
+/** Whether the viewer may leave the game: anyone in a solo game, only the players in a friend game. */
+export function canLeave(viewer: Viewer): boolean {
+  return viewer.kind === 'solo' || viewer.kind === 'player'
+}

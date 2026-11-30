@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/ApiError'
 import type { Color, Game, GameStatus as Status } from '../api/game'
-import { getGame, leaveGame, playMove } from '../api/games'
+import { getGame, joinGame, leaveGame, playMove } from '../api/games'
 import { capturedPieces } from '../chess/capturedPieces'
-import { colorName } from '../chess/colors'
+import { colorName, opponent } from '../chess/colors'
 import CapturedPieces from '../components/CapturedPieces'
 import ConfirmDialog from '../components/ConfirmDialog'
 import GameBoard from '../components/GameBoard'
 import ShareLink from '../components/ShareLink'
 import StartGameButton from '../components/StartGameButton'
+import { boardSide, canLeave, canMoveNow, type Viewer, viewerOf } from './viewer'
 
 /**
  * What the page shows. One type with a case per situation, so impossible mixes such as "loading, but with an error"
@@ -120,19 +121,58 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
     return sendChange(() => leaveGame(game.id))
   }
 
-  const captured = capturedPieces(game.fen)
+  // A 409 here means someone else joined first: the message is shown and the reloaded game makes this a watcher.
+  function handleJoin() {
+    return sendChange(() => joinGame(game.id))
+  }
 
-  // Each side's captures next to its own side of the board: Black's above, White's below (White is at the bottom).
+  // Moves are only pushed live from M3. Until then, loading the game again is how anyone sees the other side's move.
+  function handleReload() {
+    return sendChange(() => getGame(game.id))
+  }
+
+  const viewer = viewerOf(game)
+  const bottom = boardSide(viewer)
+  const top = opponent(bottom)
+  const captured = capturedPieces(game.fen)
+  const inProgress = game.status === 'IN_PROGRESS'
+
+  // Each side's captures next to its own side of the board, so they swap places when the board is turned.
   return (
     <>
-      <GameStatus game={game} />
-      {game.waitingForOpponent && game.yourColor && <WaitingForFriend game={game} yourColor={game.yourColor} />}
+      <GameStatus game={game} viewer={viewer} />
+      {viewer.kind === 'player' && inProgress && <p>You play {colorName(viewer.color)}.</p>}
+      {viewer.kind === 'player' && inProgress && game.waitingForOpponent && <WaitingForFriend game={game} />}
+      {viewer.kind === 'canJoin' && (
+        <p>
+          <button type="button" onClick={handleJoin} disabled={sending}>
+            Join game
+          </button>
+        </p>
+      )}
+      {reloadHint(game, viewer) && (
+        <p>
+          {reloadHint(game, viewer)}{' '}
+          <button type="button" onClick={handleReload} disabled={sending}>
+            Reload
+          </button>
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
-      <CapturedPieces by="BLACK" captures={captured.BLACK} lead={captured.BLACK.points - captured.WHITE.points} />
-      <GameBoard game={game} onMove={handleMove} disabled={sending} />
-      <CapturedPieces by="WHITE" captures={captured.WHITE} lead={captured.WHITE.points - captured.BLACK.points} />
+      <CapturedPieces by={top} captures={captured[top]} lead={captured[top].points - captured[bottom].points} />
+      <GameBoard
+        game={game}
+        onMove={handleMove}
+        disabled={sending || !canMoveNow(viewer, game)}
+        orientation={bottom}
+      />
+      <CapturedPieces
+        by={bottom}
+        captures={captured[bottom]}
+        lead={captured[bottom].points - captured[top].points}
+      />
       {/* Once the game has ended, "New game" next to the result takes this button's place. */}
-      {game.status === 'IN_PROGRESS' && (
+      {inProgress && canLeave(viewer) && (
         <p>
           <button type="button" onClick={() => setConfirmingLeave(true)} disabled={sending}>
             Leave game
@@ -152,35 +192,48 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   )
 }
 
-/**
- * For the creator of a friend game while it waits for the friend: their color and the link to send. Moves are only
- * pushed live from M3, so for now the creator reloads the page to see that the friend has joined.
- */
-function WaitingForFriend({ game, yourColor }: { game: Game; yourColor: Color }) {
+/** For the creator of a friend game while it waits for the friend: the link to send. */
+function WaitingForFriend({ game }: { game: Game }) {
   // Built from the id rather than taken from the address bar, so nothing else in the current URL ends up in the link.
   const url = `${window.location.origin}/games/${encodeURIComponent(game.id)}`
-  return (
-    <div>
-      <p>You play {colorName(yourColor)}.</p>
-      <ShareLink url={url} />
-      <p>Reload this page once your friend has joined.</p>
-    </div>
-  )
+  return <ShareLink url={url} />
+}
+
+/**
+ * When something may have changed on the server that this page can't see yet, says what to reload for. Moves are
+ * only pushed live from M3; until then the page offers a Reload button instead. Nothing to wait for: undefined.
+ */
+function reloadHint(game: Game, viewer: Viewer): string | undefined {
+  if (game.status !== 'IN_PROGRESS') {
+    return undefined
+  }
+  if (viewer.kind === 'player' && game.waitingForOpponent) {
+    return 'Reload once your friend has joined.'
+  }
+  if (viewer.kind === 'player' && viewer.color !== game.sideToMove) {
+    return "Reload to see your opponent's move."
+  }
+  if (viewer.kind === 'watcher') {
+    return 'Reload to see new moves.'
+  }
+  return undefined
 }
 
 /**
  * While the game goes on: whose turn it is, and whether that side is in check, or that a friend game still waits for
- * its second player. Once it has ended: the result, and "New game" of the same kind. The board is locked by then,
- * since a finished game has no legal moves.
+ * its second player. A player reads it as their own or their opponent's turn, a watcher sees that they only watch.
+ * Once it has ended: the result, and "New game" of the same kind. The board is locked by then, since a finished game
+ * has no legal moves.
  */
-function GameStatus({ game }: { game: Game }) {
+function GameStatus({ game, viewer }: { game: Game; viewer: Viewer }) {
   if (game.status === 'IN_PROGRESS' && game.waitingForOpponent) {
-    return <p>{game.yourColor ? 'Waiting for your friend to join' : 'Waiting for a second player to join'}</p>
+    return <p>{viewer.kind === 'player' ? 'Waiting for your friend to join' : 'Waiting for a second player to join'}</p>
   }
   if (game.status === 'IN_PROGRESS') {
     return (
       <p>
-        {colorName(game.sideToMove)} to move{game.check && <strong> · Check</strong>}
+        {turnText(game, viewer)}
+        {game.check && <strong> · Check</strong>}
       </p>
     )
   }
@@ -192,6 +245,18 @@ function GameStatus({ game }: { game: Game }) {
       <StartGameButton mode={game.mode}>New game</StartGameButton>
     </div>
   )
+}
+
+function turnText(game: Game, viewer: Viewer): string {
+  switch (viewer.kind) {
+    case 'player':
+      return viewer.color === game.sideToMove ? 'Your turn' : "Opponent's turn"
+    case 'watcher':
+      return `Watching · ${colorName(game.sideToMove)} to move`
+    case 'solo':
+    case 'canJoin':
+      return `${colorName(game.sideToMove)} to move`
+  }
 }
 
 /** The ways a game can end: every status except IN_PROGRESS. */

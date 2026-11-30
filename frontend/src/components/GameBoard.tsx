@@ -1,6 +1,6 @@
 import { type CSSProperties, useState } from 'react'
 import { Chessboard, type PieceDataType } from 'react-chessboard'
-import type { Game } from '../api/game'
+import type { Color, Game } from '../api/game'
 import { pieceLetter } from '../chess/colors'
 import { kingSquare } from '../chess/kingSquare'
 import { findMove, hasMoves, promotionsFor, targetsFrom } from '../chess/moves'
@@ -11,17 +11,19 @@ type GameBoardProps = {
   game: Game
   /** Called with a legal move in UCI notation, such as "e2e4". The board doesn't move the piece itself. */
   onMove: (move: string) => void
-  /** True while a move is being sent: the board then takes no new moves. */
+  /** True while the board takes no moves: while one is being sent, or when it isn't the viewer's turn. */
   disabled: boolean
+  /** The side at the bottom of the board: a player's own color, White in a solo game or for a watcher. */
+  orientation: Color
 }
 
 /**
- * Draws the game's position, White at the bottom, since one person plays both sides (v1). A move is made by
+ * Draws the game's position, with the given side at the bottom. A move is made by
  * dragging a piece, or by clicking it and then a target square; a pawn reaching the last rank first asks for the
  * piece. The board only reports the move: the page sends it, and the board then shows the position the server
  * answers with (ADR 0006).
  */
-function GameBoard({ game, onMove, disabled }: GameBoardProps) {
+function GameBoard({ game, onMove, disabled, orientation }: GameBoardProps) {
   // The square of the selected piece. Only the board cares about it, so it is the board's own state.
   const [selected, setSelected] = useState<string | null>(null)
   // A pawn move to the last rank that waits for the piece, chosen in the promotion picker.
@@ -66,7 +68,7 @@ function GameBoard({ game, onMove, disabled }: GameBoardProps) {
         options={{
           id: 'game',
           position: game.fen,
-          boardOrientation: 'white',
+          boardOrientation: orientation === 'WHITE' ? 'white' : 'black',
           squareStyles: squareStyles(game, selected),
           canDragPiece: ({ piece, square }) => playable && canMove(piece, square),
           onPieceDrop: ({ sourceSquare, targetSquare }) => {
