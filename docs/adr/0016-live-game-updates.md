@@ -42,7 +42,7 @@ Ordering of updates:
 1. **By `moveCount`** (the number of moves played): easy to understand, but joining and leaving don't add a move, so
    two states with the same number of moves can't be told apart.
 2. **By the game's `version`**, the optimistic locking counter (ADR 0011): it goes up with every saved change. A move
-   changes the FEN, leaving changes the status, and joining forces an increase (`GameRepository`).
+   changes the FEN, leaving changes the status, and joining sets the game's `updatedAt` (`Game.join`).
 
 ## Decision
 - **Endpoint `/api/ws`**, plain WebSocket, no SockJS. Spring's default check that a connection comes from our own

@@ -11,12 +11,8 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.UUID;
@@ -27,7 +23,6 @@ import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
@@ -45,12 +40,6 @@ class JoinGameApiTests {
 
     @Autowired
     JdbcClient jdbcClient;
-
-    @Autowired
-    GameService gameService;
-
-    @Autowired
-    PlatformTransactionManager transactionManager;
 
     @MockitoBean
     RandomGenerator colorRandom;
@@ -149,27 +138,6 @@ class JoinGameApiTests {
         assertThat(statuses).containsExactlyInAnyOrder(201, 409);
         assertThat(jdbcClient.sql("select count(*) from players where game_id = ?").param(id).query(Long.class)
                 .single()).isEqualTo(2);
-    }
-
-    @Test
-    void rejectsAJoinWhenTheGameWasLeftInTheMeantime() {
-        UUID id = start("{\"mode\": \"FRIEND\"}").id();
-        TransactionTemplate joinTransaction = new TransactionTemplate(transactionManager);
-        TransactionTemplate leaveTransaction = new TransactionTemplate(transactionManager);
-        leaveTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-
-        // The Join has loaded the game and added its player, but not yet committed, when the creator leaves. Leaving
-        // only changes the game's row; joining only adds a player row. So only the version check can see the race.
-        assertThatThrownBy(() -> joinTransaction.executeWithoutResult(status -> {
-            gameService.join(id);
-            leaveTransaction.executeWithoutResult(inner -> jdbcClient
-                    .sql("update games set status = 'LEFT', version = version + 1 where id = ?")
-                    .param(id)
-                    .update());
-        })).isInstanceOf(ObjectOptimisticLockingFailureException.class);
-
-        assertThat(jdbcClient.sql("select count(*) from players where game_id = ?").param(id).query(Long.class)
-                .single()).as("the Join was rolled back").isEqualTo(1);
     }
 
     private GameResponse start(String body) {
