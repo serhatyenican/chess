@@ -89,6 +89,29 @@ class GameController {
     }
 
     /**
+     * Joins a friend game as its second player, with the color that is still free. Answers 201 with the game, including
+     * the new player's color and token. Like the start answer, it is marked {@code Cache-Control: no-store} because of
+     * the token. A player gets no URL of its own, so there is no {@code Location} header.
+     */
+    @Operation(summary = "Join a friend game", description = "Makes the caller the second player. The answer carries "
+            + "`yourColor` and `playerToken`, which can't be read again.")
+    @ApiResponse(responseCode = "201", description = "The game, now with both players",
+            content = @Content(schema = @Schema(implementation = GameResponse.class)))
+    @ApiResponse(responseCode = "400", description = "The id is not a UUID", content = @Content(
+            mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
+            mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "A solo game, a game that already has both players or has "
+            + "ended, or another request changed it first", content = @Content(
+            mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @PostMapping("/{id}/players")
+    ResponseEntity<GameResponse> join(@PathVariable UUID id) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(gameService.join(id));
+    }
+
+    /**
      * Plays a move, e.g. {@code {"move": "e7e8q"}}, and answers 201 with the updated game. A move gets no URL of its
      * own in v1, so there is no {@code Location} header.
      */

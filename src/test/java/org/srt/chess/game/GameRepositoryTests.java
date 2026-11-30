@@ -144,6 +144,27 @@ class GameRepositoryTests {
     }
 
     @Test
+    void rejectsAJoinThatAnotherJoinStoredFirst() {
+        Game started = Game.startFriendGame();
+        started.addPlayer(Color.WHITE, "creator-hash");
+        gameRepository.saveAndFlush(started);
+        entityManager.clear();
+        Game game = gameRepository.findById(started.id()).orElseThrow();
+        assertThat(game.waitingForOpponent()).isTrue();
+
+        // Another Join stores its player first: both requests saw the game waiting, so both picked black.
+        execute("insert into players (game_id, color, token_hash, joined_at) values (?1, 'BLACK', 'other', now())",
+                game.id());
+
+        game.join("joiner-hash");
+        assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
+                .isInstanceOfSatisfying(DataIntegrityViolationException.class, exception ->
+                        assertThat(GameExceptionHandler.violates(exception, GameExceptionHandler.ONE_PLAYER_PER_COLOR))
+                                .as("recognized as a race by the exception handler")
+                                .isTrue());
+    }
+
+    @Test
     void numbersTheMovesOfEachGameFromOne() {
         Game first = Game.start();
         first.addMove(Move.of("e2e4"));

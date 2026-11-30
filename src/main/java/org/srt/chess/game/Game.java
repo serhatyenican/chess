@@ -131,6 +131,30 @@ public class Game {
     }
 
     /**
+     * Makes the caller the second player of a friend game, with the color the first player left free, and returns
+     * that color.
+     *
+     * @param tokenHash the hash of the new player's token
+     * @throws JoinNotAllowedException if this is a solo game, or it already has both players
+     * @throws GameOverException       if the game has ended
+     */
+    Color join(String tokenHash) {
+        if (mode != GameMode.FRIEND) {
+            throw JoinNotAllowedException.soloGame(id);
+        }
+        if (status != GameStatus.IN_PROGRESS) {
+            throw new GameOverException(id, status);
+        }
+        if (!waitingForOpponent()) {
+            throw JoinNotAllowedException.full(id);
+        }
+        // A friend game gets its first player when it is started, so a waiting game has exactly one.
+        Color color = players.getFirst().color().opposite();
+        addPlayer(color, tokenHash);
+        return color;
+    }
+
+    /**
      * Adds a move to the game's history, numbered with the next ply. It only records the move, without checking it
      * or changing the position: {@link #play(Move)} is the way to play one. Tests use it to set up a history.
      * <p>

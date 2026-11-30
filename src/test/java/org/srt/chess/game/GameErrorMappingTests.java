@@ -55,6 +55,16 @@ class GameErrorMappingTests {
     }
 
     @Test
+    void answersTwoJoinsRacingEachOtherWithConflict() {
+        given(gameService.join(any())).willThrow(violationOf(GameExceptionHandler.ONE_PLAYER_PER_COLOR));
+
+        assertThat(mvc.post().uri("/api/games/{id}/players", ID))
+                .hasStatus(409)
+                .bodyJson().extractingPath("$.detail")
+                .isEqualTo("The game was changed by another request. Load it again and retry.");
+    }
+
+    @Test
     void leavesAnyOtherConstraintViolationAnInternalError() {
         DataIntegrityViolationException violation = violationOf("games_winner_only_on_checkmate");
         given(gameService.play(any(), anyString())).willThrow(violation);
