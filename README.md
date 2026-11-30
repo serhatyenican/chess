@@ -121,6 +121,45 @@ with the deploy scripts.
 The state files (`terraform.tfstate`) stay in these folders and are git-ignored. They are the only record of what
 Terraform created, so don't delete them while resources exist.
 
+## Run on AWS
+
+A test session runs the app on AWS for as long as you need it, then goes away again (ADR 0013). It needs the AWS
+setup above, with `AWS_PROFILE` set and a valid sign-in.
+
+1. Deploy, from a clean checkout of a commit on `main` whose CI run has finished (the app image is built there):
+
+   ```bash
+   ./infra/deploy.sh
+   ```
+
+   It builds the frontend, shows Terraform's plan and waits for your `yes`, uploads the frontend, and waits until the
+   app answers. It ends with the address, `https://<id>.cloudfront.net`. Each session gets a new one. Creating the
+   session takes about 5 minutes, mostly CloudFront.
+
+2. Play, on any device: open the address in a browser.
+
+3. Remove the session when you're done (Terraform asks for `yes` again, then takes a few minutes):
+
+   ```bash
+   ./infra/destroy.sh
+   ```
+
+**Cost.** A running session costs about $0.03 per hour (the server, its public IP address and its disk); CloudFront
+and S3 stay within AWS's free tier. Between sessions, only the data disk costs money, about $0.10 per month. The
+budget from the AWS setup emails you if spending passes $1 in a month.
+
+**What stays between sessions.** The games, on a separate disk (ADR 0014), so a link from an earlier session opens
+the same game on the next session's address. `destroy.sh` never touches `infra/terraform/account/`: the budget, the
+database password and the data disk stay.
+
+**Checking nothing is left.** In the AWS console of the account, after `destroy.sh`: EC2 shows no running instance,
+and Volumes only `chess-data` (1 GiB). CloudFront shows no distribution (a deleted one can stay listed as disabled
+for a few minutes). Costs appear in Billing and Cost Management about a day later.
+
+**Deleting the games** is a deliberate step: remove the `lifecycle { prevent_destroy = true }` block in
+`infra/terraform/account/disk.tf`, then run `terraform destroy` in `infra/terraform/account/` (which removes the
+budget and the password too).
+
 ## Tests
 
 - Backend: `./gradlew test`. The tests start their own throwaway Postgres with

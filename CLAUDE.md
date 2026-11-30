@@ -19,7 +19,7 @@ See `docs/adr/` for the reasoning behind each choice.
   (`infra/terraform/session/`, local state). One EC2 server runs the app and Postgres with Docker Compose, the React
   build is on S3, CloudFront serves both over HTTPS. CI pushes the app image to GHCR; deploys run from the laptop, no
   AWS credentials in GitHub. The games outlive a session on a separate EBS disk in the long-lived stack
-  `infra/terraform/account/` (ADR 0014)
+  `infra/terraform/account/` (ADR 0014). A session is `infra/deploy.sh` and `infra/destroy.sh` (README "Run on AWS")
 - Planning and CI: GitHub Issues and milestones, GitHub Projects board, GitHub Actions
 - Base package: `org.srt.chess`
 
