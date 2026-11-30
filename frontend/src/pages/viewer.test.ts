@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../api/game'
 import { FRIEND_GAME_WAITING, NEW_GAME } from '../test/games'
-import { boardSide, canLeave, canMoveNow, viewerOf } from './viewer'
+import { boardSide, canLeave, canMoveNow, presenceShown, viewerOf } from './viewer'
 
 const FULL: Game = { ...FRIEND_GAME_WAITING, waitingForOpponent: false, yourColor: null, legalMoves: ['e2e4'] }
 
@@ -42,5 +42,25 @@ describe('what a viewer may do', () => {
     expect(canLeave({ kind: 'player', color: 'WHITE' })).toBe(true)
     expect(canLeave({ kind: 'canJoin' })).toBe(false)
     expect(canLeave({ kind: 'watcher' })).toBe(false)
+  })
+})
+
+describe('presenceShown', () => {
+  it("shows a player their opponent's state", () => {
+    expect(presenceShown({ kind: 'player', color: 'WHITE' }, FULL)).toEqual(['BLACK'])
+    expect(presenceShown({ kind: 'player', color: 'BLACK' }, FULL)).toEqual(['WHITE'])
+  })
+
+  it("shows a watcher both players' states", () => {
+    expect(presenceShown({ kind: 'watcher' }, FULL)).toEqual(['WHITE', 'BLACK'])
+  })
+
+  it.each<[string, ReturnType<typeof viewerOf>, Game]>([
+    ['in a solo game', { kind: 'solo' }, NEW_GAME],
+    ['to the creator while the game waits', { kind: 'player', color: 'WHITE' }, FRIEND_GAME_WAITING],
+    ['to someone who can still join', { kind: 'canJoin' }, { ...FRIEND_GAME_WAITING, yourColor: null }],
+    ['once the game has ended', { kind: 'watcher' }, { ...FULL, status: 'LEFT' }],
+  ])('shows nobody %s', (_case, viewer, game) => {
+    expect(presenceShown(viewer, game)).toEqual([])
   })
 })

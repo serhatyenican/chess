@@ -21,7 +21,7 @@ function createdClient() {
 }
 
 function listener() {
-  return { onGame: vi.fn(), onConnected: vi.fn(), onDisconnected: vi.fn() }
+  return { onGame: vi.fn(), onPresence: vi.fn(), onConnected: vi.fn(), onDisconnected: vi.fn() }
 }
 
 describe('watchGame', () => {
@@ -60,6 +60,20 @@ describe('watchGame', () => {
     expect(destination).toBe(`/topic/games/${NEW_GAME.id}`)
     onMessage({ body: JSON.stringify(NEW_GAME) } as IMessage)
     expect(games.onGame).toHaveBeenCalledExactlyOnceWith(NEW_GAME)
+  })
+
+  it("subscribes to the game's presence after the game itself, and passes it on", () => {
+    const games = listener()
+    watchGame(NEW_GAME.id, games)
+    const { client, config } = createdClient()
+
+    config.onConnect!({} as never)
+
+    const destinations = vi.mocked(client.subscribe).mock.calls.map(([destination]) => destination)
+    expect(destinations).toEqual([`/topic/games/${NEW_GAME.id}`, `/topic/games/${NEW_GAME.id}/presence`])
+    const onPresence = vi.mocked(client.subscribe).mock.calls[1][1]
+    onPresence({ body: '{"whiteOnline":true,"blackOnline":false}' } as IMessage)
+    expect(games.onPresence).toHaveBeenCalledExactlyOnceWith({ whiteOnline: true, blackOnline: false })
   })
 
   it('reports a lost connection', () => {

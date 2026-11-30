@@ -1,4 +1,5 @@
 import type { Color, Game } from '../api/game'
+import { opponent } from '../chess/colors'
 
 /**
  * Who is looking at a game, which decides what the game page offers them (ADR 0015). One case per situation, so the
@@ -51,4 +52,24 @@ export function canMoveNow(viewer: Viewer, game: Game): boolean {
 /** Whether the viewer may leave the game: anyone in a solo game, only the players in a friend game. */
 export function canLeave(viewer: Viewer): boolean {
   return viewer.kind === 'solo' || viewer.kind === 'player'
+}
+
+/**
+ * The players whose online state the viewer sees (ADR 0016): a player sees their opponent's, a watcher both. Only
+ * while a friend game is being played: a solo game has no players, a game that waits for its second player has no
+ * opponent yet, and once a game has ended there is nobody to wait for.
+ */
+export function presenceShown(viewer: Viewer, game: Game): Color[] {
+  if (game.status !== 'IN_PROGRESS' || game.waitingForOpponent) {
+    return []
+  }
+  switch (viewer.kind) {
+    case 'player':
+      return [opponent(viewer.color)]
+    case 'watcher':
+      return ['WHITE', 'BLACK']
+    case 'solo':
+    case 'canJoin':
+      return []
+  }
 }

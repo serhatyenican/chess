@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/ApiError'
-import type { Color, Game, GameStatus as Status } from '../api/game'
+import type { Color, Game, Presence, GameStatus as Status } from '../api/game'
 import { getGame, joinGame, leaveGame, playMove } from '../api/games'
 import { useLiveGame } from '../api/useLiveGame'
 import { capturedPieces } from '../chess/capturedPieces'
@@ -9,10 +9,11 @@ import { colorName, opponent } from '../chess/colors'
 import CapturedPieces from '../components/CapturedPieces'
 import ConfirmDialog from '../components/ConfirmDialog'
 import GameBoard from '../components/GameBoard'
+import PresenceDot from '../components/PresenceDot'
 import ShareLink from '../components/ShareLink'
 import StartGameButton from '../components/StartGameButton'
 import { applyUpdate, type UpdateSource } from './gameUpdates'
-import { boardSide, canLeave, canMoveNow, type Viewer, viewerOf } from './viewer'
+import { boardSide, canLeave, canMoveNow, presenceShown, type Viewer, viewerOf } from './viewer'
 
 /**
  * What the page shows. One type with a case per situation, so impossible mixes such as "loading, but with an error"
@@ -100,11 +101,12 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
     setGame((shown) => applyUpdate(shown, update, source))
   }
 
-  const connection = useLiveGame(
-    game.id,
-    (pushed) => showGame(pushed, 'push'),
-    (loaded) => showGame(loaded, 'rest'),
-  )
+  const { connection, presence } = useLiveGame({
+    gameId: game.id,
+    yourColor: game.yourColor,
+    onPush: (pushed) => showGame(pushed, 'push'),
+    onCatchUp: (loaded) => showGame(loaded, 'rest'),
+  })
 
   /**
    * Sends a change of the game to the server and shows the game it answers with. While it runs, the board takes no
@@ -148,6 +150,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const top = opponent(bottom)
   const captured = capturedPieces(game.fen)
   const inProgress = game.status === 'IN_PROGRESS'
+  const shownPresence = presenceShown(viewer, game)
 
   // Each side's captures next to its own side of the board, so they swap places when the board is turned.
   return (
@@ -164,6 +167,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
       )}
       {connection === 'lost' && <p role="status">Connection lost, reconnecting…</p>}
       {error && <p role="alert">{error}</p>}
+      <SidePresence color={top} shown={shownPresence} presence={presence} />
       <CapturedPieces by={top} captures={captured[top]} lead={captured[top].points - captured[bottom].points} />
       <GameBoard
         game={game}
@@ -176,6 +180,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
         captures={captured[bottom]}
         lead={captured[bottom].points - captured[top].points}
       />
+      <SidePresence color={bottom} shown={shownPresence} presence={presence} />
       {/* Once the game has ended, "New game" next to the result takes this button's place. */}
       {inProgress && canLeave(viewer) && (
         <p>
@@ -195,6 +200,17 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
       )}
     </>
   )
+}
+
+/**
+ * Whether the player of this side has the game open, next to their side of the board, if the viewer sees it (see
+ * presenceShown). Nothing while the server hasn't said yet, or while the connection is lost.
+ */
+function SidePresence({ color, shown, presence }: { color: Color; shown: Color[]; presence: Presence | undefined }) {
+  if (!presence || !shown.includes(color)) {
+    return null
+  }
+  return <PresenceDot color={color} online={color === 'WHITE' ? presence.whiteOnline : presence.blackOnline} />
 }
 
 /** For the creator of a friend game while it waits for the friend: the link to send. */
