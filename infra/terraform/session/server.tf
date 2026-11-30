@@ -32,6 +32,7 @@ resource "aws_instance" "server" {
     region                      = var.region
     image_tag                   = var.image_tag
     compose_version             = var.compose_version
+    compose_sha256              = var.compose_sha256
     postgres_password_parameter = var.postgres_password_parameter
     compose_file                = file("${path.module}/../../compose.prod.yml")
   })
