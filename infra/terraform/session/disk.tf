@@ -1,8 +1,8 @@
 # The data disk from the account stack (ADR 0014). This stack only finds and attaches it; it never creates or deletes
 # it, so destroy.sh leaves the games alone.
+# No most_recent: if two disks ever match (after restoring a snapshot with the same tags, for example), the plan fails
+# with "multiple matches" instead of quietly attaching the newest, perhaps empty, one.
 data "aws_ebs_volume" "data" {
-  most_recent = true
-
   filter {
     name   = "tag:Name"
     values = ["chess-data"]
