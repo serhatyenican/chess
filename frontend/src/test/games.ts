@@ -1,6 +1,8 @@
 import type { Game } from '../api/game'
 
 // Games as the API returns them, for tests. Each test can change what it needs: `{ ...NEW_GAME, status: 'LEFT' }`.
+// Each has the version the server would give it, one more per change since the start (ADR 0016): the game page only
+// shows a game that is newer than the one it shows.
 
 const ID = '41052abf-657d-4047-8741-e41cc9c17a9a'
 
@@ -32,6 +34,7 @@ export const FRIEND_GAME_WAITING: Game = {
 /** After 1. e4 f6 2. Qh5+, as the API answered it: Black is in check, and g7g6 is the only way out. */
 export const GAME_IN_CHECK: Game = {
   ...NEW_GAME,
+  version: 3,
   fen: 'rnbqkbnr/ppppp1pp/5p2/7Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2',
   sideToMove: 'BLACK',
   check: true,
@@ -41,6 +44,7 @@ export const GAME_IN_CHECK: Game = {
 /** After 1. e4: Black to move. */
 export const GAME_AFTER_E4: Game = {
   ...NEW_GAME,
+  version: 1,
   fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
   sideToMove: 'BLACK',
   legalMoves: ['e7e5', 'e7e6', 'g8f6', 'b8c6'],
@@ -49,6 +53,7 @@ export const GAME_AFTER_E4: Game = {
 /** A white pawn on e7 that promotes by moving to e8 or by capturing the black rook on d8. */
 export const GAME_BEFORE_PROMOTION: Game = {
   ...NEW_GAME,
+  version: 40,
   fen: '3r3k/4P3/8/8/8/8/8/4K3 w - - 0 1',
   legalMoves: ['e7e8q', 'e7e8r', 'e7e8b', 'e7e8n', 'e7d8q', 'e7d8r', 'e7d8b', 'e7d8n', 'e1d1', 'e1d2', 'e1e2'],
 }
@@ -56,6 +61,7 @@ export const GAME_BEFORE_PROMOTION: Game = {
 /** After the fool's mate (f2f3 e7e5 g2g4 d8h4), as the API answered it: Black has won. */
 export const GAME_CHECKMATE: Game = {
   ...NEW_GAME,
+  version: 4,
   fen: 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3',
   sideToMove: 'WHITE',
   check: true,
@@ -67,6 +73,7 @@ export const GAME_CHECKMATE: Game = {
 /** Black to move with the king on h8, not in check, but every square around it covered: a draw. */
 export const GAME_STALEMATE: Game = {
   ...NEW_GAME,
+  version: 60,
   fen: '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1',
   sideToMove: 'BLACK',
   status: 'STALEMATE',
@@ -74,11 +81,12 @@ export const GAME_STALEMATE: Game = {
 }
 
 /** A game that was left right at the start, as the API answers it. */
-export const GAME_LEFT: Game = { ...NEW_GAME, status: 'LEFT', legalMoves: [] }
+export const GAME_LEFT: Game = { ...NEW_GAME, version: 1, status: 'LEFT', legalMoves: [] }
 
 /** After 1. e4 d5 2. exd5, as the API answered it: White has taken a pawn. */
 export const GAME_AFTER_CAPTURE: Game = {
   ...NEW_GAME,
+  version: 3,
   fen: 'rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2',
   sideToMove: 'BLACK',
   legalMoves: ['d8d5', 'g8f6', 'c7c6'],

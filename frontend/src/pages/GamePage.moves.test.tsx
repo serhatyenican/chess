@@ -175,7 +175,12 @@ describe('a move the server rejects', () => {
 describe('promoting a pawn', () => {
   /** The game after the pawn on e7 became this piece on e8 (Q, R, B or N). */
   function promotedTo(piece: string): Game {
-    return { ...GAME_BEFORE_PROMOTION, fen: `3r${piece}2k/8/8/8/8/8/8/4K3 b - - 0 1`, sideToMove: 'BLACK' }
+    return {
+      ...GAME_BEFORE_PROMOTION,
+      version: GAME_BEFORE_PROMOTION.version + 1,
+      fen: `3r${piece}2k/8/8/8/8/8/8/4K3 b - - 0 1`,
+      sideToMove: 'BLACK',
+    }
   }
 
   it('asks for the piece instead of sending a move', async () => {

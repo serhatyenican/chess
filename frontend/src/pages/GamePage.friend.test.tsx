@@ -6,6 +6,7 @@ import { getGame, joinGame, playMove, startGame } from '../api/games'
 import { SELECTED_STYLE } from '../components/boardStyles'
 import { hasMark, square, topLeftSquare } from '../test/board'
 import { FRIEND_GAME_WAITING, GAME_AFTER_E4, GAME_LEFT } from '../test/games'
+import { liveGame } from '../test/liveGame'
 import { renderAt } from '../test/renderAt'
 
 // What the game page offers each viewer of a friend game (ADR 0015): its players, someone who can still join, and
@@ -20,10 +21,10 @@ afterEach(() => {
 })
 
 /** Both players have joined, White to move. */
-const FULL: Game = { ...FRIEND_GAME_WAITING, waitingForOpponent: false, legalMoves: ['e2e4', 'g1f3'] }
+const FULL: Game = { ...FRIEND_GAME_WAITING, version: 1, waitingForOpponent: false, legalMoves: ['e2e4', 'g1f3'] }
 
 /** After 1. e4 in a full friend game: Black to move. */
-const FULL_AFTER_E4: Game = { ...GAME_AFTER_E4, mode: 'FRIEND', waitingForOpponent: false }
+const FULL_AFTER_E4: Game = { ...GAME_AFTER_E4, version: 2, mode: 'FRIEND', waitingForOpponent: false }
 
 async function openGame(game: Game) {
   vi.mocked(getGame).mockResolvedValue(game)
@@ -33,7 +34,7 @@ async function openGame(game: Game) {
 }
 
 describe('the creator while the game waits for the friend', () => {
-  it('sees their color, the link to send, and a way to check whether the friend has joined', async () => {
+  it('sees their color and the link to send', async () => {
     await openGame(FRIEND_GAME_WAITING)
 
     expect(screen.getByText('Waiting for your friend to join')).toBeInTheDocument()
@@ -41,15 +42,13 @@ describe('the creator while the game waits for the friend', () => {
     expect(screen.getByRole('textbox', { name: 'Send this link to your friend:' })).toHaveValue(
       `${window.location.origin}/games/${FRIEND_GAME_WAITING.id}`,
     )
-    expect(screen.getByText('Reload once your friend has joined.')).toBeInTheDocument()
     expect(screen.queryByText(/(White|Black) to move/)).not.toBeInTheDocument()
   })
 
-  it('sees the game start when they reload after the friend joined', async () => {
-    const { user } = await openGame(FRIEND_GAME_WAITING)
-    vi.mocked(getGame).mockResolvedValue(FULL)
+  it('sees the game start as soon as the friend joins', async () => {
+    await openGame(FRIEND_GAME_WAITING)
 
-    await user.click(screen.getByRole('button', { name: 'Reload' }))
+    liveGame.push({ ...FULL, yourColor: null })
 
     expect(await screen.findByText('Your turn')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -112,7 +111,7 @@ describe('a player', () => {
     expect(await screen.findByText("Opponent's turn")).toBeInTheDocument()
   })
 
-  it("cannot move on the opponent's turn, and reloads to see the opponent's move", async () => {
+  it("cannot move on the opponent's turn, and sees the opponent's move as it is played", async () => {
     const black: Game = { ...FULL, yourColor: 'BLACK' }
     const { user } = await openGame(black)
 
@@ -121,9 +120,7 @@ describe('a player', () => {
     await user.click(square('e7'))
     expect(hasMark('e7', SELECTED_STYLE)).toBe(false)
 
-    vi.mocked(getGame).mockResolvedValue({ ...FULL_AFTER_E4, yourColor: 'BLACK' })
-    expect(screen.getByText("Reload to see your opponent's move.")).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Reload' }))
+    liveGame.push({ ...FULL_AFTER_E4, yourColor: null })
 
     expect(await screen.findByText('Your turn')).toBeInTheDocument()
     await user.click(square('e7'))
@@ -136,12 +133,6 @@ describe('a player', () => {
     // Above the board the opponent's, below it their own: for Black, White's captures come first on the page.
     const rows = screen.getAllByRole('group', { name: /Captured by/ }).map((row) => row.getAttribute('aria-label'))
     expect(rows).toEqual(['Captured by White', 'Captured by Black'])
-  })
-
-  it('needs no reload on their own turn', async () => {
-    await openGame(FULL)
-
-    expect(screen.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument()
   })
 
   it('can leave', async () => {
@@ -172,11 +163,10 @@ describe('a watcher', () => {
     expect(rows).toEqual(['Captured by Black', 'Captured by White'])
   })
 
-  it('reloads to see new moves', async () => {
-    const { user } = await openGame(WATCHED)
-    vi.mocked(getGame).mockResolvedValue({ ...FULL_AFTER_E4, yourColor: null })
+  it('sees new moves as they are played', async () => {
+    await openGame(WATCHED)
 
-    await user.click(screen.getByRole('button', { name: 'Reload' }))
+    liveGame.push({ ...FULL_AFTER_E4, yourColor: null })
 
     expect(await screen.findByText('Watching · Black to move')).toBeInTheDocument()
   })
@@ -193,11 +183,5 @@ describe('"New game" after a game has ended', () => {
     await user.click(await screen.findByRole('button', { name: 'New game' }))
 
     expect(startGame).toHaveBeenCalledExactlyOnceWith(mode)
-  })
-
-  it('offers no Reload once the game has ended', async () => {
-    await openGame({ ...GAME_LEFT, mode: 'FRIEND', waitingForOpponent: false })
-
-    expect(screen.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument()
   })
 })
