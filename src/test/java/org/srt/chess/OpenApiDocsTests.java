@@ -68,8 +68,8 @@ class OpenApiDocsTests {
                 .expectBody()
                 .jsonPath("$.components.schemas.GameResponse.required").value((List<String> required) ->
                         assertThat(required).containsExactlyInAnyOrder(
-                                "id", "fen", "sideToMove", "check", "status", "mode", "waitingForOpponent", "winner",
-                                "legalMoves", "yourColor", "playerToken"));
+                                "id", "version", "fen", "sideToMove", "check", "status", "mode", "waitingForOpponent",
+                                "winner", "legalMoves", "yourColor", "playerToken"));
     }
 
     @ParameterizedTest
