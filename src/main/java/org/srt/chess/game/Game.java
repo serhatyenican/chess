@@ -184,6 +184,14 @@ public class Game {
     }
 
     /**
+     * Returns whether this is a friend game that still lacks its second player. No moves can be played until it has
+     * both (ADR 0015).
+     */
+    public boolean waitingForOpponent() {
+        return mode == GameMode.FRIEND && players.size() < 2;
+    }
+
+    /**
      * Returns the players who have joined, as an unmodifiable list. A solo game has none.
      */
     public List<Player> players() {

@@ -13,7 +13,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a game */
+        /**
+         * Start a game
+         * @description Without a body, starts a solo game. With `{"mode": "FRIEND"}`, the caller becomes the first player and gets `yourColor` and `playerToken`.
+         */
         post: operations["start"];
         delete?: never;
         options?: never;
@@ -63,6 +66,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StartGameRequest: {
+            /**
+             * @description SOLO: one person moves both sides. FRIEND: two players, and the answer makes the caller the first of them
+             * @default SOLO
+             * @enum {string|null}
+             */
+            mode: "SOLO" | "FRIEND" | null;
+        };
         GameResponse: {
             /**
              * Format: uuid
@@ -84,15 +95,26 @@ export interface components {
              */
             status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT";
             /**
+             * @description Who plays the game: one person moving both sides, or two players on their own devices
+             * @enum {string}
+             */
+            mode: "SOLO" | "FRIEND";
+            /** @description Whether a friend game still waits for its second player; no moves can be played until it has joined. Always false for a solo game */
+            waitingForOpponent: boolean;
+            /**
              * @description The winner of a checkmate, otherwise null
              * @enum {string|null}
              */
             winner: "WHITE" | "BLACK" | null;
-            /** @description The moves the side to move can play, in UCI notation such as "e7e8q", so the board needs no copy of the rules; empty once the game has ended */
+            /** @description The moves the side to move can play, in UCI notation such as "e7e8q", so the board needs no copy of the rules; empty while the game waits for the opponent and once it has ended */
             legalMoves: string[];
-        };
-        PlayMoveRequest: {
-            move: string;
+            /**
+             * @description The color of the player whose token came with the request; null in a solo game and for anyone without a token for this game
+             * @enum {string|null}
+             */
+            yourColor: "WHITE" | "BLACK" | null;
+            /** @description The new player's secret token, only in the answer that made the caller a player, otherwise null. Send it as "Authorization: Bearer <token>"; it can't be read again */
+            playerToken: string | null;
         };
         ProblemDetail: {
             /** Format: uri */
@@ -106,6 +128,9 @@ export interface components {
             properties?: {
                 [key: string]: unknown;
             };
+        };
+        PlayMoveRequest: {
+            move: string;
         };
         ChangeGameRequest: {
             /** @enum {string} */
@@ -127,7 +152,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartGameRequest"];
+            };
+        };
         responses: {
             /** @description The new game */
             201: {
@@ -138,6 +167,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameResponse"];
+                };
+            };
+            /** @description An unknown mode, or another field in the body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

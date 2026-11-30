@@ -39,16 +39,49 @@ public record GameResponse(
         @Schema(requiredMode = REQUIRED, description = "Whether the game goes on, and if not, how it ended")
         GameStatus status,
 
+        @Schema(requiredMode = REQUIRED, description = "Who plays the game: one person moving both sides, or two "
+                + "players on their own devices")
+        GameMode mode,
+
+        @Schema(requiredMode = REQUIRED, description = "Whether a friend game still waits for its second player; "
+                + "no moves can be played until it has joined. Always false for a solo game")
+        boolean waitingForOpponent,
+
         @Schema(requiredMode = REQUIRED, nullable = true, description = "The winner of a checkmate, otherwise null")
         Color winner,
 
         @Schema(requiredMode = REQUIRED, description = "The moves the side to move can play, in UCI notation such as "
-                + "\"e7e8q\", so the board needs no copy of the rules; empty once the game has ended")
-        List<String> legalMoves) {
+                + "\"e7e8q\", so the board needs no copy of the rules; empty while the game waits for the opponent and "
+                + "once it has ended")
+        List<String> legalMoves,
 
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The color of the player whose token came "
+                + "with the request; null in a solo game and for anyone without a token for this game")
+        Color yourColor,
+
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The new player's secret token, only in the "
+                + "answer that made the caller a player, otherwise null. Send it as \"Authorization: Bearer "
+                + "<token>\"; it can't be read again")
+        String playerToken) {
+
+    /**
+     * Returns the game as anyone sees it who isn't one of its players.
+     */
     static GameResponse of(Game game) {
+        return of(game, null, null);
+    }
+
+    /**
+     * Returns the game for the caller who just became its player of this color, with their token. This is the only
+     * answer that contains a token (ADR 0015).
+     */
+    static GameResponse forNewPlayer(Game game, Color color, PlayerToken token) {
+        return of(game, color, token.value());
+    }
+
+    private static GameResponse of(Game game, Color yourColor, String playerToken) {
         Position position = Fen.parse(game.fen());
-        List<String> legalMoves = game.status() == GameStatus.IN_PROGRESS
+        List<String> legalMoves = game.status() == GameStatus.IN_PROGRESS && !game.waitingForOpponent()
                 ? position.legalMoves().stream().map(Move::toString).toList()
                 : List.of();
         return new GameResponse(
@@ -57,7 +90,11 @@ public record GameResponse(
                 position.sideToMove(),
                 position.isInCheck(),
                 game.status(),
+                game.mode(),
+                game.waitingForOpponent(),
                 game.winner().orElse(null),
-                legalMoves);
+                legalMoves,
+                yourColor,
+                playerToken);
     }
 }
