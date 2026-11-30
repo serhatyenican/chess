@@ -16,7 +16,7 @@ describe('App', () => {
   it('opens the start page at /', () => {
     renderAt('/')
 
-    expect(screen.getByRole('button', { name: 'New game' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Play solo' })).toBeInTheDocument()
   })
 
   it('opens the game page at a game\'s link', async () => {
@@ -35,6 +35,6 @@ describe('App', () => {
 
     await user.click(screen.getByRole('link', { name: 'Go to the start page' }))
 
-    expect(screen.getByRole('button', { name: 'New game' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Play solo' })).toBeInTheDocument()
   })
 })

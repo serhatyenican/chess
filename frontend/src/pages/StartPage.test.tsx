@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/ApiError'
 import type { Game } from '../api/game'
 import { getGame, startGame } from '../api/games'
-import { NEW_GAME as GAME } from '../test/games'
+import { FRIEND_GAME_WAITING, NEW_GAME as GAME } from '../test/games'
 import { renderAt } from '../test/renderAt'
 
 // Replaces every function of the API module with a mock, like @MockitoBean in a Spring test.
@@ -26,14 +26,25 @@ afterEach(() => {
 })
 
 describe('StartPage', () => {
-  it('starts a game and opens its page', async () => {
+  it('starts a solo game and opens its page', async () => {
     vi.mocked(startGame).mockResolvedValue(GAME)
     const { user } = renderAt('/')
 
-    await user.click(screen.getByRole('button', { name: 'New game' }))
+    await user.click(screen.getByRole('button', { name: 'Play solo' }))
 
-    expect(startGame).toHaveBeenCalledOnce()
+    // No mode, so no request body: the server starts a solo game, as in v1.
+    expect(startGame).toHaveBeenCalledExactlyOnceWith(undefined)
     await expectGamePageOf(GAME.id)
+  })
+
+  it('starts a friend game and opens its page', async () => {
+    vi.mocked(startGame).mockResolvedValue(FRIEND_GAME_WAITING)
+    const { user } = renderAt('/')
+
+    await user.click(screen.getByRole('button', { name: 'Play a friend' }))
+
+    expect(startGame).toHaveBeenCalledExactlyOnceWith('FRIEND')
+    await expectGamePageOf(FRIEND_GAME_WAITING.id)
   })
 
   it('disables the button while the game is being started', async () => {
@@ -42,9 +53,9 @@ describe('StartPage', () => {
     vi.mocked(startGame).mockReturnValue(new Promise((r) => (resolve = r)))
     const { user } = renderAt('/')
 
-    await user.click(screen.getByRole('button', { name: 'New game' }))
+    await user.click(screen.getByRole('button', { name: 'Play solo' }))
 
-    expect(screen.getByRole('button', { name: 'New game' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Play solo' })).toBeDisabled()
 
     resolve(GAME)
 
@@ -55,13 +66,13 @@ describe('StartPage', () => {
     vi.mocked(startGame).mockRejectedValueOnce(ApiError.network(new TypeError('Failed to fetch')))
     const { user } = renderAt('/')
 
-    await user.click(screen.getByRole('button', { name: 'New game' }))
+    await user.click(screen.getByRole('button', { name: 'Play solo' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server. Check that it is running.')
-    expect(screen.getByRole('button', { name: 'New game' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Play solo' })).toBeEnabled()
 
     vi.mocked(startGame).mockResolvedValueOnce(GAME)
-    await user.click(screen.getByRole('button', { name: 'New game' }))
+    await user.click(screen.getByRole('button', { name: 'Play solo' }))
 
     await expectGamePageOf(GAME.id)
     expect(startGame).toHaveBeenCalledTimes(2)
@@ -74,7 +85,7 @@ describe('StartPage', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { user } = renderAt('/')
 
-    await user.click(screen.getByRole('button', { name: 'New game' }))
+    await user.click(screen.getByRole('button', { name: 'Play solo' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.')
     expect(consoleError).toHaveBeenCalledWith(bug)
@@ -85,7 +96,7 @@ describe('StartPage', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { user } = renderAt('/')
 
-    await user.click(screen.getByRole('button', { name: 'New game' }))
+    await user.click(screen.getByRole('button', { name: 'Play solo' }))
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(consoleError).not.toHaveBeenCalled()
