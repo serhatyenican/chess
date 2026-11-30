@@ -7,8 +7,9 @@ export default defineConfig({
   server: {
     // The browser talks only to Vite's origin, so Spring needs no CORS setup.
     // Keeping the original Host header makes Spring build links (such as Location) for that origin too.
+    // `ws: true` passes WebSockets on as well, so the game page's live connection to /api/ws reaches Spring (ADR 0016).
     proxy: {
-      '/api': { target: 'http://localhost:8080', changeOrigin: false },
+      '/api': { target: 'http://localhost:8080', changeOrigin: false, ws: true },
     },
   },
   test: {

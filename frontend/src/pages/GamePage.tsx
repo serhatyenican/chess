@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/ApiError'
 import type { Color, Game, GameStatus as Status } from '../api/game'
 import { getGame, joinGame, leaveGame, playMove } from '../api/games'
+import { useLiveGame } from '../api/useLiveGame'
 import { capturedPieces } from '../chess/capturedPieces'
 import { colorName, opponent } from '../chess/colors'
 import CapturedPieces from '../components/CapturedPieces'
@@ -10,6 +11,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import GameBoard from '../components/GameBoard'
 import ShareLink from '../components/ShareLink'
 import StartGameButton from '../components/StartGameButton'
+import { applyUpdate, type UpdateSource } from './gameUpdates'
 import { boardSide, canLeave, canMoveNow, type Viewer, viewerOf } from './viewer'
 
 /**
@@ -83,7 +85,7 @@ function GameContent({ state }: { state: PageState }) {
 
 /**
  * A loaded game that is being played. It owns the game from here on: each move goes to the server, and the board
- * then shows the game the server answers with.
+ * then shows the game the server answers with. The other side's changes are pushed live (ADR 0016).
  */
 function LoadedGame({ initialGame }: { initialGame: Game }) {
   const [game, setGame] = useState(initialGame)
@@ -91,6 +93,18 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const [error, setError] = useState<string | null>(null)
   // True while "Leave this game?" is being asked.
   const [confirmingLeave, setConfirmingLeave] = useState(false)
+
+  /** Shows a game from the server, unless the one shown is newer; see applyUpdate for the rules. */
+  function showGame(update: Game, source: UpdateSource) {
+    // The function form of setGame gets the game as it is now, also when several updates arrive before React draws.
+    setGame((shown) => applyUpdate(shown, update, source))
+  }
+
+  const connection = useLiveGame(
+    game.id,
+    (pushed) => showGame(pushed, 'push'),
+    (loaded) => showGame(loaded, 'rest'),
+  )
 
   /**
    * Sends a change of the game to the server and shows the game it answers with. While it runs, the board takes no
@@ -101,11 +115,14 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
     setSending(true)
     setError(null)
     try {
-      setGame(await request())
+      showGame(await request(), 'rest')
     } catch (e) {
       setError(messageOf(e))
       if (e instanceof ApiError && (e.status === 409 || e.status === 422)) {
-        await getGame(game.id).then(setGame, (reloadError: unknown) => setError(messageOf(reloadError)))
+        await getGame(game.id).then(
+          (loaded) => showGame(loaded, 'rest'),
+          (reloadError: unknown) => setError(messageOf(reloadError)),
+        )
       }
     } finally {
       setSending(false)
@@ -124,11 +141,6 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   // A 409 here means someone else joined first: the message is shown and the reloaded game makes this a watcher.
   function handleJoin() {
     return sendChange(() => joinGame(game.id))
-  }
-
-  // Moves are only pushed live from M3. Until then, loading the game again is how anyone sees the other side's move.
-  function handleReload() {
-    return sendChange(() => getGame(game.id))
   }
 
   const viewer = viewerOf(game)
@@ -150,14 +162,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
           </button>
         </p>
       )}
-      {reloadHint(game, viewer) && (
-        <p>
-          {reloadHint(game, viewer)}{' '}
-          <button type="button" onClick={handleReload} disabled={sending}>
-            Reload
-          </button>
-        </p>
-      )}
+      {connection === 'lost' && <p>Connection lost, reconnecting…</p>}
       {error && <p role="alert">{error}</p>}
       <CapturedPieces by={top} captures={captured[top]} lead={captured[top].points - captured[bottom].points} />
       <GameBoard
@@ -197,26 +202,6 @@ function WaitingForFriend({ game }: { game: Game }) {
   // Built from the id rather than taken from the address bar, so nothing else in the current URL ends up in the link.
   const url = `${window.location.origin}/games/${encodeURIComponent(game.id)}`
   return <ShareLink url={url} />
-}
-
-/**
- * When something may have changed on the server that this page can't see yet, says what to reload for. Moves are
- * only pushed live from M3; until then the page offers a Reload button instead. Nothing to wait for: undefined.
- */
-function reloadHint(game: Game, viewer: Viewer): string | undefined {
-  if (game.status !== 'IN_PROGRESS') {
-    return undefined
-  }
-  if (viewer.kind === 'player' && game.waitingForOpponent) {
-    return 'Reload once your friend has joined.'
-  }
-  if (viewer.kind === 'player' && viewer.color !== game.sideToMove) {
-    return "Reload to see your opponent's move."
-  }
-  if (viewer.kind === 'watcher') {
-    return 'Reload to see new moves.'
-  }
-  return undefined
 }
 
 /**

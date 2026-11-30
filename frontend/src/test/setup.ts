@@ -1,7 +1,13 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import { clearPlayerTokensForTests } from '../api/playerTokens'
+import { liveGame } from './liveGame'
+
+// No test opens a real WebSocket: the game page's live connection is the fake in ./liveGame, which tests drive
+// (`liveGame.push(game)`). liveGame.test.ts tests the real module and undoes this with vi.unmock.
+vi.mock('../api/liveGame', () => import('./liveGame'))
+afterEach(() => liveGame.reset())
 
 // Without Vitest globals, React Testing Library can't register its own cleanup,
 // so unmount whatever a test rendered before the next one starts.
