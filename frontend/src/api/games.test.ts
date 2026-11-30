@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './ApiError'
 import type { Game } from './game'
-import { getGame, leaveGame, playMove, startGame } from './games'
+import { getGame, joinGame, leaveGame, playMove, startGame } from './games'
+import { playerTokenFor, savePlayerToken } from './playerTokens'
 import { NEW_GAME as GAME } from '../test/games'
 
 const ID = GAME.id
@@ -81,6 +82,103 @@ describe('the game endpoints', () => {
     await getGame('a/b?c')
 
     expect(sentRequest().url).toBe('/api/games/a%2Fb%3Fc')
+  })
+})
+
+describe('player tokens', () => {
+  const TOKEN = 'creator-token-0123456789abcdefghijklmnopqrstu'
+  const FRIEND_GAME: Game = {
+    ...GAME,
+    mode: 'FRIEND',
+    waitingForOpponent: true,
+    legalMoves: [],
+    yourColor: 'WHITE',
+    playerToken: TOKEN,
+  }
+
+  it('startGame with a mode sends it as JSON', async () => {
+    respondWith(201, FRIEND_GAME)
+
+    await startGame('FRIEND')
+
+    expect(sentRequest()).toEqual({
+      url: '/api/games',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"mode":"FRIEND"}',
+    })
+  })
+
+  it('startGame saves the token of a new friend game', async () => {
+    respondWith(201, FRIEND_GAME)
+
+    await startGame('FRIEND')
+
+    expect(playerTokenFor(ID)).toBe(TOKEN)
+  })
+
+  it('joinGame posts to the players of the game and saves the new token', async () => {
+    respondWith(201, { ...FRIEND_GAME, waitingForOpponent: false, yourColor: 'BLACK', playerToken: 'joiner-token' })
+
+    await joinGame(ID)
+
+    expect(sentRequest()).toMatchObject({ url: `/api/games/${ID}/players`, method: 'POST' })
+    expect(playerTokenFor(ID)).toBe('joiner-token')
+  })
+
+  it('saves nothing for an answer without a token', async () => {
+    respondWith(201, GAME)
+
+    await startGame()
+
+    expect(playerTokenFor(ID)).toBeUndefined()
+  })
+
+  it.each([
+    ['getGame', () => getGame(ID)],
+    ['joinGame', () => joinGame(ID)],
+    ['playMove', () => playMove(ID, 'e2e4')],
+    ['leaveGame', () => leaveGame(ID)],
+  ])('%s sends the stored token for the game', async (_, call) => {
+    savePlayerToken(ID, TOKEN)
+    respondWith(200, GAME)
+
+    await call()
+
+    expect(sentRequest().headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` })
+  })
+
+  it('keeps the JSON content type next to the token', async () => {
+    savePlayerToken(ID, TOKEN)
+    respondWith(201, GAME)
+
+    await playMove(ID, 'e2e4')
+
+    expect(sentRequest().headers).toEqual({
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${TOKEN}`,
+    })
+  })
+
+  it.each([
+    ['no token is stored', () => {}],
+    ['only another game has a token', () => savePlayerToken('another-game', TOKEN)],
+  ])('sends no Authorization header when %s', async (_, store) => {
+    store()
+    respondWith(200, GAME)
+
+    await getGame(ID)
+
+    expect(sentRequest().headers ?? {}).not.toHaveProperty('Authorization')
+  })
+
+  it('startGame never sends a token, since the game is new', async () => {
+    savePlayerToken(ID, TOKEN)
+    respondWith(201, GAME)
+
+    await startGame('FRIEND')
+
+    expect(sentRequest().headers).not.toHaveProperty('Authorization')
   })
 })
 

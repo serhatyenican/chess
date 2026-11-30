@@ -10,7 +10,12 @@ export type Color = Game['sideToMove']
 
 export type GameStatus = Game['status']
 
+// Taken from the answer rather than the request, whose `mode` may also be null (meaning SOLO).
+export type GameMode = Game['mode']
+
 // The request bodies. games.ts checks its bodies against these with `satisfies`, so a renamed field fails the build.
+
+export type StartGameRequest = components['schemas']['StartGameRequest']
 
 export type PlayMoveRequest = components['schemas']['PlayMoveRequest']
 
