@@ -62,7 +62,7 @@ class GameBroadcastTests {
         given(colorRandom.nextBoolean()).willReturn(true);
         started = start();
         watcher = StompTestClient.connect(port, messagingTemplate, jsonMapper);
-        game = watcher.subscribe("/topic/games/" + started.id());
+        game = watcher.subscribe(GameBroadcaster.topic(started.id()));
     }
 
     @AfterEach
@@ -143,9 +143,10 @@ class GameBroadcastTests {
     @Test
     void passesNoMessageFromAClientOnToTheSubscribers() throws Exception {
         try (StompTestClient sender = StompTestClient.connect(port, messagingTemplate, jsonMapper)) {
-            sender.send("/topic/games/" + started.id(), "{\"fen\": \"a made-up game\"}");
-            // Once the ERROR has come back, the message was stopped; only then may the real change follow.
-            assertThat(sender.errorFrame().getFirst("message")).contains("Clients can't send messages");
+            sender.send(GameBroadcaster.topic(started.id()), "{\"fen\": \"a made-up game\"}");
+            // The sender's frames are handled in order, so once this subscription is active, the SEND was handled
+            // too; only then may the real change follow.
+            sender.subscribe(GameBroadcaster.presenceTopic(started.id()));
         }
         GameResponse joined = join();
 

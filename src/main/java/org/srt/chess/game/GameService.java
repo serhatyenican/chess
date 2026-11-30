@@ -81,6 +81,15 @@ class GameService {
     }
 
     /**
+     * Returns the color of the player this token belongs to in the game with this id. Returns nothing for a solo
+     * game, an unknown game, and a token that isn't one of the game's players'.
+     */
+    @Transactional(readOnly = true)
+    Optional<Color> colorOf(UUID id, PlayerToken token) {
+        return gameRepository.findById(id).flatMap(game -> game.colorOf(token));
+    }
+
+    /**
      * Plays a move in the game with this id and stores it. The game is flushed here, so a conflict with another
      * request fails inside this method rather than at commit, after the method has returned.
      *
