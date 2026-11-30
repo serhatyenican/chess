@@ -1,0 +1,44 @@
+#!/bin/bash
+# Boot script of the chess server (#121), run once by cloud-init on the first boot, as root.
+# A Terraform template: $${...} below is filled in by Terraform; plain $name is a shell variable.
+set -euo pipefail
+# Log everything, so a failed boot can be read in /var/log/chess-boot.log (via Session Manager).
+exec > >(tee -a /var/log/chess-boot.log) 2>&1
+
+# Amazon Linux starts SSH by default. Shells go through Session Manager, so turn it off: the security group already
+# blocks port 22, and this way a later mistake there can't expose it either.
+systemctl disable --now sshd
+
+echo "Installing Docker and Docker Compose ${compose_version}"
+dnf install -y docker
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose \
+  "https://github.com/docker/compose/releases/download/v${compose_version}/docker-compose-linux-x86_64"
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+systemctl enable --now docker
+
+mkdir -p /opt/chess
+# Postgres's data folder. compose.prod.yml refuses to start without it. On the root disk until the data disk
+# exists (#128).
+mkdir -p /data/postgres
+
+# The committed compose.prod.yml, copied in by Terraform. Quoted heredoc: the shell leaves its $ signs alone.
+cat > /opt/chess/compose.prod.yml <<'COMPOSE'
+${compose_file}
+COMPOSE
+
+# The password is read here, at boot, with the server's role: it's never part of this script (ADR 0014).
+password=$(aws ssm get-parameter --region "${region}" --name "${postgres_password_parameter}" \
+  --with-decryption --query Parameter.Value --output text)
+
+# Only root may read the file with the password.
+umask 077
+cat > /opt/chess/.env <<ENV
+POSTGRES_USER=chess
+POSTGRES_PASSWORD=$password
+POSTGRES_DB=chess
+IMAGE_TAG=${image_tag}
+ENV
+
+docker compose -f /opt/chess/compose.prod.yml up -d
+echo "Boot script done"

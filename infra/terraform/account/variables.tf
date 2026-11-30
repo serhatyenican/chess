@@ -24,3 +24,9 @@ variable "monthly_budget_usd" {
     error_message = "monthly_budget_usd must be more than 0."
   }
 }
+
+variable "postgres_password_parameter" {
+  description = "Name of the SSM parameter that holds the database password. The session stack uses the same name."
+  type        = string
+  default     = "/chess/postgres-password"
+}
