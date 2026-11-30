@@ -227,6 +227,36 @@ class GameRepositoryTests {
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
 
+    @Test
+    void raisesTheVersionWhenAPlayerJoins() {
+        Game game = waitingFriendGame();
+        long before = game.version();
+
+        game.join("black-token-hash");
+
+        assertThat(gameRepository.saveAndFlush(game).version())
+                .as("raised at the flush, so the join's answer can carry it (ADR 0016)")
+                .isGreaterThan(before);
+    }
+
+    @Test
+    void rejectsAJoinInAGameThatAnotherRequestLeftFirst() {
+        Game game = waitingFriendGame();
+
+        // Another request leaves the game first. Joining only adds a player row, so only the version check can see it.
+        execute("update games set status = 'LEFT', version = version + 1 where id = ?1", game.id());
+
+        game.join("black-token-hash");
+        assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+    }
+
+    private Game waitingFriendGame() {
+        Game game = Game.startFriendGame();
+        game.addPlayer(Color.WHITE, "white-token-hash");
+        return gameRepository.saveAndFlush(game);
+    }
+
     // The rules below can't be broken through Game, so these tests write SQL directly to check that the database
     // enforces them as well.
 

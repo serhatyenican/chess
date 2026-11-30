@@ -56,7 +56,7 @@ class GameService {
      * @throws GameOverException       if the game has ended
      */
     GameResponse join(UUID id) {
-        Game game = gameRepository.findWithVersionIncrementById(id).orElseThrow(() -> new GameNotFoundException(id));
+        Game game = find(id);
         PlayerToken token = PlayerToken.generate();
         Color color = game.join(token.hash());
         return GameResponse.forNewPlayer(gameRepository.saveAndFlush(game), color, token);

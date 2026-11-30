@@ -175,6 +175,10 @@ public class Game {
     /**
      * Makes the caller the second player of a friend game, with the color the first player left free, and returns
      * that color.
+     * <p>
+     * The new player goes into the {@code players} table, which leaves the game's own row as it was. So joining also
+     * sets {@code updatedAt}: the row changes, and saving it raises the version like a move does. That makes a Join
+     * racing a Leave fail the version check (ADR 0011), and the answer carries the new version (ADR 0016).
      *
      * @param tokenHash the hash of the new player's token
      * @throws JoinNotAllowedException if this is a solo game, or it already has both players
@@ -193,6 +197,7 @@ public class Game {
         // A friend game gets its first player when it is started, so a waiting game has exactly one.
         Color color = players.getFirst().color().opposite();
         addPlayer(color, tokenHash);
+        updatedAt = Instant.now();
         return color;
     }
 
@@ -213,7 +218,7 @@ public class Game {
      * player of the same color.
      * <p>
      * Like adding a move, adding a player alone doesn't increase {@code version}: the new row goes into the
-     * {@code players} table, and the game's own row doesn't change.
+     * {@code players} table, and the game's own row doesn't change. {@link #join(String)} takes care of that.
      */
     void addPlayer(Color color, String tokenHash) {
         players.add(new Player(this, color, tokenHash));
@@ -221,6 +226,17 @@ public class Game {
 
     public UUID id() {
         return id;
+    }
+
+    /**
+     * Returns the version that optimistic locking checks. It goes up with every saved change: a move changes the FEN,
+     * leaving changes the status, and joining forces an increase. Browsers use it to put updates in order (ADR 0016).
+     * <p>
+     * {@code null} until the game is saved for the first time. Spring Data reads it through this method to tell a new
+     * game from a stored one, so it must not fail then.
+     */
+    public Long version() {
+        return version;
     }
 
     public GameStatus status() {
