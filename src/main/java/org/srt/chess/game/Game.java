@@ -145,6 +145,9 @@ public class Game {
      * Adds a player of the given color, identified by the hash of their token. Like {@link #addMove(Move)}, it only
      * records the player, without checking the mode or whether the color is free; the database rejects a second
      * player of the same color.
+     * <p>
+     * Like adding a move, adding a player alone doesn't increase {@code version}: the new row goes into the
+     * {@code players} table, and the game's own row doesn't change.
      */
     void addPlayer(Color color, String tokenHash) {
         players.add(new Player(this, color, tokenHash));
