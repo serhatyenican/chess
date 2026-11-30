@@ -6,6 +6,10 @@ import { afterEach } from 'vitest'
 // so unmount whatever a test rendered before the next one starts.
 afterEach(cleanup)
 
+// jsdom keeps one localStorage for the whole test file, so clear it: a player token saved by one test must not make
+// the next one a player.
+afterEach(() => localStorage.clear())
+
 // jsdom has <dialog>, but not its modal behavior. This stands in for what browsers do: showModal() opens the dialog
 // and moves the focus to its first focusable element, and Escape inside it fires a cancelable "cancel" event, which
 // closes it unless a handler prevents that. Moving the focus matters since jsdom 31: like browsers, it doesn't focus
