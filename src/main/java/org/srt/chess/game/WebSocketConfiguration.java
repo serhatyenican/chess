@@ -1,14 +1,16 @@
 package org.srt.chess.game;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
-import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
@@ -23,7 +25,11 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
  * <p>
  * Browsers only listen. The simple broker would pass on anything a client sends to a {@code /topic} destination to
  * every subscriber, so anyone could push a made-up game to the players. Every {@code SEND} from a client is therefore
- * rejected; moves go through REST.
+ * dropped; moves go through REST.
+ * <p>
+ * Each connection's frames are handled one at a time, in the order they arrive, so the {@link PresenceInterceptor}
+ * sees a player's subscriptions in order. Heartbeats go both ways every 10 seconds; the broker closes a connection
+ * that has sent nothing for three intervals, such as one from a phone that went to sleep.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSocketMessageBroker
@@ -31,33 +37,53 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
 
     static final String ENDPOINT = "/api/ws";
 
+    /**
+     * How often, in milliseconds, the server sends a heartbeat, and how often it expects one from the client.
+     */
+    static final long[] HEARTBEAT = {10_000, 10_000};
+
+    private final PresenceInterceptor presenceInterceptor;
+
+    private final TaskScheduler messageBrokerTaskScheduler;
+
+    /**
+     * The task scheduler sends and checks the heartbeats. It is Spring's own {@code messageBrokerTaskScheduler},
+     * {@code @Lazy} because it is built by the same configuration that calls this class.
+     */
+    WebSocketConfiguration(PresenceInterceptor presenceInterceptor,
+            @Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler messageBrokerTaskScheduler) {
+        this.presenceInterceptor = presenceInterceptor;
+        this.messageBrokerTaskScheduler = messageBrokerTaskScheduler;
+    }
+
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint(ENDPOINT);
+        registry.setPreserveReceiveOrder(true);
     }
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/topic");
+        registry.enableSimpleBroker("/topic")
+                .setHeartbeatValue(HEARTBEAT)
+                .setTaskScheduler(messageBrokerTaskScheduler);
     }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new RejectSendInterceptor());
+        registration.interceptors(new RejectSendInterceptor(), presenceInterceptor);
     }
 
     /**
-     * Stops every {@code SEND} frame from a client before it reaches the broker. The client gets an {@code ERROR}
-     * frame.
+     * Drops every {@code SEND} frame from a client before it reaches the broker. Returning {@code null} is how a
+     * {@code preSend} stops a message. The client is not told: our frontend never sends, so a {@code SEND} comes from
+     * someone trying something.
      */
     private static final class RejectSendInterceptor implements ChannelInterceptor {
 
         @Override
         public Message<?> preSend(Message<?> message, MessageChannel channel) {
-            if (StompHeaderAccessor.wrap(message).getCommand() == StompCommand.SEND) {
-                throw new MessageDeliveryException(message, "Clients can't send messages; moves go through REST");
-            }
-            return message;
+            return StompHeaderAccessor.wrap(message).getCommand() == StompCommand.SEND ? null : message;
         }
     }
 }

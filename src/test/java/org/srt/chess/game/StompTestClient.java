@@ -24,10 +24,8 @@ import java.net.URI;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,8 +52,6 @@ final class StompTestClient implements AutoCloseable {
 
     private final StompHeaders connectedHeaders;
 
-    private final CompletableFuture<StompHeaders> errorFrame = new CompletableFuture<>();
-
     /**
      * The WebSocket under the STOMP session, so {@link #close()} can close it without a {@code DISCONNECT} frame.
      */
@@ -77,11 +73,6 @@ final class StompTestClient implements AutoCloseable {
                         @Override
                         public void afterConnected(StompSession session, StompHeaders headers) {
                             connected.complete(headers);
-                        }
-
-                        @Override
-                        public void handleFrame(StompHeaders headers, Object payload) {
-                            errorFrame.complete(headers);
                         }
                     }).get(5, TimeUnit.SECONDS);
             connectedHeaders = connected.get(5, TimeUnit.SECONDS);
@@ -161,13 +152,6 @@ final class StompTestClient implements AutoCloseable {
 
     void send(String destination, String payload) {
         session.send(destination, payload);
-    }
-
-    /**
-     * Waits for the {@code ERROR} frame the server sends when it rejects a frame from this client.
-     */
-    StompHeaders errorFrame() throws InterruptedException, ExecutionException, TimeoutException {
-        return errorFrame.get(5, TimeUnit.SECONDS);
     }
 
     /**
