@@ -8,7 +8,7 @@ import { colorName } from '../chess/colors'
 import CapturedPieces from '../components/CapturedPieces'
 import ConfirmDialog from '../components/ConfirmDialog'
 import GameBoard from '../components/GameBoard'
-import NewGameButton from '../components/NewGameButton'
+import StartGameButton from '../components/StartGameButton'
 
 /**
  * What the page shows. One type with a case per situation, so impossible mixes such as "loading, but with an error"
@@ -167,7 +167,7 @@ function GameStatus({ game }: { game: Game }) {
       <p role="status">
         <strong>{resultText(game.status, game.winner)}</strong>
       </p>
-      <NewGameButton />
+      <StartGameButton>New game</StartGameButton>
     </div>
   )
 }
