@@ -18,12 +18,11 @@ proof, where players live in the database, how someone becomes a player, and wha
 ## Options
 How the browser proves it is a player:
 1. **A cookie** set by the server: the browser sends it by itself, and an `HttpOnly` cookie can't be read by
-   JavaScript. But a cookie belongs to the whole site, so two tabs of one browser are the same person: testing both
-   players on one laptop needs two browsers or a private window. A cookie is also sent along when another site makes
-   the request, so moves would need CSRF protection.
-2. **A token in a header** (`Authorization: Bearer <token>`), kept by the frontend: each tab can hold the token of a
-   different player, and another site can't make the browser send the header (no CSRF). The frontend must store the
-   token and add it to every request that needs it, and JavaScript on our page can read it.
+   JavaScript. But a cookie is also sent along when another site makes the request, so moves would need CSRF
+   protection.
+2. **A token in a header** (`Authorization: Bearer <token>`), kept by the frontend: another site
+   can't make the browser send the header (no CSRF). The frontend must store the token and add it to every request
+   that needs it, and JavaScript on our page can read it.
 
 How the server stores the token:
 1. **In plain text**: simple, but anyone who reads the database (a leaked backup, a stray query result) can move for
@@ -67,16 +66,21 @@ Which color the creator plays:
 ## Consequences
 - Who may move is decided on the server for every move, as all rules are (only the player of the side to move, with
   the right token, in a game that has both players).
-- Two players can be tested in two tabs of one browser, since each tab holds its own token.
+- Local storage belongs to the site, like a cookie, and all tabs of one browser share it. A second tab that opens the
+  link finds the first tab's token and is the same player. To test both players on one laptop, use a normal and a
+  private window, or two browsers. (Only `sessionStorage` is per tab, but it is gone when the tab closes, which would
+  break reopening the link to keep playing.)
 - No CSRF protection is needed for moves, because a header can't be added by another site. In return, the token in
   local storage can be read by any script running on our page, so XSS would leak it. React escapes rendered text by
-  default, and we don't add third-party scripts to the page.
+  default, and we don't add third-party scripts to the page. A Content Security Policy (a response header that lets
+  the browser run only scripts from our own site, which CloudFront can add) would be a second line of defense later.
 - A leaked database leaks no tokens. A leaked token gives one seat in one game, nothing more.
 - Losing the browser's storage (clearing site data, another device, a private window that was closed) loses the seat
   for good. That is accepted until accounts exist.
 - The token must never be logged, and it is in no URL, so it doesn't end up in browser history or CloudFront logs.
-- The token is returned only once, so the API has no endpoint that reads it back; a game's answer only says which
-  colors are taken.
+- The token is returned only once, so the API has no endpoint that reads it back; a game's answer only says
+  whether it still waits for an opponent and, when the request carries a token, which color that token plays. A `GET`
+  with the token is how a returning player learns their color.
 - When accounts arrive, a player row gets a user id, and a logged-in user is recognized by their account instead of
   (or as well as) the token.
 - The link still grants reading. Anyone it is forwarded to can watch, but not move.
