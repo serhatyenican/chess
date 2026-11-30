@@ -26,6 +26,8 @@ import java.util.UUID;
 /**
  * A stored game: its current position as FEN, its status and winner, and the moves played so far (ADR 0011).
  * <p>
+ * Its mode says who plays it: a solo game has no players, a friend game has up to two, one per color (ADR 0015).
+ * <p>
  * The id is a random UUID set when the game is created, so it is known before saving and the game's link can't be
  * guessed (ADR 0010). {@code version} is for optimistic locking: saving a game that another request changed in the
  * meantime fails instead of overwriting that change.
@@ -39,6 +41,9 @@ public class Game {
 
     @Enumerated(EnumType.STRING)
     private GameStatus status;
+
+    @Enumerated(EnumType.STRING)
+    private GameMode mode;
 
     @Enumerated(EnumType.STRING)
     private Color winner;
@@ -60,21 +65,32 @@ public class Game {
     @OrderBy("ply")
     private List<GameMove> moves = new ArrayList<>();
 
+    @OneToMany(mappedBy = "game", cascade = CascadeType.ALL)
+    private List<Player> players = new ArrayList<>();
+
     protected Game() {
         // for JPA
     }
 
-    private Game(UUID id, String fen) {
+    private Game(UUID id, GameMode mode, String fen) {
         this.id = id;
         this.status = GameStatus.IN_PROGRESS;
+        this.mode = mode;
         this.fen = fen;
     }
 
     /**
-     * Returns a new, not yet saved game in the starting position.
+     * Returns a new, not yet saved solo game in the starting position.
      */
     public static Game start() {
-        return new Game(UUID.randomUUID(), Fen.STARTING_POSITION);
+        return new Game(UUID.randomUUID(), GameMode.SOLO, Fen.STARTING_POSITION);
+    }
+
+    /**
+     * Returns a new, not yet saved friend game in the starting position, still without players.
+     */
+    public static Game startFriendGame() {
+        return new Game(UUID.randomUUID(), GameMode.FRIEND, Fen.STARTING_POSITION);
     }
 
     /**
@@ -125,6 +141,15 @@ public class Game {
         moves.add(new GameMove(this, moves.size() + 1, move));
     }
 
+    /**
+     * Adds a player of the given color, identified by the hash of their token. Like {@link #addMove(Move)}, it only
+     * records the player, without checking the mode or whether the color is free; the database rejects a second
+     * player of the same color.
+     */
+    void addPlayer(Color color, String tokenHash) {
+        players.add(new Player(this, color, tokenHash));
+    }
+
     public UUID id() {
         return id;
     }
@@ -140,6 +165,10 @@ public class Game {
         return Optional.ofNullable(winner);
     }
 
+    public GameMode mode() {
+        return mode;
+    }
+
     public String fen() {
         return fen;
     }
@@ -149,6 +178,13 @@ public class Game {
      */
     public List<GameMove> moves() {
         return List.copyOf(moves);
+    }
+
+    /**
+     * Returns the players who have joined, as an unmodifiable list. A solo game has none.
+     */
+    public List<Player> players() {
+        return List.copyOf(players);
     }
 
     public Instant createdAt() {
