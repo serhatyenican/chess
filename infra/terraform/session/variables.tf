@@ -17,9 +17,22 @@ variable "image_tag" {
 }
 
 variable "compose_version" {
-  description = "Docker Compose plugin version installed on the server (Amazon Linux doesn't package it). Raise by hand."
+  description = "Docker Compose plugin version installed on the server (Amazon Linux doesn't package it)."
   type        = string
   default     = "5.8.1"
+}
+
+# Raise together with compose_version: the release's docker-compose-linux-x86_64.sha256 file, checked against the
+# digest GitHub shows for that asset (gh api repos/docker/compose/releases/tags/v<version>).
+variable "compose_sha256" {
+  description = "SHA-256 of docker-compose-linux-x86_64 for compose_version. The boot script refuses any other binary."
+  type        = string
+  default     = "cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359"
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{64}$", var.compose_sha256))
+    error_message = "compose_sha256 must be 64 lowercase hex characters."
+  }
 }
 
 variable "postgres_password_parameter" {

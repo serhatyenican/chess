@@ -14,6 +14,9 @@ dnf install -y docker
 mkdir -p /usr/local/lib/docker/cli-plugins
 curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose \
   "https://github.com/docker/compose/releases/download/v${compose_version}/docker-compose-linux-x86_64"
+# It runs as root, so check it against the checksum pinned in Terraform before making it executable. A mismatch stops
+# the script here (set -e), and the app never starts.
+echo "${compose_sha256}  /usr/local/lib/docker/cli-plugins/docker-compose" | sha256sum -c -
 chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 systemctl enable --now docker
 
