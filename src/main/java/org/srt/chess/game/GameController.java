@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -51,7 +52,8 @@ class GameController {
      * Starts a game. Answers 201 with the game, and its URL in the {@code Location} header.
      * <p>
      * The body is optional, so the v1 frontend, which sends none, still starts a solo game. For
-     * {@code {"mode": "FRIEND"}} the answer also carries the creator's color and token (ADR 0015).
+     * {@code {"mode": "FRIEND"}} the answer also carries the creator's color and token (ADR 0015). Because of the
+     * token, the answer is marked {@code Cache-Control: no-store}, so no browser or proxy keeps a copy of it.
      */
     @Operation(summary = "Start a game", description = "Without a body, starts a solo game. With "
             + "`{\"mode\": \"FRIEND\"}`, the caller becomes the first player and gets `yourColor` and `playerToken`.")
@@ -69,7 +71,7 @@ class GameController {
                 .path("/{id}")
                 .buildAndExpand(game.id())
                 .toUri();
-        return ResponseEntity.created(location).body(game);
+        return ResponseEntity.created(location).cacheControl(CacheControl.noStore()).body(game);
     }
 
     /**
