@@ -28,6 +28,11 @@ public record GameResponse(
         @Schema(requiredMode = REQUIRED, description = "The game's id, also the last part of its URL")
         UUID id,
 
+        @Schema(requiredMode = REQUIRED, description = "Goes up with every change to the game (a join, a move, "
+                + "leaving), so of two answers about the same game, the one with the higher version is newer. Only "
+                + "meant for that comparison, not as a move number")
+        long version,
+
         @Schema(requiredMode = REQUIRED, description = "The current position in FEN")
         String fen,
 
@@ -95,6 +100,7 @@ public record GameResponse(
                 : List.of();
         return new GameResponse(
                 game.id(),
+                game.version(),
                 game.fen(),
                 position.sideToMove(),
                 position.isInCheck(),

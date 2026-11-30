@@ -2,6 +2,7 @@ package org.srt.chess.game;
 
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Move;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +16,10 @@ import java.util.random.RandomGenerator;
  * <p>
  * Each method maps the game to its response inside its transaction. The response doesn't read the lazily loaded moves
  * today, but with {@code open-in-view} off, anything lazy must be read here and not in the controller.
+ * <p>
+ * Every change to an existing game (join, move, leave) publishes a {@link GameChanged}, which {@link GameBroadcaster}
+ * sends to everyone watching once the transaction has committed (ADR 0016). Starting a game publishes nothing: nobody
+ * can be watching a game before its link exists.
  */
 @Service
 @Transactional
@@ -24,9 +29,12 @@ class GameService {
 
     private final RandomGenerator colorRandom;
 
-    GameService(GameRepository gameRepository, RandomGenerator colorRandom) {
+    private final ApplicationEventPublisher eventPublisher;
+
+    GameService(GameRepository gameRepository, RandomGenerator colorRandom, ApplicationEventPublisher eventPublisher) {
         this.gameRepository = gameRepository;
         this.colorRandom = colorRandom;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
@@ -59,7 +67,7 @@ class GameService {
         Game game = find(id);
         PlayerToken token = PlayerToken.generate();
         Color color = game.join(token.hash());
-        return GameResponse.forNewPlayer(gameRepository.saveAndFlush(game), color, token);
+        return GameResponse.forNewPlayer(saveChanged(game), color, token);
     }
 
     /**
@@ -89,7 +97,7 @@ class GameService {
     GameResponse play(UUID id, String text, Optional<PlayerToken> token) {
         Game game = find(id);
         game.play(readMove(text), token);
-        return GameResponse.forCaller(gameRepository.saveAndFlush(game), token);
+        return GameResponse.forCaller(saveChanged(game), token);
     }
 
     /**
@@ -110,7 +118,17 @@ class GameService {
         }
         Game game = find(id);
         game.leave(token);
-        return GameResponse.forCaller(gameRepository.saveAndFlush(game), token);
+        return GameResponse.forCaller(saveChanged(game), token);
+    }
+
+    /**
+     * Saves a changed game and announces the change. The game is flushed here, so a conflict with another request
+     * fails inside the service method rather than at commit, and the announced game carries the new version.
+     */
+    private Game saveChanged(Game game) {
+        Game saved = gameRepository.saveAndFlush(game);
+        eventPublisher.publishEvent(GameChanged.of(saved));
+        return saved;
     }
 
     private Game find(UUID id) {

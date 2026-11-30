@@ -24,6 +24,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // STOMP over WebSocket, to push game changes to the browsers (ADR 0016)
+    implementation 'org.springframework.boot:spring-boot-starter-websocket'
     // OpenAPI spec and Swagger UI, generated from the controllers (ADR 0012). Not in Spring Boot's dependency
     // management, so the version is set here.
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'

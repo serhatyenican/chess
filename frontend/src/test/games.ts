@@ -7,6 +7,7 @@ const ID = '41052abf-657d-4047-8741-e41cc9c17a9a'
 /** A game that has just started. */
 export const NEW_GAME: Game = {
   id: ID,
+  version: 0,
   fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
   sideToMove: 'WHITE',
   check: false,

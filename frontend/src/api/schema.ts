@@ -106,6 +106,11 @@ export interface components {
              * @description The game's id, also the last part of its URL
              */
             id: string;
+            /**
+             * Format: int64
+             * @description Goes up with every change to the game (a join, a move, leaving), so of two answers about the same game, the one with the higher version is newer. Only meant for that comparison, not as a move number
+             */
+            version: number;
             /** @description The current position in FEN */
             fen: string;
             /**
