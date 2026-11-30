@@ -45,7 +45,9 @@ function ShareLink({ url }: { url: string }) {
         type="text"
         readOnly
         value={url}
-        size={url.length}
+        // As wide as the space allows, up to about a whole link on a desktop, so it fits a phone screen too. The
+        // border and padding count into the width, or 100% would stick out past the edge.
+        style={{ width: '100%', maxWidth: '40em', boxSizing: 'border-box' }}
         onFocus={(event) => event.currentTarget.select()}
       />{' '}
       <button type="button" onClick={handleCopy}>
