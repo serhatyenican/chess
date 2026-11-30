@@ -59,14 +59,16 @@ Ordering of updates:
 - **Catching up:** STOMP doesn't replay messages a browser missed while it was disconnected. A browser that connects
   or reconnects subscribes first and then loads the game once with `GET`, so no change falls into the gap between
   the two.
-- **Ordering:** `GameResponse` carries the game's `version`. A browser ignores any game whose version isn't higher
-  than the one it shows, for example a slow REST answer that arrives after a newer push.
+- **Ordering:** `GameResponse` carries the game's `version`. The version only decides about the game state: a
+  browser ignores a game state whose version isn't higher than the one it shows, for example a slow REST answer that
+  arrives after a newer push. The browser's own color is not part of that rule: a REST answer always sets it, even
+  when its game state is stale.
 - **Moves stay on REST.**
 - **Presence** (whether each player is online): the browser sends its player token in the STOMP `CONNECT` frame. The
   server remembers which connection belongs to which player of which game, and pushes `{ whiteOnline, blackOnline }`
-  to `/topic/games/{id}/presence` whenever that changes. STOMP heartbeats every 10 seconds in both directions notice
-  a connection that died without closing, such as a phone that went to sleep. Presence is kept in memory, not in the
-  database.
+  to `/topic/games/{id}/presence` whenever that changes, and when someone subscribes. STOMP heartbeats every 10
+  seconds in both directions notice a connection that died without closing, such as a phone that went to sleep.
+  Presence is kept in memory, not in the database.
 
 ## Consequences
 - A move appears on the other screens about as fast as the REST answer reaches the player who made it, with no
@@ -75,8 +77,11 @@ Ordering of updates:
   to an external broker (and shared presence) is then needed; the topics and messages can stay the same.
 - A pushed message must never contain a token. The pushed answer is built by the factory for "anyone who isn't a
   player" (`GameResponse.of`), and a test checks that the message has no token.
-- The REST answer and the push for the same change carry the same `version`, so the browser applies whichever arrives
-  first and ignores the other. The version in a REST answer must be the one after the commit; a test checks this.
+- The REST answer and the push for the same change carry the same `version`, so the browser applies the game state
+  of whichever arrives first and ignores the other's. The joiner's color still comes from the REST answer of the
+  join, even when the push for the join arrived first; without that, the push (`yourColor: null`) would win and the
+  joiner would stay a watcher until they reload. The version in a REST answer must be the one after the commit
+  (joining raises it only at the commit); a test checks this.
 - The `version` becomes part of the API. It is only meant for comparing two answers about the same game, not as a
   move number.
 - The player token travels in the `CONNECT` frame, inside the WebSocket, not in the URL, so it doesn't appear in
