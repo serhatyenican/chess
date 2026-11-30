@@ -23,3 +23,4 @@ To start a new one, copy [`template.md`](template.md) and give it the next numbe
 | [0013](0013-hosting-on-aws.md) | Host test sessions on AWS: EC2 with Docker Compose, S3 and CloudFront, Terraform | Accepted, throwaway data and per-session password replaced by [0014](0014-keep-game-data-between-sessions.md) |
 | [0014](0014-keep-game-data-between-sessions.md) | Keep the game data between sessions on a separate EBS disk | Accepted |
 | [0015](0015-players-without-accounts.md) | Identify the players of a game by a secret token, without accounts | Accepted |
+| [0016](0016-live-game-updates.md) | Push live game updates and presence over STOMP, moves stay on REST | Accepted |
