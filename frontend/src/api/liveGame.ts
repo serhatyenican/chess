@@ -1,5 +1,5 @@
 import { Client } from '@stomp/stompjs'
-import type { Game } from './game'
+import type { Game, Presence } from './game'
 import { playerTokenFor } from './playerTokens'
 
 // Live updates of a game over STOMP (ADR 0016). A WebSocket is a connection that stays open, so the server can send
@@ -14,6 +14,8 @@ import { playerTokenFor } from './playerTokens'
 export interface LiveGameListener {
   /** The game, pushed after each change: as anyone sees it, with `yourColor` and `playerToken` always null. */
   onGame(game: Game): void
+  /** Which players have the game open, pushed whenever that changes and right after subscribing. */
+  onPresence(presence: Presence): void
   /** The connection is up and subscribed, the first time and after each reconnect. */
   onConnected(): void
   /** The connection was lost. The client tries again by itself every few seconds. */
@@ -44,6 +46,11 @@ export function watchGame(gameId: string, listener: LiveGameListener): () => voi
       client.subscribe(`/topic/games/${encodeURIComponent(gameId)}`, (message) => {
         // Trusted, not validated, like the REST answers: the backend is ours.
         listener.onGame(JSON.parse(message.body) as Game)
+      })
+      // After the game's topic: subscribing to it is what makes a player online, and the server pushes the presence
+      // to a new presence subscriber, so this order gets the current state, this player included, right away.
+      client.subscribe(`/topic/games/${encodeURIComponent(gameId)}/presence`, (message) => {
+        listener.onPresence(JSON.parse(message.body) as Presence)
       })
       listener.onConnected()
     },

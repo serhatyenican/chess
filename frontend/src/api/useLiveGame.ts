@@ -1,10 +1,29 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import type { Game } from './game'
+import type { Color, Game, Presence } from './game'
 import { getGame } from './games'
 import { watchGame } from './liveGame'
 
 /** Whether the page currently receives live updates. */
 export type LiveConnection = 'connecting' | 'connected' | 'lost'
+
+/** What useLiveGame needs from the page. */
+type LiveGameOptions = {
+  gameId: string
+  /**
+   * The color this page plays, or null. When it changes, after joining, the page connects again, so the server gets
+   * the new player token and counts the player as online (ADR 0016).
+   */
+  yourColor: Color | null
+  onPush: (game: Game) => void
+  onCatchUp: (game: Game) => void
+}
+
+/** What useLiveGame reports back. */
+type LiveGame = {
+  connection: LiveConnection
+  /** Which players have the game open; undefined until the server has said, and while the connection is lost. */
+  presence: Presence | undefined
+}
 
 /**
  * Keeps a game's page up to date while it is open (ADR 0016): connects to the game's topic when the component appears
@@ -16,17 +35,14 @@ export type LiveConnection = 'connecting' | 'connected' | 'lost'
  * then, so no change can fall into the gap. The two callbacks are kept apart because a REST answer carries the
  * caller's own color, and a push doesn't.
  *
- * Returns the state of the connection, so the page can say when it is lost.
+ * Returns the state of the connection, so the page can say when it is lost, and which players are online.
  */
-export function useLiveGame(
-  gameId: string,
-  onPush: (game: Game) => void,
-  onCatchUp: (game: Game) => void,
-): LiveConnection {
+export function useLiveGame({ gameId, yourColor, onPush, onCatchUp }: LiveGameOptions): LiveGame {
   const [connection, setConnection] = useState<LiveConnection>('connecting')
+  const [presence, setPresence] = useState<Presence | undefined>(undefined)
 
-  // The effect below runs once per game id. useEffectEvent lets it call the latest callbacks the page passed, without
-  // connecting again whenever they change (they are new functions on every render).
+  // The effect below runs once per game id and color. useEffectEvent lets it call the latest callbacks the page
+  // passed, without connecting again whenever they change (they are new functions on every render).
   const push = useEffectEvent(onPush)
   const catchUp = useEffectEvent(onCatchUp)
 
@@ -36,6 +52,9 @@ export function useLiveGame(
     const stop = watchGame(gameId, {
       onGame: (game) => {
         if (!closed) push(game)
+      },
+      onPresence: (update) => {
+        if (!closed) setPresence(update)
       },
       onConnected: () => {
         if (closed) return
@@ -51,14 +70,17 @@ export function useLiveGame(
         )
       },
       onDisconnected: () => {
-        if (!closed) setConnection('lost')
+        if (closed) return
+        setConnection('lost')
+        // Nobody can tell who is online while the connection is lost; the server says again after the reconnect.
+        setPresence(undefined)
       },
     })
     return () => {
       closed = true
       stop()
     }
-  }, [gameId])
+  }, [gameId, yourColor])
 
-  return connection
+  return { connection, presence }
 }

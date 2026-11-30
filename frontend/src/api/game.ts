@@ -20,3 +20,10 @@ export type StartGameRequest = components['schemas']['StartGameRequest']
 export type PlayMoveRequest = components['schemas']['PlayMoveRequest']
 
 export type ChangeGameRequest = components['schemas']['ChangeGameRequest']
+
+/**
+ * Which players of a friend game have it open right now, pushed to `/topic/games/{id}/presence` (ADR 0016).
+ * Written by hand: springdoc only describes REST answers, and this is a push. It mirrors the Java record
+ * `org.srt.chess.game.Presence`.
+ */
+export type Presence = { whiteOnline: boolean; blackOnline: boolean }
