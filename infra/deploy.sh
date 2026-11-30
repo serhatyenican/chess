@@ -49,6 +49,18 @@ echo "== Building the frontend"
 
 echo "== Creating the session (Terraform asks before it changes anything)"
 terraform -chdir="$stack" init -input=false >/dev/null
+
+# From here on, a failure (a half-finished apply, the upload, the wait, Ctrl-C) can leave a session running. Say so
+# on exit, but only if Terraform's state shows resources: answering "no" to the plan creates nothing.
+# shellcheck disable=SC2329 # called by the trap below, which ShellCheck doesn't follow
+warn_if_running() {
+  if [ -n "$(terraform -chdir="$stack" state list 2>/dev/null)" ]; then
+    echo "deploy: the session is still running and costs money: fix the problem and run infra/deploy.sh again," \
+      "or remove it with infra/destroy.sh" >&2
+  fi
+}
+trap warn_if_running EXIT
+
 terraform -chdir="$stack" apply -var "image_tag=$sha"
 
 url=$(terraform -chdir="$stack" output -raw app_url)
@@ -71,6 +83,7 @@ for _ in $(seq 1 60); do
     echo
     echo "Ready: $url"
     echo "Remove the session with infra/destroy.sh when you're done."
+    trap - EXIT
     exit 0
   fi
   sleep 10
