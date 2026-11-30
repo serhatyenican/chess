@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -51,6 +52,16 @@ class StartFriendGameApiTests {
         assertThat(game.legalMoves()).as("no moves until both players have joined").isEmpty();
         assertThat(game.yourColor()).isEqualTo(Color.WHITE);
         assertThat(game.playerToken()).matches("[A-Za-z0-9_-]{43}");
+    }
+
+    @Test
+    void asksNotToStoreTheAnswerWithTheToken() {
+        client.post().uri("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"mode\": \"FRIEND\"}")
+                .exchange()
+                .expectStatus().isCreated()
+                .expectHeader().cacheControl(CacheControl.noStore());
     }
 
     @Test
