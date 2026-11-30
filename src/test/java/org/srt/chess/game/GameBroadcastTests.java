@@ -12,27 +12,11 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.messaging.converter.StringMessageConverter;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.messaging.simp.stomp.StompFrameHandler;
-import org.springframework.messaging.simp.stomp.StompHeaders;
-import org.springframework.messaging.simp.stomp.StompSession;
-import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
-import org.springframework.util.MimeTypeUtils;
-import org.springframework.web.socket.WebSocketHttpHeaders;
-import org.springframework.web.socket.client.standard.StandardWebSocketClient;
-import org.springframework.web.socket.messaging.WebSocketStompClient;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.lang.reflect.Type;
-import java.net.URI;
-import java.util.UUID;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
 import java.util.random.RandomGenerator;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,16 +48,12 @@ class GameBroadcastTests {
     @MockitoBean
     RandomGenerator colorRandom;
 
-    private static final String SUBSCRIBED = "subscribed";
-
-    WebSocketStompClient stompClient;
-
-    StompSession session;
+    StompTestClient watcher;
 
     /**
-     * The messages the subscriber received, as raw JSON, so a test can check that no token is in the text at all.
+     * The watcher's subscription to the game's topic.
      */
-    final BlockingQueue<String> received = new LinkedBlockingQueue<>();
+    StompTestClient.Subscription game;
 
     GameResponse started;
 
@@ -81,25 +61,22 @@ class GameBroadcastTests {
     void startAFriendGameAndSubscribe() throws Exception {
         given(colorRandom.nextBoolean()).willReturn(true);
         started = start();
-        stompClient = new WebSocketStompClient(new StandardWebSocketClient());
-        stompClient.setMessageConverter(new JsonAsTextConverter());
-        session = connect(new WebSocketHttpHeaders());
-        subscribe(started.id());
+        watcher = StompTestClient.connect(port, messagingTemplate, jsonMapper);
+        game = watcher.subscribe("/topic/games/" + started.id());
     }
 
     @AfterEach
-    void disconnect() {
-        if (session != null && session.isConnected()) {
-            session.disconnect();
+    void close() {
+        if (watcher != null) {
+            watcher.close();
         }
-        stompClient.stop();
     }
 
     @Test
     void sendsTheGameWhenTheSecondPlayerJoins() throws Exception {
         GameResponse joined = join();
 
-        GameResponse pushed = nextGame();
+        GameResponse pushed = game.next(GameResponse.class);
         assertThat(pushed.id()).isEqualTo(started.id());
         assertThat(pushed.waitingForOpponent()).isFalse();
         assertThat(pushed.legalMoves()).hasSize(20);
@@ -109,11 +86,11 @@ class GameBroadcastTests {
     @Test
     void sendsTheGameAfterAMove() throws Exception {
         join();
-        nextGame();
+        game.next(GameResponse.class);
 
         GameResponse moved = move(started.playerToken(), "e2e4");
 
-        GameResponse pushed = nextGame();
+        GameResponse pushed = game.next(GameResponse.class);
         assertThat(pushed.fen()).isEqualTo(moved.fen());
         assertThat(pushed.sideToMove()).isEqualTo(Color.BLACK);
         assertThat(pushed.version()).isEqualTo(moved.version());
@@ -128,7 +105,7 @@ class GameBroadcastTests {
                 .exchange()
                 .expectStatus().isOk();
 
-        assertThat(nextGame().status()).isEqualTo(GameStatus.LEFT);
+        assertThat(game.next(GameResponse.class).status()).isEqualTo(GameStatus.LEFT);
     }
 
     @Test
@@ -137,7 +114,7 @@ class GameBroadcastTests {
         move(started.playerToken(), "e2e4");
 
         for (int i = 0; i < 2; i++) {
-            String json = nextMessage();
+            String json = game.next();
             assertThat(json)
                     .doesNotContain(started.playerToken())
                     .doesNotContain(joined.playerToken())
@@ -149,7 +126,7 @@ class GameBroadcastTests {
     @Test
     void sendsNothingForARejectedRequest() throws Exception {
         join();
-        nextGame();
+        game.next(GameResponse.class);
 
         client.post().uri("/api/games/{id}/moves", started.id())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + started.playerToken())
@@ -160,24 +137,19 @@ class GameBroadcastTests {
         GameResponse moved = move(started.playerToken(), "e2e4");
 
         // Messages to one subscriber arrive in order, so if the rejected move had sent anything, it would come first.
-        assertThat(nextGame().version()).isEqualTo(moved.version());
+        assertThat(game.next(GameResponse.class).version()).isEqualTo(moved.version());
     }
 
     @Test
     void passesNoMessageFromAClientOnToTheSubscribers() throws Exception {
-        CompletableFuture<StompHeaders> error = new CompletableFuture<>();
-        StompSession sender = connect(new WebSocketHttpHeaders(), new StompSessionHandlerAdapter() {
-            @Override
-            public void handleFrame(StompHeaders headers, Object payload) {
-                error.complete(headers);
-            }
-        });
-        sender.send("/topic/games/" + started.id(), "{\"fen\": \"a made-up game\"}");
-        // Once the ERROR has come back, the message was stopped; only then may the real change follow.
-        assertThat(error.get(5, TimeUnit.SECONDS).getFirst("message")).contains("Clients can't send messages");
+        try (StompTestClient sender = StompTestClient.connect(port, messagingTemplate, jsonMapper)) {
+            sender.send("/topic/games/" + started.id(), "{\"fen\": \"a made-up game\"}");
+            // Once the ERROR has come back, the message was stopped; only then may the real change follow.
+            assertThat(sender.errorFrame().getFirst("message")).contains("Clients can't send messages");
+        }
         GameResponse joined = join();
 
-        assertThat(nextGame().version()).isEqualTo(joined.version());
+        assertThat(game.next(GameResponse.class).version()).isEqualTo(joined.version());
     }
 
     @Test
@@ -192,62 +164,8 @@ class GameBroadcastTests {
 
     @Test
     void refusesAConnectionFromAnotherWebsite() {
-        WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
-        headers.setOrigin("https://another-site.example");
-
-        assertThatThrownBy(() -> connect(headers)).hasMessageContaining("403");
-    }
-
-    private StompSession connect(WebSocketHttpHeaders headers) throws Exception {
-        return connect(headers, new StompSessionHandlerAdapter() {
-        });
-    }
-
-    private StompSession connect(WebSocketHttpHeaders headers, StompSessionHandlerAdapter handler) throws Exception {
-        return stompClient.connectAsync(URI.create("ws://localhost:" + port + WebSocketConfiguration.ENDPOINT),
-                        headers, new StompHeaders(), handler)
-                .get(5, TimeUnit.SECONDS);
-    }
-
-    /**
-     * Subscribes to the game's topic and waits until the subscription is active, so that no change made right after it
-     * can be missed. The simple broker sends no receipts, so the server sends a marker to the topic until the
-     * subscriber receives it.
-     */
-    private void subscribe(UUID id) throws InterruptedException {
-        String topic = "/topic/games/" + id;
-        session.subscribe(topic, new StompFrameHandler() {
-            @Override
-            public Type getPayloadType(StompHeaders headers) {
-                return String.class;
-            }
-
-            @Override
-            public void handleFrame(StompHeaders headers, Object payload) {
-                received.add((String) payload);
-            }
-        });
-        for (int attempt = 0; attempt < 50; attempt++) {
-            messagingTemplate.convertAndSend(topic, SUBSCRIBED);
-            if (SUBSCRIBED.equals(received.poll(100, TimeUnit.MILLISECONDS))) {
-                // Later markers may still be on their way; they are skipped when reading.
-                return;
-            }
-        }
-        throw new AssertionError("the subscription to " + topic + " didn't become active");
-    }
-
-    private String nextMessage() throws InterruptedException {
-        String json;
-        do {
-            json = received.poll(5, TimeUnit.SECONDS);
-            assertThat(json).as("a message within 5 seconds").isNotNull();
-        } while (SUBSCRIBED.equals(json));
-        return json;
-    }
-
-    private GameResponse nextGame() throws InterruptedException {
-        return jsonMapper.readValue(nextMessage(), GameResponse.class);
+        assertThatThrownBy(() -> StompTestClient.connectFrom("https://another-site.example", port, messagingTemplate,
+                jsonMapper)).hasMessageContaining("403");
     }
 
     private GameResponse start() {
@@ -289,15 +207,5 @@ class GameBroadcastTests {
                 .expectBody(GameResponse.class)
                 .returnResult()
                 .getResponseBody();
-    }
-
-    /**
-     * Reads every message as text: the games come as JSON, the subscription markers as plain text.
-     */
-    private static final class JsonAsTextConverter extends StringMessageConverter {
-
-        JsonAsTextConverter() {
-            addSupportedMimeTypes(MimeTypeUtils.APPLICATION_JSON);
-        }
     }
 }
