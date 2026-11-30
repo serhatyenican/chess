@@ -18,3 +18,11 @@ export function pieceOn(name: string): string | null {
 export function hasMark(name: string, style: CSSProperties): boolean {
   return square(name).querySelector(`[style*="${String(style.background)}"]`) !== null
 }
+
+/**
+ * The square in the board's top left corner, the first one react-chessboard draws: "a8" with White at the bottom,
+ * "h1" with Black at the bottom.
+ */
+export function topLeftSquare(): string | null {
+  return document.querySelector('[data-square]')?.getAttribute('data-square') ?? null
+}
