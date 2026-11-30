@@ -37,7 +37,8 @@ class OpenApiDocsTests {
                 .jsonPath("$.paths['/api/games'].post").exists()
                 .jsonPath("$.paths['/api/games/{id}'].get").exists()
                 .jsonPath("$.paths['/api/games/{id}'].patch").exists()
-                .jsonPath("$.paths['/api/games/{id}/moves'].post").exists();
+                .jsonPath("$.paths['/api/games/{id}/moves'].post").exists()
+                .jsonPath("$.paths['/api/games/{id}/players'].post").exists();
     }
 
     @Test
@@ -55,6 +56,8 @@ class OpenApiDocsTests {
                 .exchange()
                 .expectBody()
                 .jsonPath("$.paths['/api/games/{id}/moves'].post.responses['422'].content['application/problem+json']"
+                        + ".schema['$ref']").isEqualTo("#/components/schemas/ProblemDetail")
+                .jsonPath("$.paths['/api/games/{id}/players'].post.responses['409'].content['application/problem+json']"
                         + ".schema['$ref']").isEqualTo("#/components/schemas/ProblemDetail");
     }
 

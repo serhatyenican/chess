@@ -26,6 +26,11 @@ class GameExceptionHandler {
      */
     static final String ONE_MOVE_PER_PLY = "moves_one_per_ply";
 
+    /**
+     * The unique constraint on {@code (game_id, color)}. Two Joins racing each other fail on it (ADR 0015).
+     */
+    static final String ONE_PLAYER_PER_COLOR = "players_one_per_color";
+
     private static final String CHANGED_BY_ANOTHER_REQUEST =
             "The game was changed by another request. Load it again and retry.";
 
@@ -48,6 +53,11 @@ class GameExceptionHandler {
     }
 
     @ExceptionHandler
+    ProblemDetail joinNotAllowed(JoinNotAllowedException exception) {
+        return problem(HttpStatus.CONFLICT, exception.title(), exception.getMessage());
+    }
+
+    @ExceptionHandler
     ProblemDetail gameOver(GameOverException exception) {
         return problem(HttpStatus.CONFLICT, "Game over", exception.getMessage());
     }
@@ -61,12 +71,12 @@ class GameExceptionHandler {
     }
 
     /**
-     * Two moves racing each other: the second fails on the unique ply. Any other constraint violation is our own bug,
-     * so it is rethrown and stays a 500 instead of looking like a harmless conflict.
+     * Two moves racing each other fail on the unique ply, and two Joins on the unique color. Any other constraint
+     * violation is our own bug, so it is rethrown and stays a 500 instead of looking like a harmless conflict.
      */
     @ExceptionHandler
     ProblemDetail constraintViolated(DataIntegrityViolationException exception) {
-        if (!violates(exception, ONE_MOVE_PER_PLY)) {
+        if (!violates(exception, ONE_MOVE_PER_PLY) && !violates(exception, ONE_PLAYER_PER_COLOR)) {
             throw exception;
         }
         return problem(HttpStatus.CONFLICT, "Conflict", CHANGED_BY_ANOTHER_REQUEST);

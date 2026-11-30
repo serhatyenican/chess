@@ -48,6 +48,20 @@ class GameService {
     }
 
     /**
+     * Makes the caller the second player of the friend game with this id. The answer carries their color and token.
+     *
+     * @throws GameNotFoundException   if there is no such game
+     * @throws JoinNotAllowedException if it is a solo game, or it already has both players
+     * @throws GameOverException       if the game has ended
+     */
+    GameResponse join(UUID id) {
+        Game game = gameRepository.findWithVersionIncrementById(id).orElseThrow(() -> new GameNotFoundException(id));
+        PlayerToken token = PlayerToken.generate();
+        Color color = game.join(token.hash());
+        return GameResponse.forNewPlayer(gameRepository.saveAndFlush(game), color, token);
+    }
+
+    /**
      * Returns the game with this id.
      *
      * @throws GameNotFoundException if there is none
