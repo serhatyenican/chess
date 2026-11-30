@@ -32,9 +32,28 @@ done
 [ -e "$disk" ] || { echo "The data disk wasn't attached within 5 minutes"; exit 1; }
 
 # Format only a new, empty disk (the first session). Later sessions find the file system with the games on it.
-if ! blkid "$disk" >/dev/null; then
+# This is the one step that could wipe the games, so it needs two signs that the disk is new: blkid -p (probing the
+# disk itself, not blkid's cache) finds no file system, and the disk's first MiB reads as zeros, as a new EBS volume
+# does. blkid alone isn't enough: it also answers 2 ("nothing found") when it can't read the disk. cmp answers 0 for
+# all zeros, 1 for data and 2 for a read error; anything but 0 stops the boot, and the games stay untouched.
+set +e
+blkid -p "$disk" >/dev/null
+blkid_rc=$?
+set -e
+if [ "$blkid_rc" -eq 2 ]; then
+  set +e
+  cmp -s -n 1048576 "$disk" /dev/zero
+  cmp_rc=$?
+  set -e
+  if [ "$cmp_rc" -ne 0 ]; then
+    echo "No file system found on $disk, but it isn't empty (cmp: $cmp_rc); not formatting"
+    exit 1
+  fi
   echo "Formatting the new data disk"
   mkfs.ext4 -L chess-data "$disk"
+elif [ "$blkid_rc" -ne 0 ]; then
+  echo "blkid failed with exit code $blkid_rc on $disk; not formatting"
+  exit 1
 fi
 
 # Mount it at /data, also after a reboot. By UUID, since NVMe device numbers can change; nofail, so a missing disk
