@@ -8,6 +8,7 @@ import { colorName } from '../chess/colors'
 import CapturedPieces from '../components/CapturedPieces'
 import ConfirmDialog from '../components/ConfirmDialog'
 import GameBoard from '../components/GameBoard'
+import ShareLink from '../components/ShareLink'
 import StartGameButton from '../components/StartGameButton'
 
 /**
@@ -125,6 +126,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   return (
     <>
       <GameStatus game={game} />
+      {game.waitingForOpponent && game.yourColor && <WaitingForFriend game={game} yourColor={game.yourColor} />}
       {error && <p role="alert">{error}</p>}
       <CapturedPieces by="BLACK" captures={captured.BLACK} lead={captured.BLACK.points - captured.WHITE.points} />
       <GameBoard game={game} onMove={handleMove} disabled={sending} />
@@ -151,10 +153,30 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
 }
 
 /**
- * While the game goes on: whose turn it is, and whether that side is in check. Once it has ended: the result, and
- * "New game". The board is locked by then, since a finished game has no legal moves.
+ * For the creator of a friend game while it waits for the friend: their color and the link to send. Moves are only
+ * pushed live from M3, so for now the creator reloads the page to see that the friend has joined.
+ */
+function WaitingForFriend({ game, yourColor }: { game: Game; yourColor: Color }) {
+  // Built from the id rather than taken from the address bar, so nothing else in the current URL ends up in the link.
+  const url = `${window.location.origin}/games/${encodeURIComponent(game.id)}`
+  return (
+    <div>
+      <p>You play {colorName(yourColor)}.</p>
+      <ShareLink url={url} />
+      <p>Reload this page once your friend has joined.</p>
+    </div>
+  )
+}
+
+/**
+ * While the game goes on: whose turn it is, and whether that side is in check, or that a friend game still waits for
+ * its second player. Once it has ended: the result, and "New game" of the same kind. The board is locked by then,
+ * since a finished game has no legal moves.
  */
 function GameStatus({ game }: { game: Game }) {
+  if (game.status === 'IN_PROGRESS' && game.waitingForOpponent) {
+    return <p>{game.yourColor ? 'Waiting for your friend to join' : 'Waiting for a second player to join'}</p>
+  }
   if (game.status === 'IN_PROGRESS') {
     return (
       <p>
@@ -167,7 +189,7 @@ function GameStatus({ game }: { game: Game }) {
       <p role="status">
         <strong>{resultText(game.status, game.winner)}</strong>
       </p>
-      <StartGameButton>New game</StartGameButton>
+      <StartGameButton mode={game.mode}>New game</StartGameButton>
     </div>
   )
 }

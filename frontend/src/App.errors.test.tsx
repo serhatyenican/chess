@@ -58,7 +58,7 @@ describe('an error while rendering', () => {
     expect(screen.queryByRole('heading', { name: 'Something went wrong' })).not.toBeInTheDocument()
     vi.mocked(startGame).mockResolvedValue(NEW_GAME)
     vi.mocked(getGame).mockResolvedValue(NEW_GAME)
-    await user.click(screen.getByRole('button', { name: 'New game' }))
+    await user.click(screen.getByRole('button', { name: 'Play solo' }))
     expect(await screen.findByText('White to move')).toBeInTheDocument()
   })
 

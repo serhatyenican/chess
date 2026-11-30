@@ -19,6 +19,15 @@ export const NEW_GAME: Game = {
   playerToken: null,
 }
 
+/** A friend game just started, as its creator sees it: they play White, and the game waits for the friend. */
+export const FRIEND_GAME_WAITING: Game = {
+  ...NEW_GAME,
+  mode: 'FRIEND',
+  waitingForOpponent: true,
+  legalMoves: [],
+  yourColor: 'WHITE',
+}
+
 /** After 1. e4 f6 2. Qh5+, as the API answered it: Black is in check, and g7g6 is the only way out. */
 export const GAME_IN_CHECK: Game = {
   ...NEW_GAME,

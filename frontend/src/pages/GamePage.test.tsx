@@ -70,7 +70,7 @@ describe('GamePage', () => {
 
     await user.click(screen.getByRole('link', { name: 'Back to the start page' }))
 
-    expect(screen.getByRole('button', { name: 'New game' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Play solo' })).toBeInTheDocument()
   })
 
   it('shows the message of any other error', async () => {
