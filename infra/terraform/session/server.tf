@@ -8,6 +8,7 @@ data "aws_ssm_parameter" "al2023" {
 resource "aws_instance" "server" {
   ami                         = data.aws_ssm_parameter.al2023.insecure_value
   instance_type               = var.instance_type
+  subnet_id                   = data.aws_subnet.server.id
   vpc_security_group_ids      = [aws_security_group.server.id]
   iam_instance_profile        = aws_iam_instance_profile.server.name
   associate_public_ip_address = true
@@ -34,6 +35,7 @@ resource "aws_instance" "server" {
     compose_version             = var.compose_version
     compose_sha256              = var.compose_sha256
     postgres_password_parameter = var.postgres_password_parameter
+    data_disk_device            = local.data_disk_device
     compose_file                = file("${path.module}/../../compose.prod.yml")
   })
 

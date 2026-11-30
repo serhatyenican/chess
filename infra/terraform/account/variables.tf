@@ -30,3 +30,15 @@ variable "postgres_password_parameter" {
   type        = string
   default     = "/chess/postgres-password"
 }
+
+variable "availability_zone" {
+  description = "Zone of the data disk. Each session's server starts in it: a disk attaches only in its own zone."
+  type        = string
+  default     = "eu-central-1a"
+}
+
+variable "data_disk_gib" {
+  description = "Size of the data disk in GiB."
+  type        = number
+  default     = 1
+}

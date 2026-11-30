@@ -21,8 +21,32 @@ chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 systemctl enable --now docker
 
 mkdir -p /opt/chess
-# Postgres's data folder. compose.prod.yml refuses to start without it. On the root disk until the data disk
-# exists (#128).
+
+# The data disk that outlives sessions (ADR 0014). Terraform attaches it only after the server has started, so wait.
+disk="${data_disk_device}"
+echo "Waiting for the data disk $disk"
+for _ in $(seq 1 60); do
+  [ -e "$disk" ] && break
+  sleep 5
+done
+[ -e "$disk" ] || { echo "The data disk wasn't attached within 5 minutes"; exit 1; }
+
+# Format only a new, empty disk (the first session). Later sessions find the file system with the games on it.
+if ! blkid "$disk" >/dev/null; then
+  echo "Formatting the new data disk"
+  mkfs.ext4 -L chess-data "$disk"
+fi
+
+# Mount it at /data, also after a reboot. By UUID, since NVMe device numbers can change; nofail, so a missing disk
+# doesn't stop the server from booting.
+mkdir -p /data
+uuid=$(blkid -s UUID -o value "$disk")
+grep -q "$uuid" /etc/fstab || echo "UUID=$uuid /data ext4 defaults,nofail 0 2" >> /etc/fstab
+mountpoint -q /data || mount /data
+
+# Postgres's data folder, created only on the mounted disk. If the mount failed, stop here: compose.prod.yml refuses
+# to start without the folder, so Postgres never sets up an empty database on the root disk (#130).
+mountpoint -q /data || { echo "/data isn't mounted"; exit 1; }
 mkdir -p /data/postgres
 
 # The committed compose.prod.yml, copied in by Terraform. Quoted heredoc: the shell leaves its $ signs alone.
