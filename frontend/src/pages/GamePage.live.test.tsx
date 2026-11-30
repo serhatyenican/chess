@@ -69,7 +69,8 @@ describe('the live connection', () => {
     expect(screen.queryByText('Connection lost, reconnecting…')).not.toBeInTheDocument()
 
     liveGame.drop()
-    expect(screen.getByText('Connection lost, reconnecting…')).toBeInTheDocument()
+    // Found by text: the board's drag-and-drop library has hidden status regions of its own.
+    expect(screen.getByText('Connection lost, reconnecting…')).toHaveAttribute('role', 'status')
 
     liveGame.connect()
     expect(screen.queryByText('Connection lost, reconnecting…')).not.toBeInTheDocument()

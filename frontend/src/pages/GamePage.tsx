@@ -162,7 +162,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
           </button>
         </p>
       )}
-      {connection === 'lost' && <p>Connection lost, reconnecting…</p>}
+      {connection === 'lost' && <p role="status">Connection lost, reconnecting…</p>}
       {error && <p role="alert">{error}</p>}
       <CapturedPieces by={top} captures={captured[top]} lead={captured[top].points - captured[bottom].points} />
       <GameBoard
