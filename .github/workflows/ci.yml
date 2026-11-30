@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.filter.outputs.code }}
-      terraform: ${{ steps.filter.outputs.terraform }}
+      infra: ${{ steps.filter.outputs.infra }}
     steps:
       # Needed for pushes, where the filter compares commits. For pull requests it uses the API.
       - uses: actions/checkout@v7
@@ -41,8 +41,8 @@ jobs:
               - '**'
               - '!**/*.md'
               - '!docs/**'
-            terraform:
-              - 'infra/terraform/**'
+            infra:
+              - 'infra/**'
 
   build:
     # The required check has this name: keep it.
@@ -164,16 +164,20 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  terraform:
-    # Not a required check, like "Docker image": it runs only when the Terraform code changed.
-    name: Terraform
+  infra:
+    # Not a required check, like "Docker image": it runs only when infra/ changed.
+    name: Infrastructure
     needs: changes
     # On a push to main, and when Detect changes didn't succeed, always: see "Build and test".
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.result != 'success' || needs.changes.outputs.terraform == 'true') }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.result != 'success' || needs.changes.outputs.infra == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+
+      # The deploy and destroy scripts. ShellCheck is preinstalled on GitHub's Ubuntu runners.
+      - name: Check the shell scripts
+        run: shellcheck infra/*.sh
 
       - uses: hashicorp/setup-terraform@v4
         with:
