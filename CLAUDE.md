@@ -15,10 +15,11 @@ See `docs/adr/` for the reasoning behind each choice.
 - Database: PostgreSQL, Spring Data JPA, Flyway migrations (`ddl-auto: validate`); local DB via docker-compose
 - Frontend: React + Vite + TypeScript with react-chessboard, in `frontend/`
 - Tests: JUnit 5 + AssertJ (engine), Testcontainers (Spring/DB), Vitest + React Testing Library (frontend)
-- Hosting (from v2, ADR 0013): AWS, a stack per test session created and removed by Terraform (`infra/terraform/`,
-  local state). One EC2 server runs the app and Postgres with Docker Compose, the React build is on S3, CloudFront
-  serves both over HTTPS. CI pushes the app image to GHCR; deploys run from the laptop, no AWS credentials in GitHub.
-  The games outlive a session on a separate EBS disk in the long-lived stack `infra/terraform/account/` (ADR 0014)
+- Hosting (from v2, ADR 0013): AWS, a stack per test session created and removed by Terraform
+  (`infra/terraform/session/`, local state). One EC2 server runs the app and Postgres with Docker Compose, the React
+  build is on S3, CloudFront serves both over HTTPS. CI pushes the app image to GHCR; deploys run from the laptop, no
+  AWS credentials in GitHub. The games outlive a session on a separate EBS disk in the long-lived stack
+  `infra/terraform/account/` (ADR 0014)
 - Planning and CI: GitHub Issues and milestones, GitHub Projects board, GitHub Actions
 - Base package: `org.srt.chess`
 

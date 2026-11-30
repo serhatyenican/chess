@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      terraform: ${{ steps.filter.outputs.terraform }}
     steps:
       # Needed for pushes, where the filter compares commits. For pull requests it uses the API.
       - uses: actions/checkout@v7
@@ -40,6 +41,8 @@ jobs:
               - '**'
               - '!**/*.md'
               - '!docs/**'
+            terraform:
+              - 'infra/terraform/**'
 
   build:
     # The required check has this name: keep it.
@@ -160,3 +163,31 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  terraform:
+    # Not a required check, like "Docker image": it runs only when the Terraform code changed.
+    name: Terraform
+    needs: changes
+    # On a push to main, and when Detect changes didn't succeed, always: see "Build and test".
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.result != 'success' || needs.changes.outputs.terraform == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.17"
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive -diff infra/terraform
+
+      # Without AWS credentials (ADR 0013): -backend=false skips the state, and validate checks the code only.
+      - name: Validate both stacks
+        run: |
+          for stack in account session; do
+            echo "::group::$stack"
+            terraform -chdir=infra/terraform/$stack init -backend=false -input=false
+            terraform -chdir=infra/terraform/$stack validate
+            echo "::endgroup::"
+          done

@@ -81,6 +81,46 @@ your machine's Postgres. `docker ps` shows the container as `healthy` once `/act
 On Apple Silicon this builds an ARM image. The x86 image for the server is built by CI on every push to `main` and
 published as `ghcr.io/serhatyenican/chess`, tagged with the commit sha and `latest`.
 
+## AWS setup
+
+From v2 the app can run on AWS for a test session (ADR 0013). This section is done once; running a session comes
+with the deploy scripts.
+
+1. Install the tools (macOS):
+
+   ```bash
+   brew install awscli
+   brew tap hashicorp/tap && brew install hashicorp/tap/terraform   # Homebrew's own formula stops at 1.5
+   ```
+
+2. Sign in from the laptop with IAM Identity Center, never with the root user (keep MFA on for root). In the AWS
+   console, give your Identity Center user a permission set in the account the app should use, then:
+
+   ```bash
+   aws configure sso                 # once: creates a profile for that account and permission set
+   export AWS_PROFILE=<profile>      # in every terminal you deploy from, so the account is chosen on purpose
+   aws sso login                     # when the sign-in has expired (after a few hours)
+   aws sts get-caller-identity       # shows the account you're about to change
+   ```
+
+   The credentials are short-lived and stay on the laptop: GitHub has none (ADR 0013).
+
+3. Create the long-lived stack, with the budget alert, in `infra/terraform/account/`:
+
+   ```bash
+   cd infra/terraform/account
+   cp terraform.tfvars.example terraform.tfvars   # then set your email in terraform.tfvars
+   terraform init                                 # downloads the AWS provider into .terraform/
+   terraform plan                                 # shows what would be created; changes nothing
+   terraform apply                                # creates it, after you type "yes"
+   ```
+
+   The budget emails you when this month's spending passes 80% of the limit (default $5), or AWS forecasts the
+   month to pass it. It only warns: it never stops anything.
+
+The state files (`terraform.tfstate`) stay in these folders and are git-ignored. They are the only record of what
+Terraform created, so don't delete them while resources exist.
+
 ## Tests
 
 - Backend: `./gradlew test`. The tests start their own throwaway Postgres with
