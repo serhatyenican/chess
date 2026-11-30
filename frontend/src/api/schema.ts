@@ -53,7 +53,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Play a move */
+        /**
+         * Play a move
+         * @description In a friend game, needs the token of the player to move.
+         */
         post: operations["play"];
         delete?: never;
         options?: never;
@@ -68,7 +71,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a game */
+        /**
+         * Get a game
+         * @description With a player's token, `yourColor` is that player's color.
+         */
         get: operations["get"];
         put?: never;
         post?: never;
@@ -77,7 +83,7 @@ export interface paths {
         head?: never;
         /**
          * Leave a game
-         * @description Only `{"status": "LEFT"}` is allowed.
+         * @description Only `{"status": "LEFT"}` is allowed. In a friend game, needs the token of either player.
          */
         patch: operations["changeStatus"];
         trace?: never;
@@ -282,6 +288,26 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description A friend game, and no token of one of its players */
+            401: {
+                headers: {
+                    /** @description Bearer */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A friend game, and it is the other player's turn */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description No game with this id */
             404: {
                 headers: {
@@ -291,7 +317,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The game has ended, or another request changed it first */
+            /** @description The game has ended, a friend game still waits for its second player, or another request changed it first */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -378,6 +404,17 @@ export interface operations {
             /** @description A missing or unknown status, or another field in the body */
             400: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A friend game, and no token of one of its players */
+            401: {
+                headers: {
+                    /** @description Bearer */
+                    "WWW-Authenticate"?: string;
                     [name: string]: unknown;
                 };
                 content: {

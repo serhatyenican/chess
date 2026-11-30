@@ -94,6 +94,24 @@ class OpenApiDocsTests {
     }
 
     @Test
+    void documentsThePlayerTokenAsABearerScheme() {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.components.securitySchemes.playerToken.type").isEqualTo("http")
+                .jsonPath("$.components.securitySchemes.playerToken.scheme").isEqualTo("bearer")
+                .jsonPath("$.paths['/api/games/{id}/moves'].post.security[0].playerToken").exists()
+                .jsonPath("$.paths['/api/games/{id}'].patch.security[0].playerToken").exists()
+                .jsonPath("$.paths['/api/games/{id}'].get.security[0].playerToken").exists()
+                .jsonPath("$.paths['/api/games/{id}/moves'].post.responses['401'].headers['WWW-Authenticate']")
+                .exists()
+                .jsonPath("$.paths['/api/games/{id}/moves'].post.responses['403']").exists()
+                .jsonPath("$.paths['/api/games/{id}'].patch.responses['401']").exists()
+                // The header is the security scheme, not a parameter: OpenAPI ignores a parameter named Authorization.
+                .jsonPath("$.paths['/api/games/{id}/moves'].post.parameters[?(@.name == 'Authorization')]").isEmpty();
+    }
+
+    @Test
     void allowsOnlyLeftWhenChangingTheStatus() {
         client.get().uri("/v3/api-docs")
                 .exchange()

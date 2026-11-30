@@ -8,6 +8,7 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -108,8 +109,10 @@ class JoinGameApiTests {
 
     @Test
     void rejectsJoiningAGameThatHasEnded() {
-        UUID id = start("{\"mode\": \"FRIEND\"}").id();
+        GameResponse started = start("{\"mode\": \"FRIEND\"}");
+        UUID id = started.id();
         client.patch().uri("/api/games/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + started.playerToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"LEFT\"}")
                 .exchange()

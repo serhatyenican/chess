@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 
 /**
  * The secret that makes a browser one of the players of a friend game (ADR 0015). The player sends it as
@@ -24,6 +25,8 @@ record PlayerToken(String value) {
 
     private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
 
+    private static final String BEARER = "Bearer ";
+
     /**
      * Returns a new token that can't be guessed.
      */
@@ -31,6 +34,20 @@ record PlayerToken(String value) {
         byte[] bytes = new byte[BYTES];
         RANDOM.nextBytes(bytes);
         return new PlayerToken(ENCODER.encodeToString(bytes));
+    }
+
+    /**
+     * Reads the token from an {@code Authorization} header value such as {@code "Bearer abc"}. Returns nothing for a
+     * missing header, another scheme, or an empty token. The scheme's name is case-insensitive (RFC 9110).
+     * <p>
+     * The value is not checked further: a string that isn't a real token simply matches no player.
+     */
+    static Optional<PlayerToken> fromHeader(String authorization) {
+        return Optional.ofNullable(authorization)
+                .filter(header -> header.regionMatches(true, 0, BEARER, 0, BEARER.length()))
+                .map(header -> header.substring(BEARER.length()).strip())
+                .filter(value -> !value.isEmpty())
+                .map(PlayerToken::new);
     }
 
     /**

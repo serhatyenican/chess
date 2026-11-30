@@ -1,6 +1,10 @@
 package org.srt.chess.game;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -41,6 +45,23 @@ class PlayerTokenTests {
                 .isEqualTo(new PlayerToken(token.value()).hash())
                 .isNotEqualTo(token.value())
                 .matches("[0-9a-f]{64}");
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "none", value = {
+            "Bearer abc,     abc",
+            "bearer abc,     abc",
+            "BEARER  abc ,   abc",
+    })
+    void readsTheTokenFromABearerHeader(String header, String token) {
+        assertThat(PlayerToken.fromHeader(header)).map(PlayerToken::value).contains(token);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"Bearer", "Bearer ", "Bearer    ", "Basic abc", "abc", "Bearerabc"})
+    void readsNoTokenFromAnyOtherHeader(String header) {
+        assertThat(PlayerToken.fromHeader(header)).isEmpty();
     }
 
     @Test

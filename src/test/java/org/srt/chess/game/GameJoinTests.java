@@ -5,8 +5,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.srt.chess.engine.Color;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
@@ -53,9 +59,10 @@ class GameJoinTests {
 
     @Test
     void rejectsJoiningAGameThatHasEnded() {
+        PlayerToken creator = PlayerToken.generate();
         Game game = Game.startFriendGame();
-        game.addPlayer(Color.WHITE, "creator-hash");
-        game.leave();
+        game.addPlayer(Color.WHITE, creator.hash());
+        game.leave(Optional.of(creator));
 
         assertThatThrownBy(() -> game.join("joiner-hash")).isInstanceOf(GameOverException.class);
         assertThat(game.players()).hasSize(1);

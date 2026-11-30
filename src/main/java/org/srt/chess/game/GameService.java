@@ -5,6 +5,7 @@ import org.srt.chess.engine.Move;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
 
@@ -62,29 +63,33 @@ class GameService {
     }
 
     /**
-     * Returns the game with this id.
+     * Returns the game with this id, with the caller's color if the token belongs to one of its players.
      *
      * @throws GameNotFoundException if there is none
      */
     @Transactional(readOnly = true)
-    GameResponse get(UUID id) {
-        return GameResponse.of(find(id));
+    GameResponse get(UUID id, Optional<PlayerToken> token) {
+        return GameResponse.forCaller(find(id), token);
     }
 
     /**
      * Plays a move in the game with this id and stores it. The game is flushed here, so a conflict with another
      * request fails inside this method rather than at commit, after the method has returned.
      *
-     * @param text the move in UCI notation, e.g. {@code "e7e8q"}
-     * @throws GameNotFoundException if there is no such game
-     * @throws InvalidMoveException  if the text is not a move
-     * @throws GameOverException     if the game has already ended
-     * @throws IllegalMoveException  if the move is not legal in the game's position
+     * @param text  the move in UCI notation, e.g. {@code "e7e8q"}
+     * @param token the caller's player token, if the request carried one; only friend games look at it
+     * @throws GameNotFoundException       if there is no such game
+     * @throws InvalidMoveException        if the text is not a move
+     * @throws NotAPlayerException         if it is a friend game and the token is not one of its players'
+     * @throws GameOverException           if the game has already ended
+     * @throws WaitingForOpponentException if it is a friend game that still waits for its second player
+     * @throws NotYourTurnException        if it is the other player's turn
+     * @throws IllegalMoveException        if the move is not legal in the game's position
      */
-    GameResponse play(UUID id, String text) {
+    GameResponse play(UUID id, String text, Optional<PlayerToken> token) {
         Game game = find(id);
-        game.play(readMove(text));
-        return GameResponse.of(gameRepository.saveAndFlush(game));
+        game.play(readMove(text), token);
+        return GameResponse.forCaller(gameRepository.saveAndFlush(game), token);
     }
 
     /**
@@ -96,15 +101,16 @@ class GameService {
      *
      * @throws StatusChangeNotAllowedException if the requested status is not {@code LEFT}
      * @throws GameNotFoundException           if there is no such game
+     * @throws NotAPlayerException             if it is a friend game and the token is not one of its players'
      * @throws GameOverException               if the game has already ended
      */
-    GameResponse changeStatus(UUID id, GameStatus requested) {
+    GameResponse changeStatus(UUID id, GameStatus requested, Optional<PlayerToken> token) {
         if (requested != GameStatus.LEFT) {
             throw new StatusChangeNotAllowedException(requested);
         }
         Game game = find(id);
-        game.leave();
-        return GameResponse.of(gameRepository.saveAndFlush(game));
+        game.leave(token);
+        return GameResponse.forCaller(gameRepository.saveAndFlush(game), token);
     }
 
     private Game find(UUID id) {

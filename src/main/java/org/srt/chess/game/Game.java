@@ -94,19 +94,34 @@ public class Game {
     }
 
     /**
-     * Plays a move: checks that the game is in progress and that the move is legal, then updates the position, adds
-     * the move to the history, and sets the status and winner from the new position. Either all of this happens or,
-     * if an exception is thrown, nothing changes.
+     * Plays a move: checks who may move, that the game is in progress and that the move is legal, then updates the
+     * position, adds the move to the history, and sets the status and winner from the new position. Either all of
+     * this happens or, if an exception is thrown, nothing changes.
+     * <p>
+     * In a friend game only the player of the side to move may move. A solo game ignores the token, as in v1. The
+     * checks run in this order, so the caller learns the most useful reason first: who they are, then whether the
+     * game can take a move at all, then whose turn it is, then the move itself.
      *
-     * @throws GameOverException    if the game has already ended
-     * @throws IllegalMoveException if the move is not legal in the current position, e.g. a promotion without the
-     *                              piece
+     * @param token the caller's player token, if the request carried one
+     * @throws NotAPlayerException         if this is a friend game and the token is not one of its players'
+     * @throws GameOverException           if the game has already ended
+     * @throws WaitingForOpponentException if this is a friend game that still waits for its second player
+     * @throws NotYourTurnException        if the token is the player's of the side not to move
+     * @throws IllegalMoveException        if the move is not legal in the current position, e.g. a promotion without
+     *                                     the piece
      */
-    void play(Move move) {
+    void play(Move move, Optional<PlayerToken> token) {
+        Optional<Color> player = requirePlayer(token);
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
         }
+        if (waitingForOpponent()) {
+            throw new WaitingForOpponentException(id);
+        }
         Position position = Fen.parse(fen);
+        if (player.isPresent() && player.get() != position.sideToMove()) {
+            throw new NotYourTurnException(id, position.sideToMove());
+        }
         if (!position.legalMoves().contains(move)) {
             throw new IllegalMoveException(move);
         }
@@ -120,14 +135,41 @@ public class Game {
 
     /**
      * Ends the game because a player left it. There is no winner, and the game is kept, so its link still shows it.
+     * In a friend game either player may leave, also while it waits for the second one; a solo game ignores the token.
      *
-     * @throws GameOverException if the game has already ended
+     * @param token the caller's player token, if the request carried one
+     * @throws NotAPlayerException if this is a friend game and the token is not one of its players'
+     * @throws GameOverException   if the game has already ended
      */
-    void leave() {
+    void leave(Optional<PlayerToken> token) {
+        requirePlayer(token);
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
         }
         status = GameStatus.LEFT;
+    }
+
+    /**
+     * Returns the color of the player this token belongs to, or nothing if it isn't one of this game's players'. The
+     * token is compared by its hash, the only form in which it is stored.
+     */
+    Optional<Color> colorOf(PlayerToken token) {
+        String hash = token.hash();
+        return players.stream()
+                .filter(player -> player.tokenHash().equals(hash))
+                .map(Player::color)
+                .findFirst();
+    }
+
+    /**
+     * In a friend game, returns the color of the player this token belongs to, and refuses everyone else. In a solo
+     * game anyone may act, so it returns nothing without looking at the token.
+     */
+    private Optional<Color> requirePlayer(Optional<PlayerToken> token) {
+        if (mode == GameMode.SOLO) {
+            return Optional.empty();
+        }
+        return Optional.of(token.flatMap(this::colorOf).orElseThrow(() -> new NotAPlayerException(id)));
     }
 
     /**

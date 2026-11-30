@@ -206,7 +206,7 @@ class GameRepositoryTests {
         // Another request stores its first move before this one: the same race as two tabs playing at once.
         execute("insert into moves (game_id, ply, move, played_at) values (?1, 1, 'd2d4', now())", game.id());
 
-        game.play(Move.of("e2e4"));
+        game.play(Move.of("e2e4"), Optional.empty());
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOfSatisfying(DataIntegrityViolationException.class, exception ->
                         assertThat(GameExceptionHandler.violates(exception, GameExceptionHandler.ONE_MOVE_PER_PLY))
@@ -222,7 +222,7 @@ class GameRepositoryTests {
         // Another request leaves the game first. Leaving adds no move, so only the version check can see it.
         execute("update games set status = 'LEFT', version = version + 1 where id = ?1", game.id());
 
-        game.play(Move.of("e2e4"));
+        game.play(Move.of("e2e4"), Optional.empty());
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
