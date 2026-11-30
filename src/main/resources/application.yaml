@@ -31,6 +31,18 @@ spring:
     problemdetails:
       enabled: true
 
+server:
+  request:
+    header:
+      # On AWS, CloudFront calls the app over plain HTTP, passes on the browser's Host and adds
+      # "Forwarded: proto=https" (ADR 0013, #122). Spring then builds URLs, such as a new game's Location, with the
+      # browser's https address. It trusts the header from any sender: only CloudFront can reach the server, and it
+      # overwrites a Forwarded header sent by a browser.
+      forwarded:
+        strategy: framework
+        # The standard Forwarded header (RFC 7239), not X-Forwarded-*: CloudFront may not set X-Forwarded-Proto.
+        naming: rfc-7239
+
 # Actuator: expose only health over HTTP. Other endpoints (env, beans, ...) can leak internals.
 management:
   endpoints:
