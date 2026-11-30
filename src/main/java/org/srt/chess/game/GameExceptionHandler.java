@@ -2,8 +2,10 @@ package org.srt.chess.game;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -52,8 +54,31 @@ class GameExceptionHandler {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, exception.title(), exception.getMessage());
     }
 
+    /**
+     * A friend game changed without a player's token. A 401 must say how to authenticate, hence
+     * {@code WWW-Authenticate: Bearer} (RFC 9110).
+     */
     @ExceptionHandler
-    ProblemDetail joinNotAllowed(JoinNotAllowedException exception) {
+    ResponseEntity<ProblemDetail> notAPlayer(NotAPlayerException exception) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(problem(HttpStatus.UNAUTHORIZED, exception.title(), exception.getMessage()));
+    }
+
+    /**
+     * A player of a friend game, but not the one who may move now.
+     */
+    @ExceptionHandler
+    ProblemDetail notYourTurn(NotYourTurnException exception) {
+        return problem(HttpStatus.FORBIDDEN, exception.title(), exception.getMessage());
+    }
+
+    /**
+     * A change the game's state doesn't allow yet or at all: joining a game without a free seat, or moving before the
+     * opponent has joined.
+     */
+    @ExceptionHandler({JoinNotAllowedException.class, WaitingForOpponentException.class})
+    ProblemDetail conflict(TitledException exception) {
         return problem(HttpStatus.CONFLICT, exception.title(), exception.getMessage());
     }
 

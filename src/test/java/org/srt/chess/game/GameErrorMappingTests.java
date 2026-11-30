@@ -38,7 +38,8 @@ class GameErrorMappingTests {
 
     @Test
     void answersTwoMovesRacingEachOtherWithConflict() {
-        given(gameService.play(any(), anyString())).willThrow(violationOf(GameExceptionHandler.ONE_MOVE_PER_PLY));
+        given(gameService.play(any(), anyString(), any()))
+                .willThrow(violationOf(GameExceptionHandler.ONE_MOVE_PER_PLY));
 
         assertThat(playMove())
                 .hasStatus(409)
@@ -48,7 +49,7 @@ class GameErrorMappingTests {
 
     @Test
     void answersAMoveRacingAnotherChangeWithConflict() {
-        given(gameService.play(any(), anyString()))
+        given(gameService.play(any(), anyString(), any()))
                 .willThrow(new ObjectOptimisticLockingFailureException(Game.class, ID));
 
         assertThat(playMove()).hasStatus(409);
@@ -67,7 +68,7 @@ class GameErrorMappingTests {
     @Test
     void leavesAnyOtherConstraintViolationAnInternalError() {
         DataIntegrityViolationException violation = violationOf("games_winner_only_on_checkmate");
-        given(gameService.play(any(), anyString())).willThrow(violation);
+        given(gameService.play(any(), anyString(), any())).willThrow(violation);
 
         // Without a servlet container, an unhandled exception reaches the test, wrapped by the dispatcher servlet,
         // instead of becoming a 500 page.

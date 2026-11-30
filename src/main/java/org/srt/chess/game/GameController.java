@@ -1,13 +1,16 @@
 package org.srt.chess.game;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +36,11 @@ import java.util.UUID;
  * Errors are problem details. {@link GameExceptionHandler} maps the game's own errors. Spring MVC reports malformed
  * requests as 400 by itself: an id that is not a UUID, a missing body, or a blank {@code move}.
  * <p>
+ * In a friend game, a player sends their token as {@code Authorization: Bearer <token>} (ADR 0015). The endpoints
+ * that read it pass it on as an {@code Optional<PlayerToken>}, empty when there is none; solo games ignore it. In the
+ * OpenAPI spec the header is the {@code playerToken} security scheme, not a parameter, because OpenAPI ignores a
+ * parameter named {@code Authorization}.
+ * <p>
  * The OpenAPI annotations (ADR 0012) add only what springdoc can't see in the code: the 201 and {@code Location} of
  * {@link #start}, and the error answers, which come from the exception handler.
  */
@@ -41,6 +50,11 @@ import java.util.UUID;
 class GameController {
 
     private static final String PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON_VALUE;
+
+    /**
+     * The name of the OpenAPI security scheme for player tokens, declared on {@code ChessApplication}.
+     */
+    static final String PLAYER_TOKEN = "playerToken";
 
     private final GameService gameService;
 
@@ -75,17 +89,20 @@ class GameController {
     }
 
     /**
-     * Returns the game, so its link opens it again, also after the browser was closed.
+     * Returns the game, so its link opens it again, also after the browser was closed. Anyone with the link may read
+     * it; with a player's token, {@code yourColor} says which side the caller plays.
      */
-    @Operation(summary = "Get a game")
+    @Operation(summary = "Get a game", description = "With a player's token, `yourColor` is that player's color.",
+            security = @SecurityRequirement(name = PLAYER_TOKEN))
     @ApiResponse(responseCode = "200", description = "The game")
     @ApiResponse(responseCode = "400", description = "The id is not a UUID", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping("/{id}")
-    GameResponse get(@PathVariable UUID id) {
-        return gameService.get(id);
+    GameResponse get(@PathVariable UUID id, @Parameter(hidden = true)
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return gameService.get(id, PlayerToken.fromHeader(authorization));
     }
 
     /**
@@ -113,22 +130,46 @@ class GameController {
 
     /**
      * Plays a move, e.g. {@code {"move": "e7e8q"}}, and answers 201 with the updated game. A move gets no URL of its
-     * own in v1, so there is no {@code Location} header.
+     * own, so there is no {@code Location} header.
+     * <p>
+     * In a friend game only the player of the side to move may move. The errors are checked in this order, first the
+     * request, then who the caller is, then the game:
+     * <ul>
+     *   <li>400: the id is not a UUID, or the move is blank</li>
+     *   <li>404: no game with this id</li>
+     *   <li>400: the move is not a move, such as {@code "e9"}</li>
+     *   <li>401: a friend game, and no token of one of its players</li>
+     *   <li>409: the game has ended, or a friend game still waits for its second player</li>
+     *   <li>403: a friend game, and it is the other player's turn</li>
+     *   <li>422: the move is not legal in this position</li>
+     * </ul>
+     * "Waiting" comes before "your turn": while a game waits, only its creator holds a token, and "waiting" tells them
+     * more than "not your turn" would.
      */
-    @Operation(summary = "Play a move")
+    @Operation(summary = "Play a move", description = "In a friend game, needs the token of the player to move.",
+            security = @SecurityRequirement(name = PLAYER_TOKEN))
     @ApiResponse(responseCode = "201", description = "The game after the move")
     @ApiResponse(responseCode = "400", description = "The id is not a UUID, or the move is blank or not a move",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "A friend game, and no token of one of its players",
+            headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer",
+                    schema = @Schema(type = "string")),
+            content = @Content(
+            mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "A friend game, and it is the other player's turn",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "409", description = "The game has ended, or another request changed it first",
+    @ApiResponse(responseCode = "409", description = "The game has ended, a friend game still waits for its second "
+            + "player, or another request changed it first",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "422", description = "The move is not legal in this position", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping("/{id}/moves")
     @ResponseStatus(HttpStatus.CREATED)
-    GameResponse play(@PathVariable UUID id, @Valid @RequestBody PlayMoveRequest request) {
-        return gameService.play(id, request.move());
+    GameResponse play(@PathVariable UUID id, @Valid @RequestBody PlayMoveRequest request, @Parameter(hidden = true)
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return gameService.play(id, request.move(), PlayerToken.fromHeader(authorization));
     }
 
     /**
@@ -136,17 +177,24 @@ class GameController {
      * <p>
      * Although {@code PATCH} looks like a generic update, only one change is allowed: leaving a game in progress with
      * {@code {"status": "LEFT"}} (ADR 0010). The game then has no winner and no legal moves, and its link still
-     * shows it. The errors are checked in this order, first the request and then the game:
+     * shows it. In a friend game, either player may leave. The errors are checked in this order, first the request,
+     * then who the caller is, then the game:
      * <ul>
      *   <li>400: a missing or unknown status, or any other field in the body</li>
      *   <li>422: any other status, such as {@code CHECKMATE}, since the other endings come from playing moves</li>
      *   <li>404: no game with this id</li>
+     *   <li>401: a friend game, and no token of one of its players</li>
      *   <li>409: the game has already ended</li>
      * </ul>
      */
-    @Operation(summary = "Leave a game", description = "Only `{\"status\": \"LEFT\"}` is allowed.")
+    @Operation(summary = "Leave a game", description = "Only `{\"status\": \"LEFT\"}` is allowed. In a friend game, "
+            + "needs the token of either player.", security = @SecurityRequirement(name = PLAYER_TOKEN))
     @ApiResponse(responseCode = "200", description = "The game, now ended with status LEFT")
     @ApiResponse(responseCode = "400", description = "A missing or unknown status, or another field in the body",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "A friend game, and no token of one of its players",
+            headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer",
+                    schema = @Schema(type = "string")),
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
@@ -155,7 +203,9 @@ class GameController {
     @ApiResponse(responseCode = "422", description = "A status other than LEFT", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PatchMapping("/{id}")
-    GameResponse changeStatus(@PathVariable UUID id, @Valid @RequestBody ChangeGameRequest request) {
-        return gameService.changeStatus(id, request.status());
+    GameResponse changeStatus(@PathVariable UUID id, @Valid @RequestBody ChangeGameRequest request,
+            @Parameter(hidden = true)
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return gameService.changeStatus(id, request.status(), PlayerToken.fromHeader(authorization));
     }
 }

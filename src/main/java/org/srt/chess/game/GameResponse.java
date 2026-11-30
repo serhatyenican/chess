@@ -7,6 +7,7 @@ import org.srt.chess.engine.Move;
 import org.srt.chess.engine.Position;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
@@ -69,6 +70,14 @@ public record GameResponse(
      */
     static GameResponse of(Game game) {
         return of(game, null, null);
+    }
+
+    /**
+     * Returns the game for a caller who may hold a token: {@code yourColor} is their color if the token belongs to one
+     * of the game's players, otherwise {@code null}. The token itself is never part of the answer.
+     */
+    static GameResponse forCaller(Game game, Optional<PlayerToken> token) {
+        return of(game, token.flatMap(game::colorOf).orElse(null), null);
     }
 
     /**
