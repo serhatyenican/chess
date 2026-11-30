@@ -52,6 +52,24 @@ class GameApiTests {
     }
 
     @Test
+    void usesHttpsInTheLocationBehindCloudFront() {
+        // CloudFront reaches the app over plain HTTP and adds "Forwarded: proto=https" (#122), so the Location must
+        // use https, without the app's own port. (The host comes from the Host header, which CloudFront passes on
+        // from the browser; an HTTP client in a test can't set it.)
+        EntityExchangeResult<GameResponse> result = client.post().uri("/api/games")
+                .header("Forwarded", "proto=https")
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody(GameResponse.class)
+                .returnResult();
+
+        GameResponse game = result.getResponseBody();
+        assertThat(game).isNotNull();
+        assertThat(result.getResponseHeaders().getLocation())
+                .isEqualTo(URI.create("https://localhost/api/games/" + game.id()));
+    }
+
+    @Test
     void writesEveryFieldOfTheGame() {
         // The JSON shape is the contract with the frontend, so the field names and a null winner are checked too.
         client.post().uri("/api/games")
