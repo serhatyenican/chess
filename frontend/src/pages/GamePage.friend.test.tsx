@@ -128,17 +128,18 @@ describe('a player', () => {
     expect(rows).toEqual(['Captured by White', 'Captured by Black'])
   })
 
-  it('can leave', async () => {
+  it('can resign, but not leave', async () => {
     await openGame(FULL)
 
-    expect(screen.getByRole('button', { name: 'Leave game' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resign' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Leave game' })).not.toBeInTheDocument()
   })
 })
 
 describe('a watcher', () => {
   const WATCHED: Game = { ...FULL, yourColor: null }
 
-  it('sees that they watch, from White\'s side, and can neither move nor leave', async () => {
+  it('sees that they watch, from White\'s side, and can neither move nor end the game', async () => {
     const { user } = await openGame(WATCHED)
 
     expect(screen.getByText('Watching · White to move')).toBeInTheDocument()
@@ -146,6 +147,7 @@ describe('a watcher', () => {
     await user.click(square('e2'))
     expect(hasMark('e2', SELECTED_STYLE)).toBe(false)
     expect(screen.queryByRole('button', { name: 'Leave game' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Resign' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Join game' })).not.toBeInTheDocument()
   })
 

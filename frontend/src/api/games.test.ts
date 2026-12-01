@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './ApiError'
 import type { Game } from './game'
-import { getGame, joinGame, leaveGame, playMove, startGame } from './games'
+import { getGame, joinGame, leaveGame, playMove, resignGame, startGame } from './games'
 import { playerTokenFor, savePlayerToken } from './playerTokens'
 import { NEW_GAME as GAME } from '../test/games'
 
@@ -73,6 +73,19 @@ describe('the game endpoints', () => {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: '{"status":"LEFT"}',
+    })
+  })
+
+  it('resignGame patches the status to RESIGNED', async () => {
+    const resigned: Game = { ...GAME, mode: 'FRIEND', status: 'RESIGNED', winner: 'BLACK', legalMoves: [] }
+    respondWith(200, resigned)
+
+    await expect(resignGame(ID)).resolves.toEqual(resigned)
+    expect(sentRequest()).toEqual({
+      url: `/api/games/${ID}`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"status":"RESIGNED"}',
     })
   })
 
