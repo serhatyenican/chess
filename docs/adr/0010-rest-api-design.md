@@ -51,6 +51,7 @@ The v1 API:
 
 ## Consequences
 - `PATCH` looks like a generic update but carries a business rule: only `IN_PROGRESS` to `LEFT` is allowed, and any
-  other field or status is rejected. Each such rule must be spelled out in its issue and tested.
+  other field or status is rejected (widened by [ADR 0017](0017-resign-and-draw-offers.md)). Each such rule must be
+  spelled out in its issue and tested.
 - New endpoints follow these rules. A real action that doesn't fit a resource (for example resigning in v2) is
   discussed first, and may need a new ADR.
