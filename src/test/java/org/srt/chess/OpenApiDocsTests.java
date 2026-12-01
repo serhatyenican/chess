@@ -112,12 +112,12 @@ class OpenApiDocsTests {
     }
 
     @Test
-    void allowsOnlyLeftWhenChangingTheStatus() {
+    void allowsOnlyLeftAndResignedWhenChangingTheStatus() {
         client.get().uri("/v3/api-docs")
                 .exchange()
                 .expectBody()
                 .jsonPath("$.components.schemas.ChangeGameRequest.properties.status.enum")
-                .value((List<String> values) -> assertThat(values).containsExactly("LEFT"));
+                .value((List<String> values) -> assertThat(values).containsExactly("LEFT", "RESIGNED"));
     }
 
     @Test

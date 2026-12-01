@@ -109,6 +109,27 @@ class GameBroadcastTests {
     }
 
     @Test
+    void sendsTheGameWhenAPlayerResigns() throws Exception {
+        join();
+        game.next(GameResponse.class);
+
+        GameResponse resigned = client.patch().uri("/api/games/{id}", started.id())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + started.playerToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"status\": \"RESIGNED\"}")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(GameResponse.class)
+                .returnResult()
+                .getResponseBody();
+
+        GameResponse pushed = game.next(GameResponse.class);
+        assertThat(pushed.status()).isEqualTo(GameStatus.RESIGNED);
+        assertThat(pushed.winner()).isEqualTo(Color.BLACK);
+        assertThat(pushed.version()).isEqualTo(resigned.version());
+    }
+
+    @Test
     void neverSendsATokenOrTheCallersColor() throws Exception {
         GameResponse joined = join();
         move(started.playerToken(), "e2e4");

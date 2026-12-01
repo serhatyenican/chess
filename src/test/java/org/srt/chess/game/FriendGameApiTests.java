@@ -23,7 +23,8 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 
 /**
  * Plays friend games over real HTTP, against a Testcontainers Postgres: only the player of the side to move may move,
- * and the answers say who the caller is (ADR 0015). The creator's color is mocked to white.
+ * only a player may resign, and the answers say who the caller is (ADR 0015, ADR 0017). The creator's color is mocked
+ * to white.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -130,19 +131,74 @@ class FriendGameApiTests {
     }
 
     @Test
-    void letsEitherPlayerLeaveButNoOneElse() {
-        expectNotAPlayer(leave(null));
-        expectNotAPlayer(leave(PlayerToken.generate().value()));
-
-        GameResponse left = leave(black)
+    void letsAPlayerResignAndTheOpponentWin() {
+        GameResponse resigned = changeStatus(black, "RESIGNED")
                 .expectStatus().isOk()
                 .expectBody(GameResponse.class)
                 .returnResult()
                 .getResponseBody();
 
-        assertThat(left).isNotNull();
-        assertThat(left.status()).isEqualTo(GameStatus.LEFT);
-        assertThat(left.yourColor()).isEqualTo(Color.BLACK);
+        assertThat(resigned).isNotNull();
+        assertThat(resigned.status()).isEqualTo(GameStatus.RESIGNED);
+        assertThat(resigned.winner()).isEqualTo(Color.WHITE);
+        assertThat(resigned.legalMoves()).isEmpty();
+        assertThat(resigned.yourColor()).isEqualTo(Color.BLACK);
+        GameResponse watched = get(null);
+        assertThat(watched.status()).isEqualTo(GameStatus.RESIGNED);
+        assertThat(watched.winner()).isEqualTo(Color.WHITE);
+        assertThat(watched.version()).isEqualTo(resigned.version());
+    }
+
+    @Test
+    void rejectsResigningWithoutAPlayersToken() {
+        expectNotAPlayer(changeStatus(null, "RESIGNED"));
+        expectNotAPlayer(changeStatus(PlayerToken.generate().value(), "RESIGNED"));
+
+        assertThat(get(null).status()).isEqualTo(GameStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void rejectsResigningAGameThatHasEnded() {
+        changeStatus(white, "RESIGNED").expectStatus().isOk();
+
+        changeStatus(black, "RESIGNED")
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Game over")
+                .jsonPath("$.detail").isEqualTo("Game " + id + " has already ended: RESIGNED");
+        assertThat(get(null).winner()).isEqualTo(Color.BLACK);
+    }
+
+    @Test
+    void rejectsResigningWhileWaitingForTheOpponent() {
+        GameResponse waiting = start();
+
+        client.patch().uri("/api/games/{id}", waiting.id())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiting.playerToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"status\": \"RESIGNED\"}")
+                .exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Waiting for opponent");
+    }
+
+    @Test
+    void rejectsLeavingAGameWithBothPlayersAndSaysToResign() {
+        changeStatus(black, "LEFT")
+                .expectStatus().isEqualTo(422)
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Status change not allowed")
+                .jsonPath("$.detail").isEqualTo("Resign instead: a game between two players ends with a winner");
+
+        assertThat(get(null).status()).isEqualTo(GameStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void asksForAPlayersTokenBeforeRefusingToLeave() {
+        expectNotAPlayer(changeStatus(null, "LEFT"));
+        expectNotAPlayer(changeStatus(PlayerToken.generate().value(), "LEFT"));
     }
 
     @Test
@@ -186,13 +242,13 @@ class FriendGameApiTests {
                 .exchange();
     }
 
-    private RestTestClient.ResponseSpec leave(String token) {
+    private RestTestClient.ResponseSpec changeStatus(String token, String status) {
         var request = client.patch().uri("/api/games/{id}", id);
         if (token != null) {
             request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
         }
         return request.contentType(MediaType.APPLICATION_JSON)
-                .body("{\"status\": \"LEFT\"}")
+                .body("{\"status\": \"" + status + "\"}")
                 .exchange();
     }
 

@@ -53,7 +53,8 @@ public record GameResponse(
                 + "no moves can be played until it has joined. Always false for a solo game")
         boolean waitingForOpponent,
 
-        @Schema(requiredMode = REQUIRED, nullable = true, description = "The winner of a checkmate, otherwise null")
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The winner of a checkmate or a "
+                + "resignation, otherwise null")
         Color winner,
 
         @Schema(requiredMode = REQUIRED, description = "The moves the side to move can play, in UCI notation such as "

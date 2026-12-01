@@ -266,9 +266,13 @@ type EndedStatus = Exclude<Status, 'IN_PROGRESS'>
 function resultText(status: EndedStatus, winner: Color | null): string {
   switch (status) {
     case 'CHECKMATE':
-      // The server stores a winner exactly for a checkmate (ADR 0011), so a missing one is our own mistake.
+      // The server stores a winner exactly for a checkmate and a resignation (ADR 0017), so a missing one is our own
+      // mistake.
       if (!winner) throw new Error('A checkmate without a winner')
       return `Checkmate. ${colorName(winner)} wins.`
+    case 'RESIGNED':
+      if (!winner) throw new Error('A resignation without a winner')
+      return `${colorName(opponent(winner))} resigned. ${colorName(winner)} wins.`
     case 'STALEMATE':
       return "Stalemate. It's a draw."
     case 'LEFT':

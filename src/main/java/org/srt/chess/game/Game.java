@@ -135,18 +135,53 @@ public class Game {
 
     /**
      * Ends the game because a player left it. There is no winner, and the game is kept, so its link still shows it.
-     * In a friend game either player may leave, also while it waits for the second one; a solo game ignores the token.
+     * <p>
+     * Anyone may leave a solo game, which ignores the token. In a friend game a player may only leave while it still
+     * waits for the second one, when there is nobody to win. Once both are there, the game must end with a winner, so
+     * leaving is refused with a hint to resign instead (ADR 0017).
      *
      * @param token the caller's player token, if the request carried one
-     * @throws NotAPlayerException if this is a friend game and the token is not one of its players'
-     * @throws GameOverException   if the game has already ended
+     * @throws NotAPlayerException             if this is a friend game and the token is not one of its players'
+     * @throws GameOverException               if the game has already ended
+     * @throws StatusChangeNotAllowedException if this is a friend game with both players
      */
     void leave(Optional<PlayerToken> token) {
         requirePlayer(token);
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
         }
+        if (mode == GameMode.FRIEND && !waitingForOpponent()) {
+            throw new StatusChangeNotAllowedException(
+                    "Resign instead: a game between two players ends with a winner");
+        }
         status = GameStatus.LEFT;
+    }
+
+    /**
+     * Ends a friend game because a player resigned: the other player wins (ADR 0017). The checks run in the same order
+     * as for a move: whether resigning applies to this kind of game at all, who the caller is, then whether the game
+     * can still end.
+     *
+     * @param token the caller's player token, if the request carried one
+     * @throws StatusChangeNotAllowedException if this is a solo game, which has no opponent to win
+     * @throws NotAPlayerException             if the token is not one of the game's players'
+     * @throws GameOverException               if the game has already ended
+     * @throws WaitingForOpponentException     if the game still waits for its second player
+     */
+    void resign(Optional<PlayerToken> token) {
+        if (mode == GameMode.SOLO) {
+            throw new StatusChangeNotAllowedException(
+                    "Only a player of a friend game can resign: a solo game has no opponent to win");
+        }
+        Color player = requirePlayer(token).orElseThrow();
+        if (status != GameStatus.IN_PROGRESS) {
+            throw new GameOverException(id, status);
+        }
+        if (waitingForOpponent()) {
+            throw new WaitingForOpponentException(id);
+        }
+        status = GameStatus.RESIGNED;
+        winner = player.opposite();
     }
 
     /**
@@ -230,7 +265,7 @@ public class Game {
 
     /**
      * Returns the version that optimistic locking checks. It goes up with every saved change: a move changes the FEN,
-     * leaving changes the status, and joining sets {@code updatedAt} (see {@link #join(String)}). Browsers use it to
+     * leaving or resigning changes the status, and joining sets {@code updatedAt} (see {@link #join(String)}). Browsers use it to
      * put updates in order (ADR 0016).
      * <p>
      * {@code null} until the game is saved for the first time. Spring Data reads it through this method to tell a new
@@ -245,7 +280,7 @@ public class Game {
     }
 
     /**
-     * Returns the winner, which only a checkmate has.
+     * Returns the winner, which only a checkmate and a resignation have.
      */
     public Optional<Color> winner() {
         return Optional.ofNullable(winner);

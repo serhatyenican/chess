@@ -101,13 +101,27 @@ class LeaveGameApiTests {
                 .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .expectBody()
                 .jsonPath("$.title").isEqualTo("Status change not allowed")
-                .jsonPath("$.detail").isEqualTo("The status can only be changed to LEFT, not to " + status);
+                .jsonPath("$.detail").isEqualTo("The status can only be changed to LEFT or RESIGNED, not to " + status);
+        assertThat(get(id)).isEqualTo(before);
+    }
+
+    @Test
+    void rejectsResigningASoloGameAndChangesNothing() {
+        UUID id = startGame();
+        GameResponse before = get(id);
+
+        patch(id, "{\"status\": \"RESIGNED\"}")
+                .expectStatus().isEqualTo(422)
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Status change not allowed")
+                .jsonPath("$.detail").isEqualTo(
+                        "Only a player of a friend game can resign: a solo game has no opponent to win");
         assertThat(get(id)).isEqualTo(before);
     }
 
     @Test
     void rejectsAnotherStatusEvenForAGameThatHasEnded() {
-        // A status other than LEFT is never allowed, so that error wins over "the game has already ended".
+        // A status other than LEFT and RESIGNED is never allowed, so that error wins over "the game has already ended".
         UUID id = startGame();
         leave(id);
 
