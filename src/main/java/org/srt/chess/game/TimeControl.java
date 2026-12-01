@@ -48,6 +48,13 @@ public record TimeControl(
     }
 
     /**
+     * Returns the time control of a stored game, whose start time is stored in seconds.
+     */
+    static TimeControl ofStored(int initialSeconds, int incrementSeconds) {
+        return new TimeControl(initialSeconds / 60, incrementSeconds);
+    }
+
+    /**
      * Returns the time each side starts with, in seconds, as it is stored.
      */
     int initialSeconds() {

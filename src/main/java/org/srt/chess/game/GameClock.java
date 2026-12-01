@@ -93,7 +93,7 @@ class GameClock {
     }
 
     TimeControl timeControl() {
-        return new TimeControl(initialSeconds / 60, incrementSeconds);
+        return TimeControl.ofStored(initialSeconds, incrementSeconds);
     }
 
     /**
