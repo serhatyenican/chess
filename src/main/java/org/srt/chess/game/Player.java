@@ -44,7 +44,6 @@ public class Player {
     private Color color;
 
     // Null for the owner of a solo game.
-
     private String tokenHash;
 
     @CreationTimestamp
