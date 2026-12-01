@@ -62,7 +62,7 @@ class GameClock {
      */
     void afterMove(Color mover, Instant now) {
         if (isRunning()) {
-            setTimeLeftMs(mover, timeLeftMs(mover, mover, now) + incrementSeconds * 1000L);
+            setTimeLeftMs(mover, runningTimeLeftMs(mover, now) + incrementSeconds * 1000L);
         }
         Color opponent = mover.opposite();
         turnStartedAt = now;
@@ -77,7 +77,7 @@ class GameClock {
         if (!isRunning()) {
             return;
         }
-        setTimeLeftMs(running, timeLeftMs(running, running, now));
+        setTimeLeftMs(running, runningTimeLeftMs(running, now));
         turnStartedAt = null;
         clockDeadline = null;
     }
@@ -93,11 +93,7 @@ class GameClock {
      * @param sideToMove the side to move, whose clock runs if any does
      */
     long timeLeftMs(Color color, Color sideToMove, Instant now) {
-        long stored = storedTimeLeftMs(color);
-        if (!isRunning() || color != sideToMove) {
-            return stored;
-        }
-        return Math.max(0, stored - Duration.between(turnStartedAt, now).toMillis());
+        return isRunning() && color == sideToMove ? runningTimeLeftMs(color, now) : storedTimeLeftMs(color);
     }
 
     /**
@@ -117,6 +113,21 @@ class GameClock {
 
     private boolean isRunning() {
         return turnStartedAt != null;
+    }
+
+    /**
+     * Returns the time left of the side whose clock runs, at this moment: never below zero.
+     */
+    private long runningTimeLeftMs(Color running, Instant now) {
+        return Math.max(0, storedTimeLeftMs(running) - elapsedMs(now));
+    }
+
+    /**
+     * Returns the time since the running clock started. Never negative: the server's clock is wall-clock time, which
+     * can step back a little when it is corrected, and a clock must not run backwards and give time back.
+     */
+    private long elapsedMs(Instant now) {
+        return Math.max(0, Duration.between(turnStartedAt, now).toMillis());
     }
 
     private long storedTimeLeftMs(Color color) {

@@ -73,6 +73,19 @@ class GameClockTests {
     }
 
     @Test
+    void neverGivesTimeBackWhenTheServersClockStepsBack() {
+        clock.afterMove(Color.WHITE, START);
+        clock.afterMove(Color.BLACK, START.plusSeconds(7));
+
+        // White moves at a moment before their turn started, as after a correction of the server's time.
+        Instant earlier = START.plusSeconds(5);
+        assertThat(clock.timeLeftMs(Color.WHITE, Color.WHITE, earlier)).isEqualTo(180_000);
+        clock.afterMove(Color.WHITE, earlier);
+
+        assertThat(clock.timeLeftMs(Color.WHITE, Color.BLACK, earlier)).as("only the increment").isEqualTo(182_000);
+    }
+
+    @Test
     void stopChargesTheRunningSideAndStopsTheClocks() {
         clock.afterMove(Color.WHITE, START);
 
