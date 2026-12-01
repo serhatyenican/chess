@@ -96,15 +96,20 @@ bcrypt ignores everything after 72 bytes and Spring's encoder refuses longer inp
 | `GET /api/session` | who am I | 200 with `{id, username}`; 401 if nobody is logged in |
 | `DELETE /api/session` | log out | 204; the session row is deleted |
 
-On login Spring Security gives the session a new id, so an id someone planted in the browser before login is
-useless afterwards (session fixation).
+On login the session gets a new id, so an id someone planted in the browser before login is useless afterwards
+(session fixation), and the CSRF token is replaced. Spring Security does this, and saves the login in the session, by
+itself only for its form login. Our own endpoint has to do it: after a successful `authenticate(...)` it calls a
+`SessionAuthenticationStrategy` (session fixation plus `CsrfAuthenticationStrategy`) and saves the `SecurityContext`
+with `HttpSessionSecurityContextRepository`. Without that last step, the next request would be anonymous again.
 
 **Session cookie:** `HttpOnly`, `SameSite=Lax`, and `Secure` whenever the request came over HTTPS. On AWS, CloudFront
 already tells Spring that with its `Forwarded: proto=https` header (#122), so no extra setting is expected (checked when
 building). Sessions are stored by Spring Session JDBC; their tables come from our own Flyway migration (a copy of
 Spring Session's Postgres script), not from Spring Session itself, so Flyway stays the only thing that changes the
 schema. A session ends after **30 days without a request**, and the cookie is kept by the browser for 30 days, so
-closing the browser doesn't log out.
+closing the browser doesn't log out. The cookie's lifetime doesn't slide like the session's: Spring Session writes the
+cookie only when the session is created or its id changes, so the browser drops it 30 days after logging in. In
+practice, everyone is logged out 30 days after logging in at the latest.
 
 **CSRF protection**, Spring Security's setup for single-page apps: the server sends a random token in a cookie
 `XSRF-TOKEN` that our JavaScript *can* read, and our `fetch` code copies it into an `X-XSRF-TOKEN` header on every
@@ -121,15 +126,21 @@ a `ProblemDetail`, never a redirect. The frontend shows its login page on a 401 
 after logging in.
 
 **STOMP behind login.** The WebSocket handshake at `/api/ws` is an ordinary HTTP request, so it carries the session
-cookie and is refused without login. The `CONNECT` frame carries the CSRF token as a header, as Spring Security
-requires for STOMP; exactly how the token is passed is settled when building it.
+cookie and is refused without login. Whether the `CONNECT` frame also carries the CSRF token is settled when building
+it (#199 or #201). Two ways:
+1. **Spring Security's message security** (`@EnableWebSocketSecurity`): it requires the token in `CONNECT` and can
+   check each STOMP message. We don't need that check: browsers only subscribe, moves go over REST.
+2. **Only a login check on the handshake**, no token in `CONNECT`: simpler, and a cross-site handshake is already
+   blocked twice. `addEndpoint(...)` accepts only our own origin by default (we don't call `setAllowedOrigins`), and a
+   `SameSite=Lax` cookie isn't sent on a cross-site WebSocket handshake.
 
 **Not in v4:** a limit on login attempts (against guessing passwords), changing the password, deleting an account,
 email and password reset, and log in with GitHub or Google (#195).
 
 ## Consequences
 - The frontend gets a login and a sign-up page, checks `GET /api/session` when it starts, and adds the
-  `X-XSRF-TOKEN` header in one place, the code that sends API requests. STOMP's `CONNECT` gets the same token.
+  `X-XSRF-TOKEN` header in one place, the code that sends API requests (and STOMP's `CONNECT`, if message security is
+  chosen).
 - Every test of a protected endpoint needs a logged-in user (Spring Security's test support, such as `@WithMockUser`
   or a session from a real login), and state-changing requests in tests need a CSRF token.
 - A leaked database leaks no passwords that work, only bcrypt hashes, and its session rows let someone log in until
@@ -143,6 +154,6 @@ email and password reset, and log in with GitHub or Google (#195).
 - Spring Session JDBC deletes expired sessions with its own scheduled task (every minute by default). Tests that
   don't want it running can turn it off, like our own jobs.
 - The player tokens of ADR 0015 still decide who moves until v4 · M2. Then a seat belongs to an account, the
-  existing games are deleted, and a new ADR replaces ADR 0015.
+  existing games are deleted, and ADR 0020 (#203) replaces ADR 0015.
 - Logging in with GitHub or Google can be added later as a second way to get the same session, once the test sessions
   have a fixed address.
