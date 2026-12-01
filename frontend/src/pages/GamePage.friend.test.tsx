@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/ApiError'
 import type { Game } from '../api/game'
@@ -7,7 +7,7 @@ import { SELECTED_STYLE } from '../components/boardStyles'
 import { hasMark, square, topLeftSquare } from '../test/board'
 import { FRIEND_GAME_WAITING, GAME_AFTER_E4, GAME_LEFT } from '../test/games'
 import { liveGame } from '../test/liveGame'
-import { renderAt } from '../test/renderAt'
+import { openGame } from '../test/openGame'
 
 // What the game page offers each viewer of a friend game (ADR 0015): its players, someone who can still join, and
 // watchers. Solo games are covered by the other GamePage tests, which stay as they were.
@@ -25,13 +25,6 @@ const FULL: Game = { ...FRIEND_GAME_WAITING, version: 1, waitingForOpponent: fal
 
 /** After 1. e4 in a full friend game: Black to move. */
 const FULL_AFTER_E4: Game = { ...GAME_AFTER_E4, version: 2, mode: 'FRIEND', waitingForOpponent: false }
-
-async function openGame(game: Game) {
-  vi.mocked(getGame).mockResolvedValue(game)
-  const rendered = renderAt(`/games/${game.id}`)
-  await waitFor(() => expect(topLeftSquare()).not.toBeNull())
-  return rendered
-}
 
 describe('the creator while the game waits for the friend', () => {
   it('sees their color and the link to send', async () => {

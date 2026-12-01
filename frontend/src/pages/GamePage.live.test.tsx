@@ -1,11 +1,10 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Game } from '../api/game'
 import { getGame, joinGame } from '../api/games'
-import { topLeftSquare } from '../test/board'
 import { FRIEND_GAME_WAITING, GAME_AFTER_E4, NEW_GAME } from '../test/games'
 import { liveGame } from '../test/liveGame'
-import { renderAt } from '../test/renderAt'
+import { openGame } from '../test/openGame'
 
 // The game page while its game changes elsewhere (ADR 0016): pushed games, catching up after a (re)connect, games that
 // arrive out of order, and a lost connection. The live connection is the fake from src/test/liveGame.ts.
@@ -19,13 +18,6 @@ afterEach(() => {
 
 /** After 1. e4, as pushed to everyone. */
 const PUSHED_AFTER_E4: Game = { ...GAME_AFTER_E4, yourColor: null }
-
-async function openGame(game: Game) {
-  vi.mocked(getGame).mockResolvedValue(game)
-  const rendered = renderAt(`/games/${game.id}`)
-  await waitFor(() => expect(topLeftSquare()).not.toBeNull())
-  return rendered
-}
 
 describe('the live connection', () => {
   it('watches the game the page shows, until the page goes away', async () => {
