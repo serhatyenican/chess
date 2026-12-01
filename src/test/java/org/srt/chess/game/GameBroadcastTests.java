@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -130,6 +131,22 @@ class GameBroadcastTests {
     }
 
     @Test
+    void sendsTheGameWhenADrawIsOfferedAndDeclined() throws Exception {
+        GameResponse joined = join();
+        game.next(GameResponse.class);
+
+        drawOffer(HttpMethod.POST, started.playerToken()).expectStatus().isCreated();
+        GameResponse offered = game.next(GameResponse.class);
+        drawOffer(HttpMethod.DELETE, joined.playerToken()).expectStatus().isOk();
+        GameResponse declined = game.next(GameResponse.class);
+
+        assertThat(offered.drawOfferedBy()).isEqualTo(Color.WHITE);
+        assertThat(offered.version()).isGreaterThan(joined.version());
+        assertThat(declined.drawOfferedBy()).isNull();
+        assertThat(declined.version()).isGreaterThan(offered.version());
+    }
+
+    @Test
     void neverSendsATokenOrTheCallersColor() throws Exception {
         GameResponse joined = join();
         move(started.playerToken(), "e2e4");
@@ -188,6 +205,12 @@ class GameBroadcastTests {
     void refusesAConnectionFromAnotherWebsite() {
         assertThatThrownBy(() -> StompTestClient.connectFrom("https://another-site.example", port, messagingTemplate,
                 jsonMapper)).hasMessageContaining("403");
+    }
+
+    private RestTestClient.ResponseSpec drawOffer(HttpMethod method, String token) {
+        return client.method(method).uri("/api/games/{id}/draw-offer", started.id())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .exchange();
     }
 
     private GameResponse start() {

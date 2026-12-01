@@ -119,6 +119,7 @@ class GameApiTests {
                           "mode": "SOLO",
                           "waitingForOpponent": false,
                           "winner": null,
+                          "drawOfferedBy": null,
                           "yourColor": null,
                           "playerToken": null
                         }

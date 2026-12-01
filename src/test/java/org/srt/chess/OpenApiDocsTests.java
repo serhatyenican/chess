@@ -69,11 +69,11 @@ class OpenApiDocsTests {
                 .jsonPath("$.components.schemas.GameResponse.required").value((List<String> required) ->
                         assertThat(required).containsExactlyInAnyOrder(
                                 "id", "version", "fen", "sideToMove", "check", "status", "mode", "waitingForOpponent",
-                                "winner", "legalMoves", "yourColor", "playerToken"));
+                                "winner", "drawOfferedBy", "legalMoves", "yourColor", "playerToken"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"winner", "yourColor", "playerToken"})
+    @ValueSource(strings = {"winner", "drawOfferedBy", "yourColor", "playerToken"})
     void marksTheFieldsOfTheGameThatCanBeNullAsNullable(String field) {
         client.get().uri("/v3/api-docs")
                 .exchange()
@@ -112,12 +112,12 @@ class OpenApiDocsTests {
     }
 
     @Test
-    void allowsOnlyLeftAndResignedWhenChangingTheStatus() {
+    void allowsOnlyLeftResignedAndDrawAgreedWhenChangingTheStatus() {
         client.get().uri("/v3/api-docs")
                 .exchange()
                 .expectBody()
                 .jsonPath("$.components.schemas.ChangeGameRequest.properties.status.enum")
-                .value((List<String> values) -> assertThat(values).containsExactly("LEFT", "RESIGNED"));
+                .value((List<String> values) -> assertThat(values).containsExactly("LEFT", "RESIGNED", "DRAW_AGREED"));
     }
 
     @Test

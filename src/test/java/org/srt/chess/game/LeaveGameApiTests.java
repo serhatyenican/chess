@@ -101,7 +101,22 @@ class LeaveGameApiTests {
                 .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .expectBody()
                 .jsonPath("$.title").isEqualTo("Status change not allowed")
-                .jsonPath("$.detail").isEqualTo("The status can only be changed to LEFT or RESIGNED, not to " + status);
+                .jsonPath("$.detail").isEqualTo(
+                        "The status can only be changed to LEFT, RESIGNED or DRAW_AGREED, not to " + status);
+        assertThat(get(id)).isEqualTo(before);
+    }
+
+    @Test
+    void rejectsAgreeingToADrawInASoloGameAndChangesNothing() {
+        UUID id = startGame();
+        GameResponse before = get(id);
+
+        patch(id, "{\"status\": \"DRAW_AGREED\"}")
+                .expectStatus().isEqualTo(422)
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Status change not allowed")
+                .jsonPath("$.detail").isEqualTo(
+                        "Only a player of a friend game can agree to a draw: a solo game has no opponent");
         assertThat(get(id)).isEqualTo(before);
     }
 
@@ -121,7 +136,7 @@ class LeaveGameApiTests {
 
     @Test
     void rejectsAnotherStatusEvenForAGameThatHasEnded() {
-        // A status other than LEFT and RESIGNED is never allowed, so that error wins over "the game has already ended".
+        // A status no client may set is never allowed, so that error wins over "the game has already ended".
         UUID id = startGame();
         leave(id);
 
