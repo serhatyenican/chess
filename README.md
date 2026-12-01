@@ -4,7 +4,7 @@ An online chess web app where two players play each other from different devices
 (desktop or mobile browser). A learning project focused on modern development
 practices and AI-assisted workflows.
 
-> Status: v1, a solo game in a desktop browser, running locally. Next: v2, two players via a shared link.
+> Status: v2, two players via a shared link, in progress. v1, a solo game in a desktop browser, is released.
 > See the GitHub milestones for the roadmap.
 
 ## What v1 can do
@@ -20,6 +20,18 @@ One person plays both sides on one board. The server checks every move.
 - **Leave game** ends a game in progress. Its link still shows the final position.
 
 No accounts, no time limit and no mobile layout yet.
+
+## What v2 adds
+
+Two people play each other from their own devices.
+
+- **Play a friend** starts a game and shows its link to send. The friend opens it and clicks **Join game** to play
+  the other color; anyone else with the link watches.
+- Moves appear on the other screens on their own, and each player sees whether the opponent has the game open.
+- **Resign** ends the game, and the opponent wins.
+- **Offer draw** asks the opponent, who can accept or decline it, or simply move, which declines it too. The offerer
+  can withdraw it until then.
+- A test session runs on AWS (see "Run on AWS" below).
 
 ## Tech stack
 
