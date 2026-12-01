@@ -108,6 +108,9 @@ v4 accounts and friends (#70), v5 bot (#68), v6 mobile (#71).
 - Validate untrusted input where it enters the system (the REST API from M3). Inside the engine, only check what
   catches our own mistakes; no hardening against exotic input.
 - Tests that need the database use Testcontainers (`@Import(TestcontainersConfiguration.class)`); engine tests are plain JUnit.
+- Scheduled jobs (`@Scheduled`) don't run in tests (`chess.scheduling.enabled: false` in
+  `src/test/resources/config/application.yaml`); tests call the job's method directly. Tests that depend on time
+  replace the `Clock` bean with `MutableClock` via `@TestBean`.
 - Tests that take more than a few seconds (such as deep perft counts) get `@Tag("slow")`. `./gradlew test` and CI
   leave them out; run them with `./gradlew slowTest`, for example before and after refactoring the engine.
 - Schema changes are new Flyway migrations `V<n>__description.sql` in `src/main/resources/db/migration`; never edit a merged one.

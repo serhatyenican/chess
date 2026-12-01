@@ -3,8 +3,10 @@ package org.srt.chess.game;
 import jakarta.persistence.Embeddable;
 import org.srt.chess.engine.Color;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 /**
@@ -44,6 +46,14 @@ class GameClock {
         this.incrementSeconds = timeControl.incrementSeconds();
         this.whiteTimeLeftMs = initialSeconds * 1000L;
         this.blackTimeLeftMs = initialSeconds * 1000L;
+    }
+
+    /**
+     * Returns the current time from this clock, cut to milliseconds: the clocks count in milliseconds, and the
+     * database keeps only microseconds, so a finer time would read back a little different from what was computed.
+     */
+    static Instant now(Clock clock) {
+        return clock.instant().truncatedTo(ChronoUnit.MILLIS);
     }
 
     /**
@@ -102,6 +112,13 @@ class GameClock {
      */
     Optional<Color> running(Color sideToMove) {
         return isRunning() ? Optional.of(sideToMove) : Optional.empty();
+    }
+
+    /**
+     * Returns whether the running clock has reached zero at this moment. A stopped clock never has.
+     */
+    boolean hasRunOut(Instant now) {
+        return clockDeadline != null && !now.isBefore(clockDeadline);
     }
 
     /**

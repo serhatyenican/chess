@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -27,6 +26,9 @@ import java.util.random.RandomGenerator;
  * <p>
  * Each method reads the current time once from the {@link Clock} bean (ADR 0018), so a change, its answer and its push
  * all use the same moment. Tests replace the bean to move time by hand.
+ * <p>
+ * A change that arrives after the running clock has reached zero is refused, and the game ends on time instead
+ * (ADR 0018), also when the scheduled {@link GameTimeoutJob} hasn't got to it yet.
  */
 @Service
 @Transactional
@@ -40,12 +42,15 @@ class GameService {
 
     private final Clock clock;
 
+    private final GameTimeouts gameTimeouts;
+
     GameService(GameRepository gameRepository, RandomGenerator colorRandom, ApplicationEventPublisher eventPublisher,
-            Clock clock) {
+            Clock clock, GameTimeouts gameTimeouts) {
         this.gameRepository = gameRepository;
         this.colorRandom = colorRandom;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
+        this.gameTimeouts = gameTimeouts;
     }
 
     /**
@@ -123,14 +128,14 @@ class GameService {
      * @throws GameNotFoundException       if there is no such game
      * @throws InvalidMoveException        if the text is not a move
      * @throws NotAPlayerException         if it is a friend game and the token is not one of its players'
-     * @throws GameOverException           if the game has already ended
+     * @throws GameOverException           if the game has already ended, or the mover's time has run out, which ends it
      * @throws WaitingForOpponentException if it is a friend game that still waits for its second player
      * @throws NotYourTurnException        if it is the other player's turn
      * @throws IllegalMoveException        if the move is not legal in the game's position
      */
     GameResponse play(UUID id, String text, Optional<PlayerToken> token) {
         Instant now = now();
-        Game game = find(id);
+        Game game = findInTime(id, now);
         game.play(readMove(text), token, now);
         return GameResponse.forCaller(saveChanged(game, now), token, now);
     }
@@ -148,7 +153,8 @@ class GameService {
      *                                         players, or if someone resigns or agrees to a draw in a solo game
      * @throws GameNotFoundException           if there is no such game
      * @throws NotAPlayerException             if it is a friend game and the token is not one of its players'
-     * @throws GameOverException               if the game has already ended
+     * @throws GameOverException               if the game has already ended, or the running clock has reached zero,
+     *                                         which ends it on time
      * @throws WaitingForOpponentException     if a player resigns a friend game that still waits for its second player
      * @throws DrawOfferException              if a player agrees to a draw without an open offer from the opponent
      */
@@ -158,9 +164,9 @@ class GameService {
             case LEFT -> game -> game.leave(token);
             case RESIGNED -> game -> game.resign(token, now);
             case DRAW_AGREED -> game -> game.acceptDraw(token, now);
-            case IN_PROGRESS, CHECKMATE, STALEMATE -> throw new StatusChangeNotAllowedException(requested);
+            case IN_PROGRESS, CHECKMATE, STALEMATE, TIMEOUT -> throw new StatusChangeNotAllowedException(requested);
         };
-        Game game = find(id);
+        Game game = findInTime(id, now);
         change.accept(game);
         return GameResponse.forCaller(saveChanged(game, now), token, now);
     }
@@ -171,12 +177,13 @@ class GameService {
      * @throws GameNotFoundException       if there is no such game
      * @throws DrawOfferException          if it is a solo game, or an offer is already open
      * @throws NotAPlayerException         if the token is not one of the game's players'
-     * @throws GameOverException           if the game has already ended
+     * @throws GameOverException           if the game has already ended, or the running clock has reached zero, which
+     *                                     ends it on time
      * @throws WaitingForOpponentException if it still waits for its second player
      */
     GameResponse offerDraw(UUID id, Optional<PlayerToken> token) {
         Instant now = now();
-        Game game = find(id);
+        Game game = findInTime(id, now);
         game.offerDraw(token);
         return GameResponse.forCaller(saveChanged(game, now), token, now);
     }
@@ -188,11 +195,12 @@ class GameService {
      * @throws GameNotFoundException if there is no such game
      * @throws DrawOfferException    if it is a solo game, or there is no open offer
      * @throws NotAPlayerException   if the token is not one of the game's players'
-     * @throws GameOverException     if the game has already ended
+     * @throws GameOverException     if the game has already ended, or the running clock has reached zero, which ends
+     *                               it on time
      */
     GameResponse cancelDrawOffer(UUID id, Optional<PlayerToken> token) {
         Instant now = now();
-        Game game = find(id);
+        Game game = findInTime(id, now);
         game.cancelDrawOffer(token);
         return GameResponse.forCaller(saveChanged(game, now), token, now);
     }
@@ -207,16 +215,30 @@ class GameService {
         return saved;
     }
 
-    /**
-     * Returns the current time, cut to milliseconds: the clocks count in milliseconds, and the database keeps only
-     * microseconds, so a finer time would read back a little different from what was computed.
-     */
     private Instant now() {
-        return clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        return GameClock.now(clock);
     }
 
     private Game find(UUID id) {
         return gameRepository.findById(id).orElseThrow(() -> new GameNotFoundException(id));
+    }
+
+    /**
+     * Returns the game with this id for a change by a player. If its running clock has reached zero, the change comes
+     * too late: the game ends on time and the change is refused (ADR 0018).
+     * <p>
+     * The ending runs in a transaction of its own ({@link GameTimeouts#endOnTime}), which commits although the
+     * exception rolls back this method's transaction; this transaction has changed nothing yet. It is checked before
+     * the caller's token, so even a request without one tells that the time has run out, as the job would within a
+     * second anyway.
+     */
+    private Game findInTime(UUID id, Instant now) {
+        Game game = find(id);
+        if (game.isOutOfTime(now)) {
+            gameTimeouts.endOnTime(id, now);
+            throw new GameOverException(id, GameStatus.TIMEOUT);
+        }
+        return game;
     }
 
     // Only the parsing is caught: any other IllegalArgumentException is our own bug and must stay a 500.

@@ -101,6 +101,21 @@ export const GAME_RESIGNED: Game = {
   legalMoves: [],
 }
 
+/** A timed friend game that Black lost on time after 1. e4: Black's clock reached zero, and White wins. */
+export const GAME_TIMEOUT: Game = {
+  ...NEW_GAME,
+  version: 3,
+  fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+  sideToMove: 'BLACK',
+  mode: 'FRIEND',
+  status: 'TIMEOUT',
+  winner: 'WHITE',
+  timeControl: { minutes: 3, incrementSeconds: 2 },
+  whiteTimeLeftMs: 180_000,
+  blackTimeLeftMs: 0,
+  legalMoves: [],
+}
+
 /** After 1. e4 d5 2. exd5, as the API answered it: White has taken a pawn. */
 export const GAME_AFTER_CAPTURE: Game = {
   ...NEW_GAME,

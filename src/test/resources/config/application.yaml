@@ -1,0 +1,8 @@
+# Settings for the tests, on top of src/main/resources/application.yaml. Spring Boot reads classpath:/config/ after
+# the application's own file, so only what is set here changes; a test application.yaml at the root of the classpath
+# would hide the application's file instead.
+chess:
+  scheduling:
+    # Off: scheduled jobs in the cached test contexts would interfere with other tests' games. Tests call the job's
+    # method directly (see SchedulingConfiguration).
+    enabled: false

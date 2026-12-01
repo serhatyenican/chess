@@ -9,6 +9,6 @@ import java.util.UUID;
 class GameOverException extends RuntimeException {
 
     GameOverException(UUID id, GameStatus status) {
-        super("Game " + id + " has already ended: " + status);
+        super("Game " + id + " has already ended: " + (status == GameStatus.TIMEOUT ? "time ran out" : status));
     }
 }

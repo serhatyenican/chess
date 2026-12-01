@@ -16,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -311,6 +312,7 @@ class GameRepositoryTests {
             "STALEMATE,   BLACK, games_winner_when_won",
             "LEFT,        WHITE, games_winner_when_won",
             "DRAW_AGREED, BLACK, games_winner_when_won",
+            "TIMEOUT,     none,  games_winner_when_won",
     })
     void rejectsAnInvalidStatusAndWinner(String status, String winner, String constraint) {
         Game game = gameRepository.saveAndFlush(Game.start());
@@ -394,6 +396,7 @@ class GameRepositoryTests {
             "LEFT,        none",
             "RESIGNED,    WHITE",
             "DRAW_AGREED, none",
+            "TIMEOUT,     BLACK",
     })
     void acceptsAValidStatusAndWinner(String status, String winner) {
         Game game = gameRepository.saveAndFlush(Game.start());
@@ -484,6 +487,34 @@ class GameRepositoryTests {
 
         execute("update games set turn_started_at = now(), clock_deadline = now() + interval '3 minutes' "
                 + "where id = ?1", game.id());
+    }
+
+    @Test
+    void findsTheGamesWhoseRunningClockHasReachedZero() {
+        Instant now = Instant.parse("2026-12-01T12:00:00Z");
+        Game dueNow = runningTimedGame(now.minusSeconds(180));
+        Game overdue = runningTimedGame(now.minusSeconds(200));
+        Game notYetDue = runningTimedGame(now.minusSeconds(179));
+        Game ended = runningTimedGame(now.minusSeconds(200));
+        ended.endOnTime(now.minusSeconds(10));
+        gameRepository.saveAllAndFlush(List.of(dueNow, overdue, notYetDue, ended));
+
+        // Other tests' committed games may be due too, so this only looks at its own.
+        assertThat(gameRepository.findIdsOutOfTime(now))
+                .contains(dueNow.id(), overdue.id())
+                .doesNotContain(notYetDue.id(), ended.id());
+    }
+
+    /**
+     * Returns a 3+2 friend game in which White played 1. e4 at this moment, so Black's clock runs out 180 s later.
+     */
+    private static Game runningTimedGame(Instant whiteMoved) {
+        PlayerToken white = PlayerToken.generate();
+        Game game = Game.startFriendGame(new TimeControl(3, 2));
+        game.addPlayer(Color.WHITE, white.hash());
+        game.addPlayer(Color.BLACK, PlayerToken.generate().hash());
+        game.play(Move.of("e2e4"), Optional.of(white), whiteMoved);
+        return game;
     }
 
     private void execute(String sql, Object... parameters) {
