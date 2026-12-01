@@ -29,8 +29,8 @@ public record GameResponse(
         UUID id,
 
         @Schema(requiredMode = REQUIRED, description = "Goes up with every change to the game (a join, a move, "
-                + "leaving), so of two answers about the same game, the one with the higher version is newer. Only "
-                + "meant for that comparison, not as a move number")
+                + "a draw offer, ending it), so of two answers about the same game, the one with the higher version is "
+                + "newer. Only meant for that comparison, not as a move number")
         long version,
 
         @Schema(requiredMode = REQUIRED, description = "The current position in FEN")
@@ -56,6 +56,10 @@ public record GameResponse(
         @Schema(requiredMode = REQUIRED, nullable = true, description = "The winner of a checkmate or a "
                 + "resignation, otherwise null")
         Color winner,
+
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The player who offers a draw that the other "
+                + "hasn't answered yet, otherwise null. A move by the other player answers it too")
+        Color drawOfferedBy,
 
         @Schema(requiredMode = REQUIRED, description = "The moves the side to move can play, in UCI notation such as "
                 + "\"e7e8q\", so the board needs no copy of the rules; empty while the game waits for the opponent and "
@@ -109,6 +113,7 @@ public record GameResponse(
                 game.mode(),
                 game.waitingForOpponent(),
                 game.winner().orElse(null),
+                game.drawOfferedBy().orElse(null),
                 legalMoves,
                 yourColor,
                 playerToken);

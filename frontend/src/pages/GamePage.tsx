@@ -275,6 +275,8 @@ function resultText(status: EndedStatus, winner: Color | null): string {
       return `${colorName(opponent(winner))} resigned. ${colorName(winner)} wins.`
     case 'STALEMATE':
       return "Stalemate. It's a draw."
+    case 'DRAW_AGREED':
+      return 'Draw agreed.'
     case 'LEFT':
       return 'This game was left.'
     default: {

@@ -18,9 +18,9 @@ import java.util.random.RandomGenerator;
  * Each method maps the game to its response inside its transaction. The response doesn't read the lazily loaded moves
  * today, but with {@code open-in-view} off, anything lazy must be read here and not in the controller.
  * <p>
- * Every change to an existing game (join, move, leave, resign) publishes a {@link GameChanged}, which
- * {@link GameBroadcaster} sends to everyone watching once the transaction has committed (ADR 0016). Starting a game
- * publishes nothing: nobody can be watching a game before its link exists.
+ * Every change to an existing game (join, move, ending it, a draw offer and its answer) publishes a
+ * {@link GameChanged}, which {@link GameBroadcaster} sends to everyone watching once the transaction has committed
+ * (ADR 0016). Starting a game publishes nothing: nobody can be watching a game before its link exists.
  */
 @Service
 @Transactional
@@ -111,28 +111,61 @@ class GameService {
     }
 
     /**
-     * Changes the status of the game with this id. Two changes are allowed: leaving ({@code LEFT}) and, in a friend
-     * game, resigning ({@code RESIGNED}, ADR 0017). The other endings come from playing moves.
+     * Changes the status of the game with this id. Three changes are allowed: leaving ({@code LEFT}) and, in a friend
+     * game, resigning ({@code RESIGNED}) and accepting the opponent's draw offer ({@code DRAW_AGREED}, ADR 0017). The
+     * other endings come from playing moves.
      * <p>
      * The requested status is checked before the game is loaded: a status no client may set is wrong for any game, so
      * it needs no database query. The switch lists every status, so a new one doesn't compile until it is decided here.
      *
-     * @throws StatusChangeNotAllowedException if the requested status is neither {@code LEFT} nor {@code RESIGNED},
-     *                                         if a player leaves a friend game with both players, or if someone
-     *                                         resigns a solo game
+     * @throws StatusChangeNotAllowedException if the requested status is not {@code LEFT}, {@code RESIGNED} or
+     *                                         {@code DRAW_AGREED}, if a player leaves a friend game with both
+     *                                         players, or if someone resigns or agrees to a draw in a solo game
      * @throws GameNotFoundException           if there is no such game
      * @throws NotAPlayerException             if it is a friend game and the token is not one of its players'
      * @throws GameOverException               if the game has already ended
      * @throws WaitingForOpponentException     if a player resigns a friend game that still waits for its second player
+     * @throws DrawOfferException              if a player agrees to a draw without an open offer from the opponent
      */
     GameResponse changeStatus(UUID id, GameStatus requested, Optional<PlayerToken> token) {
         Consumer<Game> change = switch (requested) {
             case LEFT -> game -> game.leave(token);
             case RESIGNED -> game -> game.resign(token);
+            case DRAW_AGREED -> game -> game.acceptDraw(token);
             case IN_PROGRESS, CHECKMATE, STALEMATE -> throw new StatusChangeNotAllowedException(requested);
         };
         Game game = find(id);
         change.accept(game);
+        return GameResponse.forCaller(saveChanged(game), token);
+    }
+
+    /**
+     * Offers the opponent a draw in the friend game with this id (ADR 0017).
+     *
+     * @throws GameNotFoundException       if there is no such game
+     * @throws DrawOfferException          if it is a solo game, or an offer is already open
+     * @throws NotAPlayerException         if the token is not one of the game's players'
+     * @throws GameOverException           if the game has already ended
+     * @throws WaitingForOpponentException if it still waits for its second player
+     */
+    GameResponse offerDraw(UUID id, Optional<PlayerToken> token) {
+        Game game = find(id);
+        game.offerDraw(token);
+        return GameResponse.forCaller(saveChanged(game), token);
+    }
+
+    /**
+     * Removes the open draw offer in the friend game with this id: the offerer withdraws it, or the other player
+     * declines it (ADR 0017).
+     *
+     * @throws GameNotFoundException if there is no such game
+     * @throws DrawOfferException    if it is a solo game, or there is no open offer
+     * @throws NotAPlayerException   if the token is not one of the game's players'
+     * @throws GameOverException     if the game has already ended
+     */
+    GameResponse cancelDrawOffer(UUID id, Optional<PlayerToken> token) {
+        Game game = find(id);
+        game.cancelDrawOffer(token);
         return GameResponse.forCaller(saveChanged(game), token);
     }
 

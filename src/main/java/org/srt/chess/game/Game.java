@@ -48,6 +48,9 @@ public class Game {
     @Enumerated(EnumType.STRING)
     private Color winner;
 
+    @Enumerated(EnumType.STRING)
+    private Color drawOfferedBy;
+
     private String fen;
 
     // A Long, not a long: since the id is set in Java, Spring Data sees from a null version that a game is new
@@ -131,6 +134,11 @@ public class Game {
         addMove(move);
         status = GameStatus.from(result.state());
         winner = result.winner().orElse(null);
+        // A move answers a draw offer made to the player who moves, as over the board. The offerer may offer and then
+        // move; the offer stays for the opponent, unless the move has ended the game (ADR 0017).
+        if (drawOfferedBy != position.sideToMove() || status != GameStatus.IN_PROGRESS) {
+            drawOfferedBy = null;
+        }
     }
 
     /**
@@ -182,6 +190,89 @@ public class Game {
         }
         status = GameStatus.RESIGNED;
         winner = player.opposite();
+        drawOfferedBy = null;
+    }
+
+    /**
+     * Offers the opponent a draw (ADR 0017). The offer stays open until the opponent accepts or declines it, makes a
+     * move instead, or the offerer withdraws it. There is at most one open offer.
+     *
+     * @param token the caller's player token, if the request carried one
+     * @throws DrawOfferException          if this is a solo game, or an offer is already open, from either player
+     * @throws NotAPlayerException         if the token is not one of the game's players'
+     * @throws GameOverException           if the game has already ended
+     * @throws WaitingForOpponentException if the game still waits for its second player
+     */
+    void offerDraw(Optional<PlayerToken> token) {
+        if (mode == GameMode.SOLO) {
+            throw DrawOfferException.soloGame(id);
+        }
+        Color player = requirePlayer(token).orElseThrow();
+        if (status != GameStatus.IN_PROGRESS) {
+            throw new GameOverException(id, status);
+        }
+        if (waitingForOpponent()) {
+            throw new WaitingForOpponentException(id);
+        }
+        if (drawOfferedBy == player) {
+            throw DrawOfferException.alreadyOffered(id);
+        }
+        if (drawOfferedBy != null) {
+            throw DrawOfferException.offeredByOpponent(id);
+        }
+        drawOfferedBy = player;
+    }
+
+    /**
+     * Removes the open draw offer: the offerer withdraws it, or the other player declines it. Both are the same
+     * change, so either player may make it (ADR 0017).
+     *
+     * @param token the caller's player token, if the request carried one
+     * @throws DrawOfferException  if this is a solo game, or there is no open offer
+     * @throws NotAPlayerException if the token is not one of the game's players'
+     * @throws GameOverException   if the game has already ended
+     */
+    void cancelDrawOffer(Optional<PlayerToken> token) {
+        if (mode == GameMode.SOLO) {
+            throw DrawOfferException.soloGame(id);
+        }
+        requirePlayer(token);
+        if (status != GameStatus.IN_PROGRESS) {
+            throw new GameOverException(id, status);
+        }
+        if (drawOfferedBy == null) {
+            throw DrawOfferException.noOffer(id);
+        }
+        drawOfferedBy = null;
+    }
+
+    /**
+     * Ends the game in a draw that both players agreed on: the caller accepts the opponent's open offer. There is no
+     * winner (ADR 0017).
+     *
+     * @param token the caller's player token, if the request carried one
+     * @throws StatusChangeNotAllowedException if this is a solo game, which has no draw offers
+     * @throws NotAPlayerException             if the token is not one of the game's players'
+     * @throws GameOverException               if the game has already ended
+     * @throws DrawOfferException              if there is no open offer, or only the caller's own
+     */
+    void acceptDraw(Optional<PlayerToken> token) {
+        if (mode == GameMode.SOLO) {
+            throw new StatusChangeNotAllowedException(
+                    "Only a player of a friend game can agree to a draw: a solo game has no opponent");
+        }
+        Color player = requirePlayer(token).orElseThrow();
+        if (status != GameStatus.IN_PROGRESS) {
+            throw new GameOverException(id, status);
+        }
+        if (drawOfferedBy == null) {
+            throw DrawOfferException.noOffer(id);
+        }
+        if (drawOfferedBy == player) {
+            throw DrawOfferException.ownOffer(id);
+        }
+        status = GameStatus.DRAW_AGREED;
+        drawOfferedBy = null;
     }
 
     /**
@@ -265,8 +356,8 @@ public class Game {
 
     /**
      * Returns the version that optimistic locking checks. It goes up with every saved change: a move changes the FEN,
-     * leaving or resigning changes the status, and joining sets {@code updatedAt} (see {@link #join(String)}).
-     * Browsers use it to put updates in order (ADR 0016).
+     * ending the game changes the status, a draw offer changes {@code drawOfferedBy}, and joining sets
+     * {@code updatedAt} (see {@link #join(String)}). Browsers use it to put updates in order (ADR 0016).
      * <p>
      * {@code null} until the game is saved for the first time. Spring Data reads it through this method to tell a new
      * game from a stored one, so it must not fail then.
@@ -284,6 +375,13 @@ public class Game {
      */
     public Optional<Color> winner() {
         return Optional.ofNullable(winner);
+    }
+
+    /**
+     * Returns the player who offered a draw that the other hasn't answered yet. A game that has ended has none.
+     */
+    public Optional<Color> drawOfferedBy() {
+        return Optional.ofNullable(drawOfferedBy);
     }
 
     public GameMode mode() {

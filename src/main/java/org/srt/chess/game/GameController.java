@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -175,13 +176,15 @@ class GameController {
     /**
      * Changes the game's status, and answers 200 with the updated game.
      * <p>
-     * Although {@code PATCH} looks like a generic update, only two changes of a game in progress are allowed (ADR 0010,
-     * ADR 0017):
+     * Although {@code PATCH} looks like a generic update, only three changes of a game in progress are allowed (ADR
+     * 0010, ADR 0017):
      * <ul>
      *   <li>{@code {"status": "LEFT"}} ends the game without a winner. Anyone may leave a solo game; in a friend game,
      *   either player may leave while it still waits for the second one.</li>
      *   <li>{@code {"status": "RESIGNED"}} ends a friend game with both players: the caller resigns and the other
      *   player wins.</li>
+     *   <li>{@code {"status": "DRAW_AGREED"}} accepts the opponent's open draw offer in a friend game: it ends without
+     *   a winner.</li>
      * </ul>
      * The game then has no legal moves, and its link still shows it. The errors are checked in this order, first the
      * request, then who the caller is, then the game:
@@ -189,18 +192,20 @@ class GameController {
      *   <li>400: a missing or unknown status, or any other field in the body</li>
      *   <li>422: any other status, such as {@code CHECKMATE}, since the other endings come from playing moves</li>
      *   <li>404: no game with this id</li>
-     *   <li>422: resigning a solo game, which has no opponent</li>
+     *   <li>422: resigning or agreeing to a draw in a solo game, which has no opponent</li>
      *   <li>401: a friend game, and no token of one of its players</li>
      *   <li>409: the game has already ended</li>
      *   <li>422: leaving a friend game with both players, which must be resigned instead</li>
      *   <li>409: resigning a friend game that still waits for its second player</li>
+     *   <li>409: agreeing to a draw without an open offer from the opponent</li>
      * </ul>
      */
-    @Operation(summary = "Leave or resign a game", description = "`{\"status\": \"LEFT\"}` leaves a solo game, or "
-            + "a friend game that still waits for its second player, without a winner. `{\"status\": \"RESIGNED\"}` "
-            + "resigns a friend game with both players: the other player wins. In a friend game, needs the token of "
-            + "either player.", security = @SecurityRequirement(name = PLAYER_TOKEN))
-    @ApiResponse(responseCode = "200", description = "The game, now ended with status LEFT or RESIGNED")
+    @Operation(summary = "Leave, resign or agree to a draw", description = "`{\"status\": \"LEFT\"}` leaves a solo "
+            + "game, or a friend game that still waits for its second player, without a winner. "
+            + "`{\"status\": \"RESIGNED\"}` resigns a friend game with both players: the other player wins. "
+            + "`{\"status\": \"DRAW_AGREED\"}` accepts the opponent's open draw offer. In a friend game, needs the "
+            + "token of either player.", security = @SecurityRequirement(name = PLAYER_TOKEN))
+    @ApiResponse(responseCode = "200", description = "The game, now ended with status LEFT, RESIGNED or DRAW_AGREED")
     @ApiResponse(responseCode = "400", description = "A missing or unknown status, or another field in the body",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "A friend game, and no token of one of its players",
@@ -210,15 +215,84 @@ class GameController {
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "The game has already ended, resigning a game that still waits "
-            + "for its second player, or another request changed it first",
+            + "for its second player, agreeing to a draw without an open offer from the opponent, or another request "
+            + "changed it first",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "422", description = "A status other than LEFT and RESIGNED, resigning a solo game, or "
-            + "leaving a friend game with both players", content = @Content(
+    @ApiResponse(responseCode = "422", description = "A status other than LEFT, RESIGNED and DRAW_AGREED, resigning or "
+            + "agreeing to a draw in a solo game, or leaving a friend game with both players", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PatchMapping("/{id}")
     GameResponse changeStatus(@PathVariable UUID id, @Valid @RequestBody ChangeGameRequest request,
             @Parameter(hidden = true)
             @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         return gameService.changeStatus(id, request.status(), PlayerToken.fromHeader(authorization));
+    }
+
+    /**
+     * Offers the opponent a draw, and answers 201 with the game, whose {@code drawOfferedBy} is now the caller's color
+     * (ADR 0017). The offer gets no URL of its own beyond this one, so there is no {@code Location} header. The errors
+     * are checked in this order:
+     * <ul>
+     *   <li>400: the id is not a UUID</li>
+     *   <li>404: no game with this id</li>
+     *   <li>409: a solo game, which has no draw offers</li>
+     *   <li>401: no token of one of the game's players</li>
+     *   <li>409: the game has ended, still waits for its second player, or already has an open offer</li>
+     * </ul>
+     */
+    @Operation(summary = "Offer a draw", description = "The offer stays open until the opponent accepts it with "
+            + "`PATCH {\"status\": \"DRAW_AGREED\"}`, declines it, or plays a move, or until the caller withdraws "
+            + "it. Needs the token of either player.", security = @SecurityRequirement(name = PLAYER_TOKEN))
+    @ApiResponse(responseCode = "201", description = "The game, with the caller's open draw offer",
+            content = @Content(schema = @Schema(implementation = GameResponse.class)))
+    @ApiResponse(responseCode = "400", description = "The id is not a UUID", content = @Content(
+            mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "No token of one of the game's players",
+            headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer",
+                    schema = @Schema(type = "string")),
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
+            mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "A solo game, a game that has ended or still waits for its "
+            + "second player, an offer that is already open, or another request changed the game first",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @PostMapping("/{id}/draw-offer")
+    @ResponseStatus(HttpStatus.CREATED)
+    GameResponse offerDraw(@PathVariable UUID id, @Parameter(hidden = true)
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return gameService.offerDraw(id, PlayerToken.fromHeader(authorization));
+    }
+
+    /**
+     * Removes the open draw offer, and answers 200 with the game, whose {@code drawOfferedBy} is now {@code null}. The
+     * offerer withdraws the offer this way, and the other player declines it (ADR 0017). The errors are checked in
+     * this order:
+     * <ul>
+     *   <li>400: the id is not a UUID</li>
+     *   <li>404: no game with this id</li>
+     *   <li>409: a solo game, which has no draw offers</li>
+     *   <li>401: no token of one of the game's players</li>
+     *   <li>409: the game has ended, or has no open offer</li>
+     * </ul>
+     */
+    @Operation(summary = "Withdraw or decline a draw offer", description = "The offerer withdraws the open offer, "
+            + "the other player declines it. Needs the token of either player.",
+            security = @SecurityRequirement(name = PLAYER_TOKEN))
+    @ApiResponse(responseCode = "200", description = "The game, without an open draw offer")
+    @ApiResponse(responseCode = "400", description = "The id is not a UUID", content = @Content(
+            mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "No token of one of the game's players",
+            headers = @Header(name = HttpHeaders.WWW_AUTHENTICATE, description = "Bearer",
+                    schema = @Schema(type = "string")),
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
+            mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "A solo game, a game that has ended or has no open offer, or "
+            + "another request changed the game first",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @DeleteMapping("/{id}/draw-offer")
+    GameResponse cancelDrawOffer(@PathVariable UUID id, @Parameter(hidden = true)
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return gameService.cancelDrawOffer(id, PlayerToken.fromHeader(authorization));
     }
 }

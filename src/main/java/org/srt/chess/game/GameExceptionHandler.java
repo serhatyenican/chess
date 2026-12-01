@@ -74,10 +74,10 @@ class GameExceptionHandler {
     }
 
     /**
-     * A change the game's state doesn't allow yet or at all: joining a game without a free seat, or moving before the
-     * opponent has joined.
+     * A change the game's state doesn't allow yet or at all: joining a game without a free seat, moving before the
+     * opponent has joined, or a draw offer that doesn't fit the open one.
      */
-    @ExceptionHandler({JoinNotAllowedException.class, WaitingForOpponentException.class})
+    @ExceptionHandler({JoinNotAllowedException.class, WaitingForOpponentException.class, DrawOfferException.class})
     ProblemDetail conflict(TitledException exception) {
         return problem(HttpStatus.CONFLICT, exception.title(), exception.getMessage());
     }

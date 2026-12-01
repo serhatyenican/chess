@@ -17,6 +17,7 @@ export const NEW_GAME: Game = {
   mode: 'SOLO',
   waitingForOpponent: false,
   winner: null,
+  drawOfferedBy: null,
   legalMoves: ['e2e4', 'g1f3'],
   yourColor: null,
   playerToken: null,
@@ -82,6 +83,9 @@ export const GAME_STALEMATE: Game = {
 
 /** A game that was left right at the start, as the API answers it. */
 export const GAME_LEFT: Game = { ...NEW_GAME, version: 1, status: 'LEFT', legalMoves: [] }
+
+/** A friend game whose players agreed to a draw, as someone watching it sees it. */
+export const GAME_DRAW_AGREED: Game = { ...NEW_GAME, version: 4, mode: 'FRIEND', status: 'DRAW_AGREED', legalMoves: [] }
 
 /** A friend game in which White resigned, so Black won, as someone watching it sees it. */
 export const GAME_RESIGNED: Game = {

@@ -307,6 +307,7 @@ class GameRepositoryTests {
             "IN_PROGRESS, WHITE, games_winner_when_won",
             "STALEMATE,   BLACK, games_winner_when_won",
             "LEFT,        WHITE, games_winner_when_won",
+            "DRAW_AGREED, BLACK, games_winner_when_won",
     })
     void rejectsAnInvalidStatusAndWinner(String status, String winner, String constraint) {
         Game game = gameRepository.saveAndFlush(Game.start());
@@ -315,6 +316,40 @@ class GameRepositoryTests {
                 "update games set status = ?2, winner = ?3 where id = ?1", game.id(), status, winner))
                 .isInstanceOf(PersistenceException.class)
                 .rootCause().hasMessageContaining(constraint);
+    }
+
+    @Test
+    void loadsAnOpenDrawOffer() {
+        PlayerToken white = PlayerToken.generate();
+        Game game = Game.startFriendGame();
+        game.addPlayer(Color.WHITE, white.hash());
+        game.addPlayer(Color.BLACK, "black-hash");
+        game.offerDraw(Optional.of(white));
+        gameRepository.saveAndFlush(game);
+        entityManager.clear();
+
+        Game loaded = gameRepository.findById(game.id()).orElseThrow();
+
+        assertThat(loaded.drawOfferedBy()).contains(Color.WHITE);
+    }
+
+    @Test
+    void rejectsAnUnknownDrawOfferColor() {
+        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+
+        assertThatThrownBy(() -> execute("update games set draw_offered_by = 'GREEN' where id = ?1", game.id()))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("games_draw_offer_known");
+    }
+
+    @Test
+    void rejectsADrawOfferInAGameThatHasEnded() {
+        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+
+        assertThatThrownBy(() -> execute(
+                "update games set status = 'LEFT', draw_offered_by = 'WHITE' where id = ?1", game.id()))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("games_draw_offer_only_in_progress");
     }
 
     @Test
@@ -350,10 +385,12 @@ class GameRepositoryTests {
 
     @ParameterizedTest
     @CsvSource(nullValues = "none", value = {
-            "CHECKMATE, WHITE",
-            "CHECKMATE, BLACK",
-            "STALEMATE, none",
-            "LEFT,      none",
+            "CHECKMATE,   WHITE",
+            "CHECKMATE,   BLACK",
+            "STALEMATE,   none",
+            "LEFT,        none",
+            "RESIGNED,    WHITE",
+            "DRAW_AGREED, none",
     })
     void acceptsAValidStatusAndWinner(String status, String winner) {
         Game game = gameRepository.saveAndFlush(Game.start());

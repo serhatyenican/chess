@@ -64,6 +64,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/games/{id}/draw-offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Offer a draw
+         * @description The offer stays open until the opponent accepts it with `PATCH {"status": "DRAW_AGREED"}`, declines it, or plays a move, or until the caller withdraws it. Needs the token of either player.
+         */
+        post: operations["offerDraw"];
+        /**
+         * Withdraw or decline a draw offer
+         * @description The offerer withdraws the open offer, the other player declines it. Needs the token of either player.
+         */
+        delete: operations["cancelDrawOffer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/games/{id}": {
         parameters: {
             query?: never;
@@ -82,8 +106,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Leave or resign a game
-         * @description `{"status": "LEFT"}` leaves a solo game, or a friend game that still waits for its second player, without a winner. `{"status": "RESIGNED"}` resigns a friend game with both players: the other player wins. In a friend game, needs the token of either player.
+         * Leave, resign or agree to a draw
+         * @description `{"status": "LEFT"}` leaves a solo game, or a friend game that still waits for its second player, without a winner. `{"status": "RESIGNED"}` resigns a friend game with both players: the other player wins. `{"status": "DRAW_AGREED"}` accepts the opponent's open draw offer. In a friend game, needs the token of either player.
          */
         patch: operations["changeStatus"];
         trace?: never;
@@ -108,7 +132,7 @@ export interface components {
             id: string;
             /**
              * Format: int64
-             * @description Goes up with every change to the game (a join, a move, leaving), so of two answers about the same game, the one with the higher version is newer. Only meant for that comparison, not as a move number
+             * @description Goes up with every change to the game (a join, a move, a draw offer, ending it), so of two answers about the same game, the one with the higher version is newer. Only meant for that comparison, not as a move number
              */
             version: number;
             /** @description The current position in FEN */
@@ -124,7 +148,7 @@ export interface components {
              * @description Whether the game goes on, and if not, how it ended
              * @enum {string}
              */
-            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT" | "RESIGNED";
+            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT" | "RESIGNED" | "DRAW_AGREED";
             /**
              * @description Who plays the game: one person moving both sides, or two players on their own devices
              * @enum {string}
@@ -137,6 +161,11 @@ export interface components {
              * @enum {string|null}
              */
             winner: "WHITE" | "BLACK" | null;
+            /**
+             * @description The player who offers a draw that the other hasn't answered yet, otherwise null. A move by the other player answers it too
+             * @enum {string|null}
+             */
+            drawOfferedBy: "WHITE" | "BLACK" | null;
             /** @description The moves the side to move can play, in UCI notation such as "e7e8q", so the board needs no copy of the rules; empty while the game waits for the opponent and once it has ended */
             legalMoves: string[];
             /**
@@ -165,7 +194,7 @@ export interface components {
         };
         ChangeGameRequest: {
             /** @enum {string} */
-            status: "LEFT" | "RESIGNED";
+            status: "LEFT" | "RESIGNED" | "DRAW_AGREED";
         };
     };
     responses: never;
@@ -342,6 +371,126 @@ export interface operations {
             };
         };
     };
+    offerDraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The game, with the caller's open draw offer */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameResponse"];
+                };
+            };
+            /** @description The id is not a UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No token of one of the game's players */
+            401: {
+                headers: {
+                    /** @description Bearer */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No game with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A solo game, a game that has ended or still waits for its second player, an offer that is already open, or another request changed the game first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    cancelDrawOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The game, without an open draw offer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameResponse"];
+                };
+            };
+            /** @description The id is not a UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No token of one of the game's players */
+            401: {
+                headers: {
+                    /** @description Bearer */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No game with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A solo game, a game that has ended or has no open offer, or another request changed the game first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     get: {
         parameters: {
             query?: never;
@@ -397,7 +546,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The game, now ended with status LEFT or RESIGNED */
+            /** @description The game, now ended with status LEFT, RESIGNED or DRAW_AGREED */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -435,7 +584,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The game has already ended, resigning a game that still waits for its second player, or another request changed it first */
+            /** @description The game has already ended, resigning a game that still waits for its second player, agreeing to a draw without an open offer from the opponent, or another request changed it first */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -444,7 +593,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description A status other than LEFT and RESIGNED, resigning a solo game, or leaving a friend game with both players */
+            /** @description A status other than LEFT, RESIGNED and DRAW_AGREED, resigning or agreeing to a draw in a solo game, or leaving a friend game with both players */
             422: {
                 headers: {
                     [name: string]: unknown;

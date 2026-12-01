@@ -10,7 +10,7 @@ class StatusChangeNotAllowedException extends TitledException {
     private static final String TITLE = "Status change not allowed";
 
     StatusChangeNotAllowedException(GameStatus requested) {
-        this("The status can only be changed to LEFT or RESIGNED, not to " + requested);
+        this("The status can only be changed to LEFT, RESIGNED or DRAW_AGREED, not to " + requested);
     }
 
     /**
