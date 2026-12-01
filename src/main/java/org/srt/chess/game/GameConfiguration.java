@@ -3,6 +3,7 @@ package org.srt.chess.game;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Clock;
 import java.util.Random;
 import java.util.random.RandomGenerator;
 
@@ -19,5 +20,14 @@ class GameConfiguration {
     @Bean
     RandomGenerator colorRandom() {
         return new Random();
+    }
+
+    /**
+     * The source of the current time for the game clocks (ADR 0018). A bean, so tests can replace it with a clock
+     * they move by hand instead of waiting real seconds.
+     */
+    @Bean
+    Clock clock() {
+        return Clock.systemUTC();
     }
 }
