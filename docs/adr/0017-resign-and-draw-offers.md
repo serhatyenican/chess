@@ -74,7 +74,7 @@ The API, following ADR 0010's style:
   issue and tested, as ADR 0010 asks.
 - Offering, withdrawing, declining and moving past an offer all raise the game's `version` and are pushed as the whole
   game (ADR 0016). Browsers need no new message type, and an open offer survives a server restart and a reload.
-- A new Flyway migration adds the column and the statuses. The check constraint `games_winner_only_on_checkmate` from
+- New Flyway migrations add the statuses and the column. The check constraint `games_winner_only_on_checkmate` from
   V1 must be replaced by one that allows a winner for `RESIGNED` too, and a new check allows `draw_offered_by` only
   while the game is `IN_PROGRESS`.
 - A finished game never has an open offer: ending the game in any way clears it.
