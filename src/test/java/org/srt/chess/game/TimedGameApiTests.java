@@ -115,11 +115,16 @@ class TimedGameApiTests {
             "{\"minutes\": 5}",
             "{\"incrementSeconds\": 2}",
             "{}",
+            "{\"minutes\": 5, \"incrementSeconds\": null}",
+            "{\"minutes\": null, \"incrementSeconds\": 0}",
+            "{\"minutes\": 3.7, \"incrementSeconds\": 2}",
+            "{\"minutes\": 3, \"incrementSeconds\": \"2\"}",
             "{\"minutes\": 3, \"incrementSeconds\": 2, \"name\": \"blitz\"}",
             "{\"minutes\": \"three\", \"incrementSeconds\": 2}",
     })
     void rejectsATimeControlThatCantBeRead(String timeControl) {
-        // A missing field would otherwise become 0, and {"minutes": 5} would quietly start a 5+0 game.
+        // Each would otherwise quietly start some game: a missing or null field as 0 ({"minutes": 5} as 5+0), a
+        // fraction cut off (3.7 as 3), a number in quotes converted.
         rejects("{\"mode\": \"FRIEND\", \"timeControl\": " + timeControl + "}");
     }
 
