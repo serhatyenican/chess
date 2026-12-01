@@ -16,8 +16,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** After 1. e4, as pushed to everyone. */
-const PUSHED_AFTER_E4: Game = { ...GAME_AFTER_E4, yourColor: null }
+/** After 1. e4, as pushed to everyone: a push never says who is looking. */
+const PUSHED_AFTER_E4: Game = { ...GAME_AFTER_E4, yourColor: null, youPlay: false }
 
 describe('the live connection', () => {
   it('watches the game the page shows, until the page goes away', async () => {
@@ -35,6 +35,16 @@ describe('the live connection', () => {
     liveGame.push(PUSHED_AFTER_E4)
 
     expect(await screen.findByText('Black to move')).toBeInTheDocument()
+  })
+
+  it("keeps a solo game's owner its player after a push, which says nobody plays", async () => {
+    await openGame(NEW_GAME)
+
+    liveGame.push(PUSHED_AFTER_E4)
+
+    expect(await screen.findByText('Black to move')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    expect(screen.queryByText(/Watching/)).not.toBeInTheDocument()
   })
 
   it('ignores a pushed game that is older than the one shown', async () => {

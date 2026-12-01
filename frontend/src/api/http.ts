@@ -35,7 +35,7 @@ export async function send<T>(path: string, init: Init = {}, options: SendOption
   }
   if (!response.ok) {
     const error = await ApiError.fromResponse(response)
-    // Only the server's "Not logged in": a 401 for a missing player token (ADR 0015) leaves the login alone.
+    // Only the server's "Not logged in": another 401, such as a wrong password at login, leaves the login alone.
     if (error.type === NOT_LOGGED_IN && (options.loginEnds ?? true)) {
       loginEndedListeners.forEach((listener) => listener())
     }

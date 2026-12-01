@@ -2,25 +2,25 @@ import type { Color, Game } from '../api/game'
 import { opponent } from '../chess/colors'
 
 /**
- * Who is looking at a game, which decides what the game page offers them (ADR 0015). One case per situation, so the
+ * Who is looking at a game, which decides what the game page offers them (ADR 0020). One case per situation, so the
  * page can't mix them up, e.g. show a Join button to a player.
  *
- * It comes from the game alone: the API client sends this browser's token with every request for the game, and the
- * server answers with `yourColor` when the token belongs to one of its players.
+ * It comes from the game alone: the server answers every request with `youPlay` and `yourColor` for the logged-in
+ * user.
  */
 export type Viewer =
-  /** A solo game: anyone with the link moves both sides, as in v1. */
+  /** The owner of a solo game, who moves both sides. */
   | { kind: 'solo' }
   /** One of the two players of a friend game. */
   | { kind: 'player'; color: Color }
-  /** Someone without a token for a friend game that still waits for its second player. */
+  /** Someone who isn't a player of a friend game that still waits for its second player. */
   | { kind: 'canJoin' }
-  /** Someone without a token for a friend game that is full or has ended: they can only watch. */
+  /** Anyone else, who can only watch: someone else's solo game, or a friend game that is full or has ended. */
   | { kind: 'watcher' }
 
 export function viewerOf(game: Game): Viewer {
   if (game.mode === 'SOLO') {
-    return { kind: 'solo' }
+    return game.youPlay ? { kind: 'solo' } : { kind: 'watcher' }
   }
   if (game.yourColor) {
     return { kind: 'player', color: game.yourColor }
@@ -36,7 +36,7 @@ export function boardSide(viewer: Viewer): Color {
   return viewer.kind === 'player' ? viewer.color : 'WHITE'
 }
 
-/** Whether the viewer may move now: in a solo game always, in a friend game only a player on their own turn. */
+/** Whether the viewer may move now: a solo game's owner always, a friend game's player only on their own turn. */
 export function canMoveNow(viewer: Viewer, game: Game): boolean {
   switch (viewer.kind) {
     case 'solo':
@@ -75,8 +75,8 @@ export function endAction(viewer: Viewer, game: Game): EndAction | null {
 }
 
 /**
- * Whether the viewer can take back the last move (#176): only in a solo game with a move to take back, while it goes
- * on or after it ended in checkmate or stalemate, which then goes on again. A game that was left stays left.
+ * Whether the viewer can take back the last move (#176): only the owner of a solo game with a move to take back, while
+ * it goes on or after it ended in checkmate or stalemate, which then goes on again. A game that was left stays left.
  */
 export function canUndo(viewer: Viewer, game: Game): boolean {
   return viewer.kind === 'solo' && game.lastMove !== null && game.status !== 'LEFT'
@@ -116,11 +116,11 @@ export function drawOfferView(viewer: Viewer, game: Game): DrawOfferView | null 
 
 /**
  * The players whose online state the viewer sees (ADR 0016): a player sees their opponent's, a watcher both. Only
- * while a friend game is being played: a solo game has no players, a game that waits for its second player has no
- * opponent yet, and once a game has ended there is nobody to wait for.
+ * while a friend game is being played: a solo game has no opponent to wait for, a game that waits for its second
+ * player has none yet, and once a game has ended there is nobody to wait for.
  */
 export function presenceShown(viewer: Viewer, game: Game): Color[] {
-  if (game.status !== 'IN_PROGRESS' || game.waitingForOpponent) {
+  if (game.mode !== 'FRIEND' || game.status !== 'IN_PROGRESS' || game.waitingForOpponent) {
     return []
   }
   switch (viewer.kind) {

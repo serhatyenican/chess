@@ -2,7 +2,6 @@ import { Client, type IMessage, type StompConfig } from '@stomp/stompjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NEW_GAME } from '../test/games'
 import { liveGameUrl, watchGame } from './liveGame'
-import { savePlayerToken } from './playerTokens'
 
 // The real module, not the fake every other test gets from setup.ts. The STOMP library's Client is replaced by a stub,
 // so the test can see how the module configures it and play the server's part by calling its callbacks.
@@ -36,16 +35,12 @@ describe('watchGame', () => {
     expect(client.activate).toHaveBeenCalledOnce()
   })
 
-  it("sends this browser's player token when it connects, read again before every connect", () => {
+  it('sends no headers of its own: the login is the session cookie of the handshake (ADR 0020)', () => {
     watchGame(NEW_GAME.id, listener())
-    const { client, config } = createdClient()
 
-    config.beforeConnect!(client)
-    expect(client.connectHeaders).toEqual({})
-
-    savePlayerToken(NEW_GAME.id, 'joiner-token')
-    config.beforeConnect!(client)
-    expect(client.connectHeaders).toEqual({ Authorization: 'Bearer joiner-token' })
+    const { config } = createdClient()
+    expect(config.connectHeaders).toBeUndefined()
+    expect(config.beforeConnect).toBeUndefined()
   })
 
   it('subscribes to the game once connected, and passes every pushed game on', () => {

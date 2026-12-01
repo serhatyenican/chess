@@ -77,14 +77,12 @@ describe('send', () => {
     stopListening()
   })
 
-  // Until v4 · M2: a logged-in user who watches a friend game has no player token for it (ADR 0015).
-  it('leaves the login alone on a 401 for a missing player token', async () => {
-    respondWith401({ title: 'Not a player', detail: 'Only the players of game 1 may change it. Send your player token.' },
-      { 'WWW-Authenticate': 'Bearer' })
+  it('leaves the login alone on any other 401, such as a wrong password', async () => {
+    respondWith401({ title: 'Login failed', detail: 'Wrong username or password.' })
     const listener = vi.fn()
     const stopListening = onLoginEnded(listener)
 
-    await expect(send('/api/games/1/moves', { method: 'POST' })).rejects.toMatchObject({ status: 401, type: null })
+    await expect(send('/api/session', { method: 'POST' })).rejects.toMatchObject({ status: 401, type: null })
 
     expect(listener).not.toHaveBeenCalled()
     stopListening()

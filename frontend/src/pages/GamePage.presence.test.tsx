@@ -46,9 +46,9 @@ describe('a player', () => {
     expect(presenceLines()).toEqual([])
   })
 
-  it('connects again after joining, so the server learns their new token', async () => {
-    const { user } = await openGame({ ...FRIEND_GAME_WAITING, yourColor: null })
-    vi.mocked(joinGame).mockResolvedValue({ ...FULL, yourColor: 'BLACK' })
+  it('connects again after joining, so the server counts them as a player that is online', async () => {
+    const { user } = await openGame({ ...FRIEND_GAME_WAITING, yourColor: null, youPlay: false })
+    vi.mocked(joinGame).mockResolvedValue({ ...FULL, yourColor: 'BLACK', youPlay: true })
     expect(liveGame.connectionsOpened()).toBe(1)
 
     await user.click(screen.getByRole('button', { name: 'Join game' }))

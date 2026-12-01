@@ -9,8 +9,8 @@ import { FRIEND_GAME_WAITING, GAME_AFTER_E4, GAME_LEFT } from '../test/games'
 import { liveGame } from '../test/liveGame'
 import { openGame } from '../test/openGame'
 
-// What the game page offers each viewer of a friend game (ADR 0015): its players, someone who can still join, and
-// watchers. Solo games are covered by the other GamePage tests, which stay as they were.
+// What the game page offers each viewer of a friend game (ADR 0015, ADR 0020): its players, someone who can still
+// join, and watchers. Solo games are covered by the other GamePage tests, which stay as they were.
 // The turn is matched as text, not by role: dnd-kit, which react-chessboard drags with, has hidden texts of its own.
 
 vi.mock('../api/games')
@@ -20,8 +20,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Both players have joined, White to move. */
-const FULL: Game = { ...FRIEND_GAME_WAITING, version: 1, waitingForOpponent: false, legalMoves: ['e2e4', 'g1f3'] }
+/** Both players have joined, White to move, as its creator (White) sees it. */
+const FULL: Game = {
+  ...FRIEND_GAME_WAITING,
+  version: 1,
+  waitingForOpponent: false,
+  blackPlayer: 'friend',
+  legalMoves: ['e2e4', 'g1f3'],
+}
 
 /** After 1. e4 in a full friend game: Black to move. */
 const FULL_AFTER_E4: Game = { ...GAME_AFTER_E4, version: 2, mode: 'FRIEND', waitingForOpponent: false }
@@ -164,6 +170,40 @@ describe('a watcher', () => {
     liveGame.push({ ...FULL_AFTER_E4, yourColor: null })
 
     expect(await screen.findByText('Watching · Black to move')).toBeInTheDocument()
+  })
+})
+
+describe("the players' names", () => {
+  // Names of their own, so the logged-in user's name in the page header doesn't count.
+  const NAMED: Game = { ...FULL, whitePlayer: 'alice', blackPlayer: 'bob' }
+
+  /** The names next to the board, from top to bottom. */
+  function namesShown() {
+    return screen.getAllByText(/^(alice|bob)$/).map((name) => name.textContent)
+  }
+
+  it('show a player their opponent above the board and themselves below it', async () => {
+    await openGame({ ...NAMED, yourColor: 'BLACK' })
+
+    expect(namesShown()).toEqual(['alice', 'bob'])
+  })
+
+  it('show a watcher both, Black above and White below', async () => {
+    await openGame({ ...NAMED, yourColor: null, youPlay: false })
+
+    expect(namesShown()).toEqual(['bob', 'alice'])
+  })
+
+  it('leave a free seat without a name', async () => {
+    await openGame({ ...FRIEND_GAME_WAITING, whitePlayer: 'alice' })
+
+    expect(namesShown()).toEqual(['alice'])
+  })
+
+  it('are not shown in a solo game, whose owner plays both sides', async () => {
+    await openGame({ ...GAME_AFTER_E4, whitePlayer: 'alice', blackPlayer: 'alice' })
+
+    expect(screen.queryByText('alice')).not.toBeInTheDocument()
   })
 })
 

@@ -4,7 +4,7 @@ import { ApiError } from '../api/ApiError'
 import { getGame } from '../api/games'
 import { CHECK_STYLE } from '../components/boardStyles'
 import { hasMark, pieceOn } from '../test/board'
-import { GAME_IN_CHECK, NEW_GAME } from '../test/games'
+import { GAME_AFTER_E4, GAME_IN_CHECK, NEW_GAME } from '../test/games'
 import { renderAt } from '../test/renderAt'
 
 vi.mock('../api/games')
@@ -90,6 +90,16 @@ describe('GamePage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.')
     expect(consoleError).toHaveBeenCalledWith(bug)
+  })
+
+  it("lets someone else only watch a user's solo game", async () => {
+    vi.mocked(getGame).mockResolvedValue({ ...GAME_AFTER_E4, youPlay: false })
+
+    renderAt(`/games/${GAME_AFTER_E4.id}`)
+
+    expect(await screen.findByText('Watching · Black to move')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Leave game' })).not.toBeInTheDocument()
   })
 
   it('has a link back to the start page', async () => {

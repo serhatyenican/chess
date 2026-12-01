@@ -224,6 +224,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
       {error && <p role="alert">{error}</p>}
       <SideBar
         color={top}
+        name={nameOf(game, top)}
         online={onlineOf(top, shownPresence, presence)}
         captures={captured[top]}
         lead={captured[top].points - captured[bottom].points}
@@ -237,6 +238,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
       />
       <SideBar
         color={bottom}
+        name={nameOf(game, bottom)}
         online={onlineOf(bottom, shownPresence, presence)}
         captures={captured[bottom]}
         lead={captured[bottom].points - captured[top].points}
@@ -277,6 +279,18 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
       )}
     </>
   )
+}
+
+/**
+ * Who plays this side of a friend game, shown next to that side of the board: a player sees their opponent above the
+ * board and themselves below it, a watcher sees both (ADR 0020). Undefined while the seat is free, and in a solo game,
+ * whose owner plays both sides.
+ */
+function nameOf(game: Game, color: Color): string | undefined {
+  if (game.mode !== 'FRIEND') {
+    return undefined
+  }
+  return (color === 'WHITE' ? game.whitePlayer : game.blackPlayer) ?? undefined
 }
 
 /**
