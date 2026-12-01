@@ -26,3 +26,4 @@ To start a new one, copy [`template.md`](template.md) and give it the next numbe
 | [0016](0016-live-game-updates.md) | Push live game updates and presence over STOMP, moves stay on REST | Accepted |
 | [0017](0017-resign-and-draw-offers.md) | Resign and agree draws with `PATCH` of the status, draw offers as a sub-resource | Accepted, winner rule widened by [0018](0018-game-clocks.md) |
 | [0018](0018-game-clocks.md) | Keep game clocks on the game row, end games on time with a scheduled job | Accepted |
+| [0019](0019-accounts-and-login-sessions.md) | Accounts with username and password, logged in by a session cookie stored in Postgres | Accepted |
