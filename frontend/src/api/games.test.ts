@@ -1,7 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './ApiError'
 import type { Game } from './game'
-import { getGame, joinGame, leaveGame, playMove, resignGame, startGame } from './games'
+import {
+  acceptDraw,
+  cancelDrawOffer,
+  getGame,
+  joinGame,
+  leaveGame,
+  offerDraw,
+  playMove,
+  resignGame,
+  startGame,
+} from './games'
 import { playerTokenFor, savePlayerToken } from './playerTokens'
 import { NEW_GAME as GAME } from '../test/games'
 
@@ -86,6 +96,35 @@ describe('the game endpoints', () => {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: '{"status":"RESIGNED"}',
+    })
+  })
+
+  it('offerDraw posts to the draw offer without a body', async () => {
+    const offered: Game = { ...GAME, mode: 'FRIEND', drawOfferedBy: 'WHITE' }
+    respondWith(201, offered)
+
+    await expect(offerDraw(ID)).resolves.toEqual(offered)
+    expect(sentRequest()).toMatchObject({ url: `/api/games/${ID}/draw-offer`, method: 'POST', body: undefined })
+  })
+
+  it('cancelDrawOffer deletes the draw offer', async () => {
+    const cancelled: Game = { ...GAME, mode: 'FRIEND' }
+    respondWith(200, cancelled)
+
+    await expect(cancelDrawOffer(ID)).resolves.toEqual(cancelled)
+    expect(sentRequest()).toMatchObject({ url: `/api/games/${ID}/draw-offer`, method: 'DELETE', body: undefined })
+  })
+
+  it('acceptDraw patches the status to DRAW_AGREED', async () => {
+    const agreed: Game = { ...GAME, mode: 'FRIEND', status: 'DRAW_AGREED', legalMoves: [] }
+    respondWith(200, agreed)
+
+    await expect(acceptDraw(ID)).resolves.toEqual(agreed)
+    expect(sentRequest()).toEqual({
+      url: `/api/games/${ID}`,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"status":"DRAW_AGREED"}',
     })
   })
 

@@ -2,18 +2,37 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/ApiError'
 import type { Color, Game, Presence, GameStatus as Status } from '../api/game'
-import { getGame, joinGame, leaveGame, playMove, resignGame } from '../api/games'
+import {
+  acceptDraw,
+  cancelDrawOffer,
+  getGame,
+  joinGame,
+  leaveGame,
+  offerDraw,
+  playMove,
+  resignGame,
+} from '../api/games'
 import { useLiveGame } from '../api/useLiveGame'
 import { capturedPieces } from '../chess/capturedPieces'
 import { colorName, opponent } from '../chess/colors'
 import CapturedPieces from '../components/CapturedPieces'
 import ConfirmDialog from '../components/ConfirmDialog'
+import DrawOffer from '../components/DrawOffer'
 import GameBoard from '../components/GameBoard'
 import PresenceDot from '../components/PresenceDot'
 import ShareLink from '../components/ShareLink'
 import StartGameButton from '../components/StartGameButton'
 import { applyUpdate, type UpdateSource } from './gameUpdates'
-import { boardSide, canMoveNow, type EndAction, endAction, presenceShown, type Viewer, viewerOf } from './viewer'
+import {
+  boardSide,
+  canMoveNow,
+  drawOfferView,
+  type EndAction,
+  endAction,
+  presenceShown,
+  type Viewer,
+  viewerOf,
+} from './viewer'
 
 /**
  * What the page shows. One type with a case per situation, so impossible mixes such as "loading, but with an error"
@@ -177,6 +196,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   // A question only stays open while it still fits the game: if a push ends the game, or the friend joins while the
   // creator is asked whether to leave, the question goes away instead of sending a request the server would refuse.
   const asked = confirming === action ? action : null
+  const offer = drawOfferView(viewer, game)
 
   // Each side's captures next to its own side of the board, so they swap places when the board is turned.
   return (
@@ -207,6 +227,15 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
         lead={captured[bottom].points - captured[top].points}
       />
       <SidePresence color={bottom} shown={shownPresence} presence={presence} />
+      {offer && (
+        <DrawOffer
+          view={offer}
+          disabled={sending}
+          onOffer={() => sendChange(() => offerDraw(game.id))}
+          onCancel={() => sendChange(() => cancelDrawOffer(game.id))}
+          onAccept={() => sendChange(() => acceptDraw(game.id))}
+        />
+      )}
       {/* Once the game has ended, "New game" next to the result takes this button's place. */}
       {action && (
         <p>

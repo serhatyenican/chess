@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../api/game'
 import { FRIEND_GAME_WAITING, NEW_GAME } from '../test/games'
-import { boardSide, canMoveNow, endAction, presenceShown, viewerOf } from './viewer'
+import { boardSide, canMoveNow, drawOfferView, endAction, presenceShown, viewerOf } from './viewer'
 
 const FULL: Game = { ...FRIEND_GAME_WAITING, waitingForOpponent: false, yourColor: null, legalMoves: ['e2e4'] }
 
@@ -50,6 +50,25 @@ describe('endAction', () => {
     ['anyone once a solo game has ended', { kind: 'solo' }, { ...NEW_GAME, status: 'LEFT' }, null],
   ])('decides for %s', (_case, viewer, game, action) => {
     expect(endAction(viewer, game)).toBe(action)
+  })
+})
+
+describe('drawOfferView', () => {
+  const WHITE_PLAYER = { kind: 'player', color: 'WHITE' } as const
+  const OFFERED_BY_BLACK: Game = { ...FULL, drawOfferedBy: 'BLACK' }
+
+  it.each<[string, ReturnType<typeof viewerOf>, Game, ReturnType<typeof drawOfferView>]>([
+    ['a player may offer when no offer is open', WHITE_PLAYER, FULL, { kind: 'noOffer', canOffer: true }],
+    ['a player sees their own offer', WHITE_PLAYER, { ...FULL, drawOfferedBy: 'WHITE' }, { kind: 'yours' }],
+    ['a player sees the offer to them', WHITE_PLAYER, OFFERED_BY_BLACK, { kind: 'toYou', by: 'BLACK' }],
+    ['a watcher sees an offer', { kind: 'watcher' }, OFFERED_BY_BLACK, { kind: 'watching', by: 'BLACK' }],
+    ['a watcher may not offer', { kind: 'watcher' }, FULL, { kind: 'noOffer', canOffer: false }],
+    ['nothing in a solo game', { kind: 'solo' }, NEW_GAME, null],
+    ['nothing while the game waits', WHITE_PLAYER, FRIEND_GAME_WAITING, null],
+    ['nothing once the game has ended', WHITE_PLAYER, { ...FULL, status: 'DRAW_AGREED' }, null],
+    ['nothing for someone who can still join', { kind: 'canJoin' }, { ...FRIEND_GAME_WAITING, yourColor: null }, null],
+  ])('decides that %s', (_case, viewer, game, view) => {
+    expect(drawOfferView(viewer, game)).toEqual(view)
   })
 })
 

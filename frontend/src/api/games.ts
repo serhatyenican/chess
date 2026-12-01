@@ -44,6 +44,24 @@ export function resignGame(id: string): Promise<Game> {
   return request(gamePath(id), jsonBody('PATCH', { status: 'RESIGNED' } satisfies ChangeGameRequest), id)
 }
 
+/** Offers the opponent a draw: `POST /api/games/{id}/draw-offer` (ADR 0017). */
+export function offerDraw(id: string): Promise<Game> {
+  return request(`${gamePath(id)}/draw-offer`, { method: 'POST' }, id)
+}
+
+/**
+ * Removes the open draw offer: `DELETE /api/games/{id}/draw-offer`. The offerer withdraws it this way, and the other
+ * player declines it (ADR 0017).
+ */
+export function cancelDrawOffer(id: string): Promise<Game> {
+  return request(`${gamePath(id)}/draw-offer`, { method: 'DELETE' }, id)
+}
+
+/** Accepts the opponent's draw offer, which ends the game: `PATCH /api/games/{id}` with status DRAW_AGREED. */
+export function acceptDraw(id: string): Promise<Game> {
+  return request(gamePath(id), jsonBody('PATCH', { status: 'DRAW_AGREED' } satisfies ChangeGameRequest), id)
+}
+
 // RequestInit allows several forms of headers; ours are always a plain object, so a header can be added to them.
 type Init = Omit<RequestInit, 'headers'> & { headers?: Record<string, string> }
 
