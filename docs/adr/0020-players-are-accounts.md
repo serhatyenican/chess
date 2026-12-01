@@ -55,8 +55,14 @@ How a non-player who tries to change a game is answered:
 2. **403 "Not a player"**: the caller is known, but this game isn't theirs to change.
 
 ## Decision
-**`players` gets a user.** A Flyway migration deletes all games (moves, players, games, in that order), then replaces
-`token_hash` with `user_id` (`uuid not null references users`), allows a null `color`, and adds:
+**`players` gets a user**, in two migrations, so the frontend keeps working with its tokens until it drops them
+(#206):
+1. The first (#204) deletes all games (moves, players, games, in that order), adds `user_id`
+   (`uuid not null references users`), makes `token_hash` nullable (tokens are still issued and checked), allows a null
+   `color`, and adds the constraints below.
+2. The second (#205), once the server decides by login, drops `token_hash`.
+
+The constraints:
 - `unique (game_id, user_id)`: one seat per user and game.
 - `unique (game_id, color)` stays: one player per color.
 - A partial unique index on `game_id` where `color is null`: at most one owner per solo game.
@@ -82,9 +88,9 @@ move?" (moves), "is the logged-in user one of the players?" (resign, draw offers
   game (the owner plays both sides).
 - New `whitePlayer` and `blackPlayer`: the usernames in the seats, null while a seat is empty. In a solo game both are
   the owner's, so the board can always say who plays.
-- New `yours` (boolean): whether the logged-in user is a player of the game, so the frontend can tell the solo owner
+- New `youPlay` (boolean): whether the logged-in user is a player of the game, so the frontend can tell the solo owner
   from a watcher, which `yourColor` alone can't.
-- The pushed game (ADR 0016) is still built for "anyone who isn't a player": `yourColor` null, `yours` false.
+- The pushed game (ADR 0016) is still built for "anyone who isn't a player": `yourColor` null, `youPlay` false.
 
 **Presence by user** (replaces that part of ADR 0016): the STOMP handshake already needs login, so the connection
 knows its user (the `Principal` of the handshake request). The browser sends no token in `CONNECT`. When a connection
@@ -106,6 +112,8 @@ game, now only for logged-in users, and watching needs no extra step.
   `send` in `src/api/http.ts` already adds. The token's XSS risk from ADR 0015 is gone: nothing that grants a seat
   is readable by JavaScript.
 - The frontend drops the tokens it kept in local storage (and can remove the old keys), and shows the players' names.
+- The frontend takes `youPlay` only from its own REST answers, as it already does with `yourColor`: a push always
+  says `false`, and copying it would turn the solo owner into a watcher after the first move and lock the board.
 - `PlayerToken`, its hashing and the `WWW-Authenticate: Bearer` answer are removed from the backend.
 - Every test that plays a game needs a logged-in user, and a friend game needs two (`LoggedInClient.signUp`).
 - "My games" (v4 · M3) is a query on `players` by `user_id`, joined with `games`; the opponent is the other player
