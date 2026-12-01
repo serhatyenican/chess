@@ -59,7 +59,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List my games
+         * @description The games the caller plays, ongoing first, then the one that changed last first. `hasMore` says whether the next page has more.
+         */
+        get: operations["list"];
         put?: never;
         /**
          * Start a game
@@ -334,6 +338,48 @@ export interface components {
             /** @enum {string} */
             status: "LEFT" | "RESIGNED" | "DRAW_AGREED";
         };
+        GameListResponse: {
+            /** @description The games on this page: ongoing first, then the one that changed last first */
+            games: components["schemas"]["GameSummary"][];
+            /** @description Whether the next page has more games */
+            hasMore: boolean;
+        };
+        GameSummary: {
+            /**
+             * Format: uuid
+             * @description The game's id, also the last part of its URL
+             */
+            id: string;
+            /**
+             * @description Who plays the game: one person moving both sides, or two players on their own devices
+             * @enum {string}
+             */
+            mode: "SOLO" | "FRIEND";
+            /** @description The username of the other player; null in a solo game, and in a friend game that still waits for its second player */
+            opponent: string | null;
+            /**
+             * @description The color the logged-in user plays; null in a solo game, whose owner plays both sides
+             * @enum {string|null}
+             */
+            yourColor: "WHITE" | "BLACK" | null;
+            /** @description The time control of a timed friend game, otherwise null: the game has no time limit */
+            timeControl: components["schemas"]["TimeControl"] | null;
+            /**
+             * @description Whether the game goes on, and if not, how it ended
+             * @enum {string}
+             */
+            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT" | "RESIGNED" | "DRAW_AGREED" | "TIMEOUT";
+            /**
+             * @description The winner of a checkmate, a resignation or a timeout, otherwise null
+             * @enum {string|null}
+             */
+            winner: "WHITE" | "BLACK" | null;
+            /**
+             * Format: date-time
+             * @description When the game last changed: started, joined, a move, or its end
+             */
+            updatedAt: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -501,6 +547,49 @@ export interface operations {
             };
             /** @description The CSRF token is missing or wrong */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                /** @description The number of the page, 0 for the first */
+                page?: number;
+                /** @description The number of games per page */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the caller's games */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameListResponse"];
+                };
+            };
+            /** @description A page below 0, or a size outside 1 to 100 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

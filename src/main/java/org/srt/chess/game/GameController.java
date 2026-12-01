@@ -1,12 +1,15 @@
 package org.srt.chess.game;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -41,12 +45,14 @@ import java.util.UUID;
  * The OpenAPI annotations (ADR 0012) add only what springdoc can't see in the code: the 201 and {@code Location} of
  * {@link #start}, and the error answers, which come from the exception handler.
  */
-@Tag(name = "Games", description = "Start a game, open it again, play moves, leave it")
+@Tag(name = "Games", description = "List your games, start a game, open it again, play moves, leave it")
 @RestController
 @RequestMapping("/api/games")
 class GameController {
 
     private static final String PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON_VALUE;
+
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final GameService gameService;
 
@@ -83,6 +89,27 @@ class GameController {
                 .buildAndExpand(game.id())
                 .toUri();
         return ResponseEntity.created(location).body(game);
+    }
+
+    /**
+     * Returns a page of the caller's games (#207): the games they play, not the ones they only watch. Ongoing games
+     * come first, then the one that changed last first. The order is fixed, so there is no {@code sort} parameter.
+     * <p>
+     * Page and size are plain parameters with limits instead of a Spring Data {@code Pageable}: that would also take a
+     * {@code sort}, and springdoc would document it too. A page or size out of range answers 400.
+     */
+    @Operation(summary = "List my games", description = "The games the caller plays, ongoing first, then the one that "
+            + "changed last first. `hasMore` says whether the next page has more.")
+    @ApiResponse(responseCode = "200", description = "A page of the caller's games")
+    @ApiResponse(responseCode = "400", description = "A page below 0, or a size outside 1 to " + MAX_PAGE_SIZE,
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @GetMapping
+    GameListResponse list(@AuthenticationPrincipal AuthenticatedUser user,
+            @Parameter(description = "The number of the page, 0 for the first")
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @Parameter(description = "The number of games per page")
+            @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
+        return gameService.list(user.id(), page, size);
     }
 
     /**

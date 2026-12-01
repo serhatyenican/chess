@@ -5,6 +5,8 @@ import org.srt.chess.engine.Move;
 import org.srt.chess.user.User;
 import org.srt.chess.user.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -115,6 +117,19 @@ class GameService {
     @Transactional(readOnly = true)
     GameResponse get(UUID userId, UUID id) {
         return GameResponse.forCaller(find(id), userId, now());
+    }
+
+    /**
+     * Returns a page of the games this user plays (#207), ongoing first, then the one that changed last first. Games
+     * they only watch aren't listed.
+     *
+     * @param page the number of the page, 0 for the first
+     * @param size the number of games per page
+     */
+    @Transactional(readOnly = true)
+    GameListResponse list(UUID userId, int page, int size) {
+        Slice<GameSummary> games = gameRepository.findSummaries(userId, PageRequest.of(page, size));
+        return new GameListResponse(games.getContent(), games.hasNext());
     }
 
     /**

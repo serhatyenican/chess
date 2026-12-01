@@ -15,6 +15,8 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.time.Instant;
@@ -548,6 +550,97 @@ class GameRepositoryTests {
         game.addPlayer(black, Color.BLACK);
         game.play(Move.of("e2e4"), white.id(), whiteMoved);
         return game;
+    }
+
+    @Test
+    void summarizesTheGamesOfAUserWithTheirOpponent() {
+        Game timed = Game.startFriendGame(new TimeControl(3, 2));
+        timed.addPlayer(white, Color.WHITE);
+        timed.addPlayer(black, Color.BLACK);
+        Game waiting = Game.startFriendGame();
+        waiting.addPlayer(white, Color.BLACK);
+        Game othersSoloGame = Game.start(owner);
+        gameRepository.saveAllAndFlush(List.of(timed, waiting, othersSoloGame));
+        updatedAt(timed, NOW.minusSeconds(60));
+        updatedAt(waiting, NOW);
+
+        assertThat(summaries(white))
+                .containsExactly(
+                        new GameSummary(waiting.id(), GameMode.FRIEND, null, Color.BLACK, null, GameStatus.IN_PROGRESS,
+                                null, NOW),
+                        new GameSummary(timed.id(), GameMode.FRIEND, "black", Color.WHITE, new TimeControl(3, 2),
+                                GameStatus.IN_PROGRESS, null, NOW.minusSeconds(60)));
+    }
+
+    @Test
+    void summarizesASoloGameWithoutOpponentAndColor() {
+        Game game = Game.start(owner);
+        game.addMove(Move.of("e2e4"));
+        gameRepository.saveAndFlush(game);
+        updatedAt(game, NOW);
+
+        assertThat(summaries(owner)).containsExactly(
+                new GameSummary(game.id(), GameMode.SOLO, null, null, null, GameStatus.IN_PROGRESS, null, NOW));
+    }
+
+    @Test
+    void summarizesAnEndedGameWithItsWinner() {
+        Game game = Game.startFriendGame();
+        game.addPlayer(white, Color.WHITE);
+        game.addPlayer(black, Color.BLACK);
+        game.resign(black.id(), NOW);
+        gameRepository.saveAndFlush(game);
+
+        assertThat(summaries(black))
+                .extracting(GameSummary::opponent, GameSummary::yourColor, GameSummary::status, GameSummary::winner)
+                .containsExactly(tuple("white", Color.BLACK, GameStatus.RESIGNED, Color.WHITE));
+    }
+
+    @Test
+    void listsTheGamesInProgressFirstThenTheOneThatChangedLastFirst() {
+        Game endedLast = Game.start(owner);
+        endedLast.leave(owner.id());
+        Game endedFirst = Game.start(owner);
+        endedFirst.leave(owner.id());
+        Game changedLast = Game.start(owner);
+        Game changedFirst = Game.start(owner);
+        gameRepository.saveAllAndFlush(List.of(endedLast, endedFirst, changedLast, changedFirst));
+        updatedAt(endedLast, NOW.plusSeconds(60));
+        updatedAt(endedFirst, NOW.minusSeconds(120));
+        updatedAt(changedLast, NOW);
+        updatedAt(changedFirst, NOW.minusSeconds(60));
+
+        assertThat(summaries(owner))
+                .extracting(GameSummary::id)
+                .containsExactly(changedLast.id(), changedFirst.id(), endedLast.id(), endedFirst.id());
+    }
+
+    @Test
+    void splitsTheGamesIntoPages() {
+        List<Game> games = List.of(Game.start(owner), Game.start(owner), Game.start(owner));
+        gameRepository.saveAllAndFlush(games);
+        for (int i = 0; i < games.size(); i++) {
+            updatedAt(games.get(i), NOW.minusSeconds(i));
+        }
+
+        Slice<GameSummary> first = gameRepository.findSummaries(owner.id(), PageRequest.of(0, 2));
+        Slice<GameSummary> second = gameRepository.findSummaries(owner.id(), PageRequest.of(1, 2));
+
+        assertThat(first.getContent()).extracting(GameSummary::id).containsExactly(games.get(0).id(), games.get(1).id());
+        assertThat(first.hasNext()).isTrue();
+        assertThat(second.getContent()).extracting(GameSummary::id).containsExactly(games.get(2).id());
+        assertThat(second.hasNext()).isFalse();
+    }
+
+    private List<GameSummary> summaries(User user) {
+        return gameRepository.findSummaries(user.id(), PageRequest.of(0, 20)).getContent();
+    }
+
+    /**
+     * Sets when the game last changed, which Hibernate otherwise sets from the computer's clock when it saves the game.
+     */
+    private void updatedAt(Game game, Instant updatedAt) {
+        execute("update games set updated_at = ?1 where id = ?2", updatedAt, game.id());
     }
 
     private void execute(String sql, Object... parameters) {
