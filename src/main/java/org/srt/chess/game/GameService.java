@@ -18,9 +18,9 @@ import java.util.random.RandomGenerator;
  * Each method maps the game to its response inside its transaction. The response doesn't read the lazily loaded moves
  * today, but with {@code open-in-view} off, anything lazy must be read here and not in the controller.
  * <p>
- * Every change to an existing game (join, move, leave, resign) publishes a {@link GameChanged}, which {@link GameBroadcaster}
- * sends to everyone watching once the transaction has committed (ADR 0016). Starting a game publishes nothing: nobody
- * can be watching a game before its link exists.
+ * Every change to an existing game (join, move, leave, resign) publishes a {@link GameChanged}, which
+ * {@link GameBroadcaster} sends to everyone watching once the transaction has committed (ADR 0016). Starting a game
+ * publishes nothing: nobody can be watching a game before its link exists.
  */
 @Service
 @Transactional

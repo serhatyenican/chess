@@ -265,8 +265,8 @@ public class Game {
 
     /**
      * Returns the version that optimistic locking checks. It goes up with every saved change: a move changes the FEN,
-     * leaving or resigning changes the status, and joining sets {@code updatedAt} (see {@link #join(String)}). Browsers use it to
-     * put updates in order (ADR 0016).
+     * leaving or resigning changes the status, and joining sets {@code updatedAt} (see {@link #join(String)}).
+     * Browsers use it to put updates in order (ADR 0016).
      * <p>
      * {@code null} until the game is saved for the first time. Spring Data reads it through this method to tell a new
      * game from a stored one, so it must not fail then.

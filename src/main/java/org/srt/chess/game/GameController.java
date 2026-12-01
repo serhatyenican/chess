@@ -209,8 +209,8 @@ class GameController {
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "409", description = "The game has already ended, resigning a game that still waits for "
-            + "its second player, or another request changed it first",
+    @ApiResponse(responseCode = "409", description = "The game has already ended, resigning a game that still waits "
+            + "for its second player, or another request changed it first",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "422", description = "A status other than LEFT and RESIGNED, resigning a solo game, or "
             + "leaving a friend game with both players", content = @Content(
