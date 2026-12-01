@@ -51,8 +51,9 @@ server:
   servlet:
     session:
       # The login session's cookie (ADR 0019). JavaScript can't read it, and another site's links and forms don't send
-      # it along, except plain links that navigate to us. It is marked Secure by itself when the request came over
-      # HTTPS, which the Forwarded header above tells Spring on AWS.
+      # it along, except plain links that navigate to us. From #200 on, Spring Session writes it and marks it Secure by
+      # itself when the request came over HTTPS, which the Forwarded header above tells Spring on AWS. Until then
+      # Tomcat writes it, and Tomcat doesn't see that header, so on AWS it lacks Secure (to check in #202).
       cookie:
         http-only: true
         same-site: lax
