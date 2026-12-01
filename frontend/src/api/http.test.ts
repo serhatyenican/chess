@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from './ApiError'
+import { ApiError, NOT_LOGGED_IN } from './ApiError'
 import { jsonBody, onLoginEnded, send } from './http'
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -19,9 +19,14 @@ function sentHeaders() {
   return fetchMock.mock.calls[0][1]?.headers
 }
 
-function respondWith401() {
-  fetchMock.mockResolvedValue(new Response(JSON.stringify({ title: 'Not logged in', detail: 'Log in first.' }),
-    { status: 401, headers: { 'Content-Type': 'application/problem+json' } }))
+/** A 401 as the server sends it, with the headers and problem type it has (checked with curl). */
+function respondWith401(problem: object, headers: Record<string, string> = {}) {
+  fetchMock.mockResolvedValue(new Response(JSON.stringify({ status: 401, ...problem }),
+    { status: 401, headers: { 'Content-Type': 'application/problem+json', ...headers } }))
+}
+
+function respondNotLoggedIn() {
+  respondWith401({ type: NOT_LOGGED_IN, title: 'Not logged in', detail: 'Log in first.' })
 }
 
 describe('send', () => {
@@ -61,23 +66,36 @@ describe('send', () => {
     await expect(send('/api/session', { method: 'DELETE' })).resolves.toBeUndefined()
   })
 
-  it('tells the listeners that the login has ended on a 401', async () => {
-    respondWith401()
+  it('tells the listeners that the login has ended when the server answers "Not logged in"', async () => {
+    respondNotLoggedIn()
     const listener = vi.fn()
     const stopListening = onLoginEnded(listener)
 
-    await expect(send('/api/games/1')).rejects.toEqual(new ApiError(401, 'Not logged in', 'Log in first.'))
+    await expect(send('/api/games/1')).rejects.toMatchObject({ status: 401, title: 'Not logged in', type: NOT_LOGGED_IN })
 
     expect(listener).toHaveBeenCalledOnce()
     stopListening()
   })
 
-  it('keeps a 401 to itself when it is an answer, such as a wrong password', async () => {
-    respondWith401()
+  // Until v4 · M2: a logged-in user who watches a friend game has no player token for it (ADR 0015).
+  it('leaves the login alone on a 401 for a missing player token', async () => {
+    respondWith401({ title: 'Not a player', detail: 'Only the players of game 1 may change it. Send your player token.' },
+      { 'WWW-Authenticate': 'Bearer' })
     const listener = vi.fn()
     const stopListening = onLoginEnded(listener)
 
-    await expect(send('/api/session', { method: 'POST' }, { loginEnds: false })).rejects.toBeInstanceOf(ApiError)
+    await expect(send('/api/games/1/moves', { method: 'POST' })).rejects.toMatchObject({ status: 401, type: null })
+
+    expect(listener).not.toHaveBeenCalled()
+    stopListening()
+  })
+
+  it('keeps "Not logged in" to itself when it is an answer, such as who is logged in', async () => {
+    respondNotLoggedIn()
+    const listener = vi.fn()
+    const stopListening = onLoginEnded(listener)
+
+    await expect(send('/api/session', {}, { loginEnds: false })).rejects.toBeInstanceOf(ApiError)
 
     expect(listener).not.toHaveBeenCalled()
     stopListening()

@@ -1,4 +1,4 @@
-import { ApiError } from './ApiError'
+import { ApiError, NOT_LOGGED_IN } from './ApiError'
 
 // The one place that sends requests to our API (ADR 0019). The endpoint modules (games.ts, session.ts) call `send`
 // and never `fetch` itself, so every request gets the CSRF header, and every expired login is noticed.
@@ -8,8 +8,8 @@ export type Init = Omit<RequestInit, 'headers'> & { headers?: Record<string, str
 
 export type SendOptions = {
   /**
-   * Whether a 401 means the login has ended, so the app asks the user to log in again. True by default. The session
-   * endpoints turn it off: their 401 is an answer ("wrong password", "nobody is logged in"), not an expired login.
+   * Whether a "Not logged in" answer means the login has ended, so the app asks the user to log in again. True by
+   * default. The session endpoints turn it off: their 401 is an answer ("nobody is logged in"), not an expired login.
    */
   loginEnds?: boolean
 }
@@ -34,10 +34,12 @@ export async function send<T>(path: string, init: Init = {}, options: SendOption
     throw ApiError.network(cause)
   }
   if (!response.ok) {
-    if (response.status === 401 && (options.loginEnds ?? true)) {
+    const error = await ApiError.fromResponse(response)
+    // Only the server's "Not logged in": a 401 for a missing player token (ADR 0015) leaves the login alone.
+    if (error.type === NOT_LOGGED_IN && (options.loginEnds ?? true)) {
       loginEndedListeners.forEach((listener) => listener())
     }
-    throw await ApiError.fromResponse(response)
+    throw error
   }
   if (response.status === 204) {
     return undefined as T
@@ -64,8 +66,8 @@ type Listener = () => void
 const loginEndedListeners = new Set<Listener>()
 
 /**
- * Calls the listener whenever a request is refused with 401 because the login has ended, for example after 30 days
- * without a visit. Returns the function that stops listening. In Java terms: an observer, registered by the part of
+ * Calls the listener whenever a request is refused because the login has ended, for example after 30 days without a
+ * visit. Returns the function that stops listening. In Java terms: an observer, registered by the part of
  * the app that knows who is logged in (LoginProvider), so this module doesn't need to know about React.
  */
 export function onLoginEnded(listener: Listener): () => void {

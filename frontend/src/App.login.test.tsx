@@ -1,6 +1,6 @@
 import { act, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from './api/ApiError'
+import { ApiError, NOT_LOGGED_IN } from './api/ApiError'
 import { getGame } from './api/games'
 import { send } from './api/http'
 import { getSession, logIn, logOut, signUp } from './api/session'
@@ -155,8 +155,10 @@ describe('an ended login', () => {
     const { user } = renderAt(GAME_LINK)
     await screen.findByText('White to move')
 
-    // Any request refused with 401 ends the login, for example after 30 days without a visit.
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 401 })))
+    // Any request answered with "Not logged in" ends the login, for example after 30 days without a visit.
+    const notLoggedIn = { type: NOT_LOGGED_IN, title: 'Not logged in', detail: 'Log in first.', status: 401 }
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(notLoggedIn),
+      { status: 401, headers: { 'Content-Type': 'application/problem+json' } })))
     await act(() => send('/api/games/1').catch(() => {}))
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
