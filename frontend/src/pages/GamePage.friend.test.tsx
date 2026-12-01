@@ -200,10 +200,16 @@ describe("the players' names", () => {
     expect(namesShown()).toEqual(['alice'])
   })
 
-  it('are not shown in a solo game, whose owner plays both sides', async () => {
+  it('are not shown to the owner of a solo game, who plays both sides', async () => {
     await openGame({ ...GAME_AFTER_E4, whitePlayer: 'alice', blackPlayer: 'alice' })
 
     expect(screen.queryByText('alice')).not.toBeInTheDocument()
+  })
+
+  it("show someone watching another user's solo game whose game it is, once", async () => {
+    await openGame({ ...GAME_AFTER_E4, whitePlayer: 'alice', blackPlayer: 'alice', youPlay: false })
+
+    expect(namesShown()).toEqual(['alice'])
   })
 })
 
