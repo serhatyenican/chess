@@ -75,6 +75,38 @@ export function endAction(viewer: Viewer, game: Game): EndAction | null {
 }
 
 /**
+ * What the viewer sees of draw offers in a running friend game with both players (ADR 0017), or null where there are
+ * none: in a solo game, while the game waits for its second player, once it has ended, and for someone who can join.
+ * One case per situation, so the page can't offer a draw on top of an open one, or show a watcher buttons.
+ */
+export type DrawOfferView =
+  /** No open offer: a player may make one, a watcher just sees nothing. */
+  | { kind: 'noOffer'; canOffer: boolean }
+  /** The player's own offer, waiting for the opponent; they may withdraw it. */
+  | { kind: 'yours' }
+  /** The opponent's offer to this player, who may accept or decline it, or simply move. */
+  | { kind: 'toYou'; by: Color }
+  /** Someone's offer, as a watcher sees it. */
+  | { kind: 'watching'; by: Color }
+
+export function drawOfferView(viewer: Viewer, game: Game): DrawOfferView | null {
+  if (game.mode !== 'FRIEND' || game.status !== 'IN_PROGRESS' || game.waitingForOpponent) {
+    return null
+  }
+  const by = game.drawOfferedBy
+  switch (viewer.kind) {
+    case 'player':
+      if (!by) return { kind: 'noOffer', canOffer: true }
+      return by === viewer.color ? { kind: 'yours' } : { kind: 'toYou', by }
+    case 'watcher':
+      return by ? { kind: 'watching', by } : { kind: 'noOffer', canOffer: false }
+    case 'solo':
+    case 'canJoin':
+      return null
+  }
+}
+
+/**
  * The players whose online state the viewer sees (ADR 0016): a player sees their opponent's, a watcher both. Only
  * while a friend game is being played: a solo game has no players, a game that waits for its second player has no
  * opponent yet, and once a game has ended there is nobody to wait for.
