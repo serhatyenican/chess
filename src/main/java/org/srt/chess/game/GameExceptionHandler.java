@@ -42,6 +42,11 @@ class GameExceptionHandler {
     }
 
     @ExceptionHandler
+    ProblemDetail moveNotFound(MoveNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, "Move not found", exception.getMessage());
+    }
+
+    @ExceptionHandler
     ProblemDetail invalidMove(InvalidMoveException exception) {
         return problem(HttpStatus.BAD_REQUEST, "Invalid move", exception.getMessage());
     }
@@ -80,9 +85,10 @@ class GameExceptionHandler {
 
     /**
      * A change the game's state doesn't allow yet or at all: joining a game without a free seat, moving before the
-     * opponent has joined, or a draw offer that doesn't fit the open one.
+     * opponent has joined, a draw offer that doesn't fit the open one, or taking back a move that can't be.
      */
-    @ExceptionHandler({JoinNotAllowedException.class, WaitingForOpponentException.class, DrawOfferException.class})
+    @ExceptionHandler({JoinNotAllowedException.class, WaitingForOpponentException.class, DrawOfferException.class,
+            UndoNotAllowedException.class})
     ProblemDetail conflict(TitledException exception) {
         return problem(HttpStatus.CONFLICT, exception.title(), exception.getMessage());
     }

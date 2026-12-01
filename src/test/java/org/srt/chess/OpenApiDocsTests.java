@@ -58,7 +58,10 @@ class OpenApiDocsTests {
                 .jsonPath("$.paths['/api/games/{id}/moves'].post.responses['422'].content['application/problem+json']"
                         + ".schema['$ref']").isEqualTo("#/components/schemas/ProblemDetail")
                 .jsonPath("$.paths['/api/games/{id}/players'].post.responses['409'].content['application/problem+json']"
-                        + ".schema['$ref']").isEqualTo("#/components/schemas/ProblemDetail");
+                        + ".schema['$ref']").isEqualTo("#/components/schemas/ProblemDetail")
+                .jsonPath("$.paths['/api/games/{id}/moves/{ply}'].delete.responses['409']"
+                        + ".content['application/problem+json'].schema['$ref']")
+                .isEqualTo("#/components/schemas/ProblemDetail");
     }
 
     @Test

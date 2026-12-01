@@ -206,6 +206,22 @@ class GameService {
     }
 
     /**
+     * Takes back the last move of the solo game with this id (#176). Solo games have no players, so there is no token
+     * to check, and no clock.
+     *
+     * @param ply the number of the move to take back, which must be the last one
+     * @throws GameNotFoundException   if there is no such game
+     * @throws UndoNotAllowedException if it is a friend game, it was left, or the move is not the last one
+     * @throws MoveNotFoundException   if the game has no move with this number
+     */
+    GameResponse undo(UUID id, int ply) {
+        Instant now = now();
+        Game game = find(id);
+        game.undo(ply);
+        return GameResponse.of(saveChanged(game, now), now);
+    }
+
+    /**
      * Saves a changed game and announces the change. The game is flushed here, so a conflict with another request
      * fails inside the service method rather than at commit, and the announced game carries the new version.
      */

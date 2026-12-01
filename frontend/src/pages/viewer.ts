@@ -75,6 +75,14 @@ export function endAction(viewer: Viewer, game: Game): EndAction | null {
 }
 
 /**
+ * Whether the viewer can take back the last move (#176): only in a solo game with a move to take back, while it goes
+ * on or after it ended in checkmate or stalemate, which then goes on again. A game that was left stays left.
+ */
+export function canUndo(viewer: Viewer, game: Game): boolean {
+  return viewer.kind === 'solo' && game.lastMove !== null && game.status !== 'LEFT'
+}
+
+/**
  * What the viewer sees of draw offers in a running friend game with both players (ADR 0017), or null where there are
  * none: in a solo game, while the game waits for its second player, once it has ended, and for someone who can join.
  * One case per situation, so the page can't offer a draw on top of an open one, or show a watcher buttons.

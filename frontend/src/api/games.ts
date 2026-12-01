@@ -48,6 +48,14 @@ export function leaveGame(id: string): Promise<Game> {
   return request(gamePath(id), jsonBody('PATCH', { status: 'LEFT' } satisfies ChangeGameRequest), id)
 }
 
+/**
+ * Takes back the last move of a solo game (#176): `DELETE /api/games/{id}/moves/{ply}`. The ply names the move, so a
+ * request sent twice takes back only one; the server refuses the second.
+ */
+export function undoMove(id: string, ply: number): Promise<Game> {
+  return request(`${gamePath(id)}/moves/${ply}`, { method: 'DELETE' }, id)
+}
+
 /** Resigns a friend game, so the opponent wins: `PATCH /api/games/{id}` with status RESIGNED (ADR 0017). */
 export function resignGame(id: string): Promise<Game> {
   return request(gamePath(id), jsonBody('PATCH', { status: 'RESIGNED' } satisfies ChangeGameRequest), id)
