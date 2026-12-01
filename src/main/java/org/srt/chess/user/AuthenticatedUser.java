@@ -4,6 +4,7 @@ import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.io.Serial;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -16,8 +17,15 @@ import java.util.UUID;
  * {@link #eraseCredentials()}, so the session never holds the hash. Sessions are serialized when they are stored in
  * the database (#200), hence {@code Serializable} through {@link UserDetails}. There are no roles yet, so it grants no
  * authorities.
+ * <p>
+ * The {@code serialVersionUID} is fixed, so a session stored before a deploy can still be read after it. Without it,
+ * Java derives one from the class's shape, and adding a field or method would make every stored session unreadable.
+ * Raise it only for a change that old sessions really can't be read with.
  */
 public final class AuthenticatedUser implements UserDetails, CredentialsContainer {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final UUID id;
     private final String username;
