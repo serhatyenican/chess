@@ -1,6 +1,6 @@
 # 0017. Resign and agree draws as game state changes, draw offers as a sub-resource
 
-- Status: Accepted
+- Status: Accepted; the winner rule is widened to `TIMEOUT` by [0018](0018-game-clocks.md)
 - Date: 2026-12-01
 
 ## Context
@@ -66,7 +66,8 @@ The API, following ADR 0010's style:
   game can't end without a winner by mistake. The frontend's button in that case reads "Resign".
 - **Stored data:** two new statuses, `RESIGNED` and `DRAW_AGREED`, and a nullable column `draw_offered_by`
   (`WHITE`/`BLACK`) on `games`. The game answer shows the open offer, so both browsers and watchers see it.
-- **Winner rule:** a game has a winner exactly when its status is `CHECKMATE` or `RESIGNED`.
+- **Winner rule:** a game has a winner exactly when its status is `CHECKMATE` or `RESIGNED` (widened to `TIMEOUT` by
+  [ADR 0018](0018-game-clocks.md)).
 
 ## Consequences
 - The API keeps one style: every way a game ends is a `PATCH` of its status, and the server decides which changes the

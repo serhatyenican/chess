@@ -35,6 +35,11 @@ See `docs/adr/` for the reasoning behind each choice.
 - Live updates (ADR 0016): STOMP at `/api/ws` with the simple broker. After each change commits, the whole game goes to
   `/topic/games/{id}` (without `yourColor` and `playerToken`); browsers order updates by the game's `version` and
   catch up with `GET` after every (re)connect. Moves stay on REST. Presence goes to `/topic/games/{id}/presence`.
+- Game clocks (ADR 0018, from v3): only friend games can be timed, from a fixed list (no limit, 3+2, 5+0, 10+0, 10+5,
+  30+0). The clock state lives on the `games` row (time left at the start of the turn, `turn_started_at`,
+  `clock_deadline`), so clock changes raise `version` and are pushed like any change. The server's clock is the truth
+  (an injected `java.time.Clock`); a `@Scheduled` job ends games whose deadline has passed as `TIMEOUT`, and a move
+  after the deadline ends the game instead of being played. Time up always means the opponent wins.
 - REST API style (ADR 0010): plural resource nouns (`/api/games`), moves nested under their game
   (`/api/games/{id}/moves`), state changes via `PATCH` instead of action URLs, UUID game ids, `ProblemDetail` errors.
   Resigning and accepting a draw are `PATCH` status changes (`RESIGNED`, `DRAW_AGREED`); a draw offer is the
@@ -79,8 +84,12 @@ play each other from their own devices. One starts a game and sends its link, th
 link watches. Moves and presence are pushed live over STOMP, players can resign and agree to a draw, and a test session
 runs on AWS. Milestones: v2 · M1 Run on AWS, v2 · M2 Play a friend via link, v2 · M3 Live moves,
 v2 · M4 Resign and draw.
+Version 3 ([#69 v3 · Timed games](https://github.com/serhatyenican/chess/issues/69)): a friend game can be started with
+a time control; both sides see the clocks count down, and a player whose time runs out loses, even if nobody is online.
+Solo games can take back moves, and the board highlights the last move. Milestones: v3 · M1 Clocks on the server,
+v3 · M2 Clocks in the browser, v3 · M3 Board improvements.
 Later versions (not detailed yet, each has a version issue that is planned when its turn comes), in build order:
-v3 timed games (#69), v4 accounts and friends (#70), v5 bot (#68), v6 mobile (#71).
+v4 accounts and friends (#70), v5 bot (#68), v6 mobile (#71).
 
 ## Working conventions
 - Small, focused changes with tests.
