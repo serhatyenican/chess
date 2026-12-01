@@ -157,6 +157,29 @@ class OpenApiDocsTests {
                 .value((List<String> values) -> assertThat(values).containsExactly("LEFT", "RESIGNED", "DRAW_AGREED"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"400", "403", "409"})
+    void documentsTheErrorsOfSigningUpAsProblemDetails(String status) {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.paths['/api/users'].post.responses['201']").exists()
+                .jsonPath("$.paths['/api/users'].post.responses['" + status + "'].content['application/problem+json']"
+                        + ".schema['$ref']").isEqualTo("#/components/schemas/ProblemDetail");
+    }
+
+    @Test
+    void requiresTheFieldsOfSigningUpAndOfAUser() {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.components.schemas.SignUpRequest.required").value((List<String> required) ->
+                        assertThat(required).containsExactlyInAnyOrder("username", "password"))
+                .jsonPath("$.components.schemas.UserResponse.required").value((List<String> required) ->
+                        assertThat(required).containsExactlyInAnyOrder("id", "username"))
+                .jsonPath("$.components.schemas.UserResponse.properties.password").doesNotExist();
+    }
+
     @Test
     void servesSwaggerUi() {
         client.get().uri("/swagger-ui/index.html")

@@ -2,8 +2,10 @@ package org.srt.chess.game;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
+import org.srt.chess.security.SecurityConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -23,9 +25,11 @@ import static org.mockito.BDDMockito.given;
  * over HTTP depends on timing, so here the service is a mock that throws the errors directly. That the database
  * really raises them is shown in {@link GameRepositoryTests}.
  * <p>
- * {@code @WebMvcTest} starts only the web layer: the controller and the exception handler, without a database.
+ * {@code @WebMvcTest} starts only the web layer: the controller and the exception handler, without a database. It
+ * doesn't load our security setup by itself, hence the import.
  */
 @WebMvcTest(GameController.class)
+@Import(SecurityConfiguration.class)
 class GameErrorMappingTests {
 
     private static final UUID ID = UUID.randomUUID();
