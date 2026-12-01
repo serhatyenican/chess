@@ -73,8 +73,8 @@ class GameController {
      * "incrementSeconds": 2}}} (ADR 0018).
      */
     @Operation(summary = "Start a game", description = "Without a body, starts a solo game. With "
-            + "`{\"mode\": \"FRIEND\"}`, the caller becomes the first player and gets `yourColor` and `playerToken`. A friend "
-            + "game may have a `timeControl`; without one it has no time limit.")
+            + "`{\"mode\": \"FRIEND\"}`, the caller becomes the first player and gets `yourColor` and `playerToken`. "
+            + "A friend game may have a `timeControl`; without one it has no time limit.")
     @ApiResponse(responseCode = "201", description = "The new game",
             headers = @Header(name = "Location", description = "The game's URL",
                     schema = @Schema(type = "string", format = "uri")),
