@@ -4,7 +4,7 @@ An online chess web app where two players play each other from different devices
 (desktop or mobile browser). A learning project focused on modern development
 practices and AI-assisted workflows.
 
-> Status: v2, two players via a shared link, in progress. v1, a solo game in a desktop browser, is released.
+> Status: v2, two players via a shared link, is released. Next: v3, timed games.
 > See the GitHub milestones for the roadmap.
 
 ## What v1 can do
