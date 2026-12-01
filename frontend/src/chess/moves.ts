@@ -47,3 +47,13 @@ export function promotionsFor(legalMoves: string[], from: string, to: string): P
 export function moveSquares(move: string): [string, string] {
   return [move.slice(0, 2), move.slice(2, 4)]
 }
+
+/**
+ * Returns how many moves (plies) have been played to reach this position, counting both sides: 0 at the start, 1
+ * after White's first move. Read from the FEN's move number and side to move, so it holds for games that started from
+ * the starting position, as every game does.
+ */
+export function pliesPlayed(fen: string): number {
+  const [, sideToMove, , , , moveNumber] = fen.split(' ')
+  return 2 * (Number(moveNumber) - 1) + (sideToMove === 'b' ? 1 : 0)
+}

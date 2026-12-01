@@ -11,6 +11,7 @@ import {
   playMove,
   resignGame,
   startGame,
+  undoMove,
 } from './games'
 import { playerTokenFor, savePlayerToken } from './playerTokens'
 import { NEW_GAME as GAME } from '../test/games'
@@ -105,6 +106,13 @@ describe('the game endpoints', () => {
 
     await expect(offerDraw(ID)).resolves.toEqual(offered)
     expect(sentRequest()).toMatchObject({ url: `/api/games/${ID}/draw-offer`, method: 'POST', body: undefined })
+  })
+
+  it('undoMove deletes the move with this number', async () => {
+    respondWith(200, GAME)
+
+    await expect(undoMove(ID, 3)).resolves.toEqual(GAME)
+    expect(sentRequest()).toMatchObject({ url: `/api/games/${ID}/moves/3`, method: 'DELETE', body: undefined })
   })
 
   it('cancelDrawOffer deletes the draw offer', async () => {

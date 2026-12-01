@@ -112,6 +112,26 @@ export interface paths {
         patch: operations["changeStatus"];
         trace?: never;
     };
+    "/api/games/{id}/moves/{ply}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take back the last move of a solo game
+         * @description The move is named by its number (1 for White's first move) and must be the last one, so a repeated request takes back only one move. A solo game that ended in checkmate or stalemate goes on again.
+         */
+        delete: operations["undo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -631,6 +651,56 @@ export interface operations {
             };
             /** @description A status other than LEFT, RESIGNED and DRAW_AGREED, resigning or agreeing to a draw in a solo game, or leaving a friend game with both players */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                ply: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The game as it was before the move */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameResponse"];
+                };
+            };
+            /** @description The id is not a UUID, or the ply not a number */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description No game with this id, or no move with this number */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A friend game, a game that was left, a move that is not the last one, or another request changed the game first */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

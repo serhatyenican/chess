@@ -70,7 +70,8 @@ public class Game {
     @UpdateTimestamp
     private Instant updatedAt;
 
-    @OneToMany(mappedBy = "game", cascade = CascadeType.ALL)
+    // orphanRemoval: a move taken out of the list is deleted from the table, so a solo game can take moves back.
+    @OneToMany(mappedBy = "game", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("ply")
     private List<GameMove> moves = new ArrayList<>();
 
@@ -191,6 +192,40 @@ public class Game {
                     "Resign instead: a game between two players ends with a winner");
         }
         status = GameStatus.LEFT;
+    }
+
+    /**
+     * Takes back the move with this number in a solo game (#176). Only the last move can be taken back, so a request
+     * sent twice can't take back two moves. The position is rebuilt by playing the remaining moves from the starting
+     * position, where every game starts. A game that ended in checkmate or stalemate goes on again; one that was left
+     * stays left.
+     *
+     * @param ply the number of the move, 1 for White's first move
+     * @throws UndoNotAllowedException if this is a friend game, the game was left, or the move is not the last one
+     * @throws MoveNotFoundException   if the game has no move with this number
+     */
+    void undo(int ply) {
+        if (mode == GameMode.FRIEND) {
+            throw UndoNotAllowedException.friendGame(id);
+        }
+        if (status == GameStatus.LEFT) {
+            throw UndoNotAllowedException.left(id);
+        }
+        if (ply < 1 || ply > moves.size()) {
+            throw new MoveNotFoundException(id, ply);
+        }
+        if (ply != moves.size()) {
+            throw UndoNotAllowedException.notLastMove(id, ply, moves.size());
+        }
+        moves.removeLast();
+        Position position = Fen.parse(Fen.STARTING_POSITION);
+        for (GameMove played : moves) {
+            position = position.play(played.move());
+        }
+        GameResult result = GameResult.of(position);
+        fen = Fen.toFen(position);
+        status = GameStatus.from(result.state());
+        winner = result.winner().orElse(null);
     }
 
     /**

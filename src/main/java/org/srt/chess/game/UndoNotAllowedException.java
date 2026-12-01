@@ -1,0 +1,26 @@
+package org.srt.chess.game;
+
+import java.util.UUID;
+
+/**
+ * Thrown when a move can't be taken back (#176): the game is a friend game, it was left, or the move is not the last
+ * one. {@link GameExceptionHandler} turns it into a 409.
+ */
+class UndoNotAllowedException extends TitledException {
+
+    private UndoNotAllowedException(UUID id, String reason) {
+        super("Undo not allowed", "Game " + id + " " + reason);
+    }
+
+    static UndoNotAllowedException friendGame(UUID id) {
+        return new UndoNotAllowedException(id, "is a friend game: only moves in a solo game can be taken back");
+    }
+
+    static UndoNotAllowedException left(UUID id) {
+        return new UndoNotAllowedException(id, "was left, which is final");
+    }
+
+    static UndoNotAllowedException notLastMove(UUID id, int ply, int lastPly) {
+        return new UndoNotAllowedException(id, "can only take back its last move, " + lastPly + ", not move " + ply);
+    }
+}

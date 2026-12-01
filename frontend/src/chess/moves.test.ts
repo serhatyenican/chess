@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findMove, hasMoves, moveSquares, promotionsFor, targetsFrom } from './moves'
+import { findMove, hasMoves, moveSquares, pliesPlayed, promotionsFor, targetsFrom } from './moves'
 
 const START = ['b1a3', 'b1c3', 'g1f3', 'g1h3', 'e2e3', 'e2e4', 'd2d3', 'd2d4']
 
@@ -79,5 +79,16 @@ describe('moveSquares', () => {
 
   it('leaves out the piece of a promotion', () => {
     expect(moveSquares('e7e8q')).toEqual(['e7', 'e8'])
+  })
+})
+
+describe('pliesPlayed', () => {
+  it.each([
+    ['the starting position', 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 0],
+    ['after 1. e4', 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1', 1],
+    ['after 1. e4 e5', 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2', 2],
+    ["after the fool's mate", 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3', 4],
+  ])('counts %s', (_case, fen, plies) => {
+    expect(pliesPlayed(fen)).toBe(plies)
   })
 })

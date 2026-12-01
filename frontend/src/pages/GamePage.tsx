@@ -11,10 +11,12 @@ import {
   offerDraw,
   playMove,
   resignGame,
+  undoMove,
 } from '../api/games'
 import { useLiveGame } from '../api/useLiveGame'
 import { capturedPieces } from '../chess/capturedPieces'
 import { colorName, opponent } from '../chess/colors'
+import { pliesPlayed } from '../chess/moves'
 import Clock from '../components/Clock'
 import ConfirmDialog from '../components/ConfirmDialog'
 import DrawOffer from '../components/DrawOffer'
@@ -27,6 +29,7 @@ import { useCountdown } from './useCountdown'
 import {
   boardSide,
   canMoveNow,
+  canUndo,
   drawOfferView,
   type EndAction,
   endAction,
@@ -182,6 +185,11 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
     return sendChange(() => END_ACTIONS[action].send(game.id))
   }
 
+  // The move to take back is named by its number, so a second click before the answer can't take back two moves.
+  function handleUndo() {
+    return sendChange(() => undoMove(game.id, pliesPlayed(game.fen)))
+  }
+
   // A 409 here means someone else joined first: the message is shown and the reloaded game makes this a watcher.
   function handleJoin() {
     return sendChange(() => joinGame(game.id))
@@ -242,6 +250,13 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
           onCancel={() => sendChange(() => cancelDrawOffer(game.id))}
           onAccept={() => sendChange(() => acceptDraw(game.id))}
         />
+      )}
+      {canUndo(viewer, game) && (
+        <p>
+          <button type="button" onClick={handleUndo} disabled={sending}>
+            Undo
+          </button>
+        </p>
       )}
       {/* Once the game has ended, "New game" next to the result takes this button's place. */}
       {action && (

@@ -44,7 +44,8 @@ See `docs/adr/` for the reasoning behind each choice.
   (`/api/games/{id}/moves`), state changes via `PATCH` instead of action URLs, UUID game ids, `ProblemDetail` errors.
   Resigning and accepting a draw are `PATCH` status changes (`RESIGNED`, `DRAW_AGREED`); a draw offer is the
   sub-resource `/api/games/{id}/draw-offer` (`POST` offers, `DELETE` withdraws or declines), stored on the game row so
-  it raises `version` and is pushed like any change (ADR 0017).
+  it raises `version` and is pushed like any change (ADR 0017). A solo game takes back its last move with
+  `DELETE /api/games/{id}/moves/{ply}`, where the ply must be the last one, so a repeated request takes back only one.
   Unknown fields in a JSON request are rejected with 400 (`spring.jackson.deserialization.fail-on-unknown-properties`).
   A new endpoint, field or error answer also gets the OpenAPI annotations springdoc can't derive (ADR 0012): error
   statuses as `ProblemDetail`, response fields as required, nullable fields marked.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../api/game'
-import { FRIEND_GAME_WAITING, NEW_GAME } from '../test/games'
-import { boardSide, canMoveNow, drawOfferView, endAction, presenceShown, viewerOf } from './viewer'
+import { FRIEND_GAME_WAITING, GAME_AFTER_E4, GAME_CHECKMATE, NEW_GAME } from '../test/games'
+import { boardSide, canMoveNow, canUndo, drawOfferView, endAction, presenceShown, viewerOf } from './viewer'
 
 const FULL: Game = { ...FRIEND_GAME_WAITING, waitingForOpponent: false, yourColor: null, legalMoves: ['e2e4'] }
 
@@ -50,6 +50,20 @@ describe('endAction', () => {
     ['anyone once a solo game has ended', { kind: 'solo' }, { ...NEW_GAME, status: 'LEFT' }, null],
   ])('decides for %s', (_case, viewer, game, action) => {
     expect(endAction(viewer, game)).toBe(action)
+  })
+})
+
+describe('canUndo', () => {
+  it.each<[string, ReturnType<typeof viewerOf>, Game, boolean]>([
+    ['a solo game with a move', { kind: 'solo' }, GAME_AFTER_E4, true],
+    ['a solo game before the first move', { kind: 'solo' }, NEW_GAME, false],
+    ['a checkmated solo game', { kind: 'solo' }, GAME_CHECKMATE, true],
+    ['a stalemated solo game', { kind: 'solo' }, { ...GAME_AFTER_E4, status: 'STALEMATE' }, true],
+    ['a solo game that was left', { kind: 'solo' }, { ...GAME_AFTER_E4, status: 'LEFT' }, false],
+    ['a player of a friend game', { kind: 'player', color: 'WHITE' }, { ...FULL, lastMove: 'e2e4' }, false],
+    ['a watcher', { kind: 'watcher' }, { ...FULL, lastMove: 'e2e4' }, false],
+  ])('decides for %s', (_case, viewer, game, allowed) => {
+    expect(canUndo(viewer, game)).toBe(allowed)
   })
 })
 

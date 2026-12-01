@@ -179,6 +179,35 @@ class GameController {
     }
 
     /**
+     * Takes back the last move of a solo game, and answers 200 with the game as it was before that move (#176). The
+     * move is named by its number, its ply (1 for White's first move), and must be the last one: a request sent twice
+     * takes back only one move, and the second one is refused. A solo game that ended in checkmate or stalemate goes
+     * on again. The errors, in the order they are checked:
+     * <ul>
+     *   <li>400: the id is not a UUID, or the ply not a number</li>
+     *   <li>404: no game with this id</li>
+     *   <li>409: a friend game, or a game that was left</li>
+     *   <li>404: the game has no move with this number</li>
+     *   <li>409: the move is not the last one, or another request changed the game first</li>
+     * </ul>
+     */
+    @Operation(summary = "Take back the last move of a solo game", description = "The move is named by its number "
+            + "(1 for White's first move) and must be the last one, so a repeated request takes back only one move. "
+            + "A solo game that ended in checkmate or stalemate goes on again.")
+    @ApiResponse(responseCode = "200", description = "The game as it was before the move")
+    @ApiResponse(responseCode = "400", description = "The id is not a UUID, or the ply not a number",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "No game with this id, or no move with this number",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "A friend game, a game that was left, a move that is not the "
+            + "last one, or another request changed the game first",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @DeleteMapping("/{id}/moves/{ply}")
+    GameResponse undo(@PathVariable UUID id, @PathVariable int ply) {
+        return gameService.undo(id, ply);
+    }
+
+    /**
      * Changes the game's status, and answers 200 with the updated game.
      * <p>
      * Although {@code PATCH} looks like a generic update, only three changes of a game in progress are allowed (ADR
