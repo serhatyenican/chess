@@ -26,6 +26,12 @@ spring:
       # Spring Boot ignores unknown JSON fields by default. We reject them (400), so a typo or a field the API
       # doesn't support, such as {"status": "LEFT", "winner": "WHITE"}, isn't silently dropped.
       fail-on-unknown-properties: true
+      # A number with a fraction is refused for a whole number instead of being cut off, so {"minutes": 3.7} isn't
+      # quietly a 3-minute game.
+      accept-float-as-int: false
+    mapper:
+      # A number sent as text, such as {"incrementSeconds": "2"}, is refused instead of converted.
+      allow-coercion-of-scalars: false
   mvc:
     # Errors as RFC 9457 problem details, e.g. a malformed id (ADR 0010).
     problemdetails:
