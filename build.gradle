@@ -26,6 +26,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     // STOMP over WebSocket, to push game changes to the browsers (ADR 0016)
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
+    // Accounts, login sessions and CSRF protection (ADR 0019)
+    implementation 'org.springframework.boot:spring-boot-starter-security'
     // OpenAPI spec and Swagger UI, generated from the controllers (ADR 0012). Not in Spring Boot's dependency
     // management, so the version is set here.
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
@@ -35,6 +37,7 @@ dependencies {
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-postgresql'

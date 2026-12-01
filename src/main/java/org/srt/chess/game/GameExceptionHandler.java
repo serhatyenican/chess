@@ -19,8 +19,11 @@ import java.util.stream.Stream;
  * <p>
  * Spring MVC's own errors, such as an id that is not a UUID or a blank move (400), become problem details by
  * themselves, because {@code spring.mvc.problemdetails.enabled} is on.
+ * <p>
+ * It applies only to the controllers of the game package. Otherwise it would also catch the accounts' constraint
+ * violations, and rethrow them as a 500 before their own handler could answer.
  */
-@RestControllerAdvice
+@RestControllerAdvice(basePackageClasses = GameExceptionHandler.class)
 class GameExceptionHandler {
 
     /**

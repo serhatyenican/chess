@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign up
+         * @description Creates an account. Needs the CSRF token: the value of the `XSRF-TOKEN` cookie in an `X-XSRF-TOKEN` header.
+         */
+        post: operations["signUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/games": {
         parameters: {
             query?: never;
@@ -136,6 +156,40 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SignUpRequest: {
+            /**
+             * @description 3–20 letters, digits or _. Shown to others as typed; not case-sensitive, so `Serhat` and `serhat` are the same account
+             * @example serhat
+             */
+            username: string;
+            /**
+             * Format: password
+             * @description At least 8 characters, at most 72 bytes in UTF-8 (72 characters without accents or other non-ASCII letters)
+             */
+            password: string;
+        };
+        ProblemDetail: {
+            /** Format: uri */
+            type?: string;
+            title?: string;
+            /** Format: int32 */
+            status?: number;
+            detail?: string;
+            /** Format: uri */
+            instance?: string;
+            properties?: {
+                [key: string]: unknown;
+            };
+        };
+        UserResponse: {
+            /**
+             * Format: uuid
+             * @description The account's id
+             */
+            id: string;
+            /** @description The username as it was typed at sign-up */
+            username: string;
+        };
         StartGameRequest: {
             /**
              * @description SOLO: one person moves both sides. FRIEND: two players, and the answer makes the caller the first of them
@@ -232,19 +286,6 @@ export interface components {
             /** @description The new player's secret token, only in the answer that made the caller a player, otherwise null. Send it as "Authorization: Bearer <token>"; it can't be read again */
             playerToken: string | null;
         };
-        ProblemDetail: {
-            /** Format: uri */
-            type?: string;
-            title?: string;
-            /** Format: int32 */
-            status?: number;
-            detail?: string;
-            /** Format: uri */
-            instance?: string;
-            properties?: {
-                [key: string]: unknown;
-            };
-        };
         PlayMoveRequest: {
             move: string;
         };
@@ -261,6 +302,57 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    signUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpRequest"];
+            };
+        };
+        responses: {
+            /** @description The new account */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description The username or password breaks the rules, or the body has another field */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The CSRF token is missing or wrong */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description An account has this username, in any letter case */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     start: {
         parameters: {
             query?: never;

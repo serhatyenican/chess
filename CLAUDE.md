@@ -123,6 +123,8 @@ v5 bot (#68), v6 mobile (#71).
 - Validate untrusted input where it enters the system (the REST API from M3). Inside the engine, only check what
   catches our own mistakes; no hardening against exotic input.
 - Tests that need the database use Testcontainers (`@Import(TestcontainersConfiguration.class)`); engine tests are plain JUnit.
+- Web layer tests (`@WebMvcTest`) add `@Import(SecurityConfiguration.class)`; without it they get Spring Security's
+  default setup (login and CSRF on everything) instead of ours.
 - Scheduled jobs (`@Scheduled`) don't run in tests (`chess.scheduling.enabled: false` in
   `src/test/resources/config/application.yaml`); tests call the job's method directly. Tests that depend on time
   replace the `Clock` bean with `MutableClock` via `@TestBean`.
