@@ -298,7 +298,10 @@ function GameStatus({ game, viewer }: { game: Game; viewer: Viewer }) {
       <p role="status">
         <strong>{resultText(game.status, game.winner, viewer)}</strong>
       </p>
-      <StartGameButton mode={game.mode}>New game</StartGameButton>
+      {/* The same kind of game again, with the same time control: null (no time limit) becomes no prop. */}
+      <StartGameButton mode={game.mode} timeControl={game.timeControl ?? undefined}>
+        New game
+      </StartGameButton>
     </div>
   )
 }

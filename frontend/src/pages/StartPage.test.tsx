@@ -33,7 +33,7 @@ describe('StartPage', () => {
     await user.click(screen.getByRole('button', { name: 'Play solo' }))
 
     // No mode, so no request body: the server starts a solo game, as in v1.
-    expect(startGame).toHaveBeenCalledExactlyOnceWith(undefined)
+    expect(startGame).toHaveBeenCalledExactlyOnceWith(undefined, undefined)
     await expectGamePageOf(GAME.id)
   })
 
@@ -41,10 +41,53 @@ describe('StartPage', () => {
     vi.mocked(startGame).mockResolvedValue(FRIEND_GAME_WAITING)
     const { user } = renderAt('/')
 
+    // "No limit" is preselected, so no time control.
+    expect(screen.getByRole('combobox', { name: 'Time control' })).toHaveDisplayValue('No limit')
     await user.click(screen.getByRole('button', { name: 'Play a friend' }))
 
-    expect(startGame).toHaveBeenCalledExactlyOnceWith('FRIEND')
+    expect(startGame).toHaveBeenCalledExactlyOnceWith('FRIEND', undefined)
     await expectGamePageOf(FRIEND_GAME_WAITING.id)
+  })
+
+  it('offers no limit and the five time controls', () => {
+    renderAt('/')
+
+    const options = screen.getAllByRole('option').map((option) => option.textContent)
+    expect(options).toEqual(['No limit', '3 + 2', '5 + 0', '10 + 0', '10 + 5', '30 + 0'])
+  })
+
+  it('starts a friend game with the time control picked', async () => {
+    vi.mocked(startGame).mockResolvedValue(FRIEND_GAME_WAITING)
+    const { user } = renderAt('/')
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Time control' }), '3 + 2')
+    await user.click(screen.getByRole('button', { name: 'Play a friend' }))
+
+    expect(startGame).toHaveBeenCalledExactlyOnceWith('FRIEND', { minutes: 3, incrementSeconds: 2 })
+    await expectGamePageOf(FRIEND_GAME_WAITING.id)
+  })
+
+  it('starts a friend game without a limit again after picking one and going back', async () => {
+    vi.mocked(startGame).mockResolvedValue(FRIEND_GAME_WAITING)
+    const { user } = renderAt('/')
+    const select = screen.getByRole('combobox', { name: 'Time control' })
+
+    await user.selectOptions(select, '10 + 5')
+    await user.selectOptions(select, 'No limit')
+    await user.click(screen.getByRole('button', { name: 'Play a friend' }))
+
+    expect(startGame).toHaveBeenCalledExactlyOnceWith('FRIEND', undefined)
+  })
+
+  it('starts a solo game without a time control, whatever is picked', async () => {
+    vi.mocked(startGame).mockResolvedValue(GAME)
+    const { user } = renderAt('/')
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Time control' }), '3 + 2')
+    await user.click(screen.getByRole('button', { name: 'Play solo' }))
+
+    expect(startGame).toHaveBeenCalledExactlyOnceWith(undefined, undefined)
+    await expectGamePageOf(GAME.id)
   })
 
   it('disables the button while the game is being started', async () => {

@@ -13,6 +13,9 @@ export type GameStatus = Game['status']
 // Taken from the answer rather than the request, whose `mode` may also be null (meaning SOLO).
 export type GameMode = Game['mode']
 
+/** Minutes per side, plus seconds added after each move (ADR 0018). */
+export type TimeControl = components['schemas']['TimeControl']
+
 // The request bodies. games.ts checks its bodies against these with `satisfies`, so a renamed field fails the build.
 
 export type StartGameRequest = components['schemas']['StartGameRequest']

@@ -177,6 +177,7 @@ describe('"New game" after a game has ended', () => {
 
     await user.click(await screen.findByRole('button', { name: 'New game' }))
 
-    expect(startGame).toHaveBeenCalledExactlyOnceWith(mode)
+    // GAME_LEFT has no time limit, so neither has the new game.
+    expect(startGame).toHaveBeenCalledExactlyOnceWith(mode, undefined)
   })
 })

@@ -1,5 +1,12 @@
 import { ApiError } from './ApiError'
-import type { ChangeGameRequest, Game, GameMode, PlayMoveRequest, StartGameRequest } from './game'
+import type {
+  ChangeGameRequest,
+  Game,
+  GameMode,
+  PlayMoveRequest,
+  StartGameRequest,
+  TimeControl,
+} from './game'
 import { playerTokenFor, savePlayerToken } from './playerTokens'
 
 // The client for the game endpoints (ADR 0010). Components call these functions and never `fetch` itself.
@@ -10,13 +17,15 @@ import { playerTokenFor, savePlayerToken } from './playerTokens'
 
 /**
  * Starts a new game: `POST /api/games`. Without a mode it sends no body, which the server takes as a solo game.
- * For a friend game, the answer makes this browser its first player and its token is saved.
+ * A friend game may have a time control (ADR 0018); without one it has no time limit. For a friend game, the answer
+ * makes this browser its first player and its token is saved.
  */
-export function startGame(mode?: GameMode): Promise<Game> {
+export function startGame(mode?: GameMode, timeControl?: TimeControl): Promise<Game> {
   if (mode === undefined) {
     return request('/api/games', { method: 'POST' })
   }
-  return request('/api/games', jsonBody('POST', { mode } satisfies StartGameRequest))
+  // JSON.stringify leaves out a timeControl that is undefined, so a game without a time limit sends only its mode.
+  return request('/api/games', jsonBody('POST', { mode, timeControl } satisfies StartGameRequest))
 }
 
 /** Loads a game, e.g. when its link is opened again: `GET /api/games/{id}`. */

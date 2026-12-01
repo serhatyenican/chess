@@ -161,6 +161,14 @@ describe('player tokens', () => {
     })
   })
 
+  it('startGame with a time control sends it too', async () => {
+    respondWith(201, FRIEND_GAME)
+
+    await startGame('FRIEND', { minutes: 3, incrementSeconds: 2 })
+
+    expect(sentRequest()).toMatchObject({ body: '{"mode":"FRIEND","timeControl":{"minutes":3,"incrementSeconds":2}}' })
+  })
+
   it('startGame saves the token of a new friend game', async () => {
     respondWith(201, FRIEND_GAME)
 
