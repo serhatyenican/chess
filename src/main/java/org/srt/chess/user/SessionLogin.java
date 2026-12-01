@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
  * Spring Security does these steps by itself only for its form login. On login: check the password, give the session
  * a new id and the browser a new CSRF token ({@link SessionAuthenticationStrategy}), and save the login in the session
  * ({@link SecurityContextRepository}); without that last step, the next request would be anonymous again. On logout:
- * end the session and clear the CSRF token ({@link LogoutHandler}).
+ * end the session and give the browser a new CSRF token ({@link LogoutHandler}).
  */
 @Component
 class SessionLogin {
