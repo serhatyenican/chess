@@ -15,12 +15,11 @@ import {
 import { useLiveGame } from '../api/useLiveGame'
 import { capturedPieces } from '../chess/capturedPieces'
 import { colorName, opponent } from '../chess/colors'
-import CapturedPieces from '../components/CapturedPieces'
 import ConfirmDialog from '../components/ConfirmDialog'
 import DrawOffer from '../components/DrawOffer'
 import GameBoard from '../components/GameBoard'
-import PresenceDot from '../components/PresenceDot'
 import ShareLink from '../components/ShareLink'
+import SideBar from '../components/SideBar'
 import StartGameButton from '../components/StartGameButton'
 import { applyUpdate, type UpdateSource } from './gameUpdates'
 import {
@@ -198,7 +197,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const asked = confirming === action ? action : null
   const offer = drawOfferView(viewer, game)
 
-  // Each side's captures next to its own side of the board, so they swap places when the board is turned.
+  // Each side's row next to its own side of the board, so they swap places when the board is turned.
   return (
     <>
       <GameStatus game={game} viewer={viewer} />
@@ -213,20 +212,24 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
       )}
       {connection === 'lost' && <p role="status">Connection lost, reconnecting…</p>}
       {error && <p role="alert">{error}</p>}
-      <SidePresence color={top} shown={shownPresence} presence={presence} />
-      <CapturedPieces by={top} captures={captured[top]} lead={captured[top].points - captured[bottom].points} />
+      <SideBar
+        color={top}
+        online={onlineOf(top, shownPresence, presence)}
+        captures={captured[top]}
+        lead={captured[top].points - captured[bottom].points}
+      />
       <GameBoard
         game={game}
         onMove={handleMove}
         disabled={sending || !canMoveNow(viewer, game)}
         orientation={bottom}
       />
-      <CapturedPieces
-        by={bottom}
+      <SideBar
+        color={bottom}
+        online={onlineOf(bottom, shownPresence, presence)}
         captures={captured[bottom]}
         lead={captured[bottom].points - captured[top].points}
       />
-      <SidePresence color={bottom} shown={shownPresence} presence={presence} />
       {offer && (
         <DrawOffer
           view={offer}
@@ -258,14 +261,14 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
 }
 
 /**
- * Whether the player of this side has the game open, next to their side of the board, if the viewer sees it (see
- * presenceShown). Nothing while the server hasn't said yet, or while the connection is lost.
+ * Whether the player of this side has the game open, shown next to their side of the board if the viewer sees it (see
+ * presenceShown). Undefined while the server hasn't said yet, or while the connection is lost.
  */
-function SidePresence({ color, shown, presence }: { color: Color; shown: Color[]; presence: Presence | undefined }) {
+function onlineOf(color: Color, shown: Color[], presence: Presence | undefined): boolean | undefined {
   if (!presence || !shown.includes(color)) {
-    return null
+    return undefined
   }
-  return <PresenceDot color={color} online={color === 'WHITE' ? presence.whiteOnline : presence.blackOnline} />
+  return color === 'WHITE' ? presence.whiteOnline : presence.blackOnline
 }
 
 /** For the creator of a friend game while it waits for the friend: the link to send. */
