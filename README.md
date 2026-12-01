@@ -45,6 +45,12 @@ A friend game can be played against the clock.
   watching sees it at once.
 - **New game** after a timed game starts one with the same time control.
 
+And on the board:
+
+- The last move is highlighted, so a move that arrives from the opponent is easy to see.
+- **Undo** in a solo game takes back the last move, again and again back to the start, also after checkmate or
+  stalemate.
+
 ## Tech stack
 
 - Backend: Java 25, Spring Boot 4 (Spring MVC on virtual threads), Gradle, our own chess engine in pure Java
