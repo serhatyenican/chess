@@ -207,6 +207,32 @@ class SessionApiTests {
                 .expectStatus().isUnauthorized();
     }
 
+    /**
+     * After logging out, the frontend shows the login page, whose next request is the login: a {@code POST}. The
+     * logout's answer must leave the browser a new CSRF token for it, as the login's answer does, without another
+     * request in between.
+     */
+    @Test
+    void acceptsTheNewCsrfTokenForALoginRightAfterLogOut() {
+        LoggedInClient user = LoggedInClient.signUp(anonymousClient);
+
+        EntityExchangeResult<byte[]> logOut = user.client().delete().uri("/api/session")
+                .exchange()
+                .expectStatus().isNoContent()
+                .expectBody().returnResult();
+
+        // The answer may first clear the old cookie; the last one is what the browser keeps.
+        ResponseCookie newToken = logOut.getResponseCookies().get("XSRF-TOKEN").getLast();
+        assertThat(newToken.getValue()).isNotBlank().isNotEqualTo(csrfTokenOf(user));
+        anonymousClient.post().uri("/api/session")
+                .contentType(MediaType.APPLICATION_JSON)
+                .cookie("XSRF-TOKEN", newToken.getValue())
+                .header("X-XSRF-TOKEN", newToken.getValue())
+                .body(Map.of("username", user.username(), "password", LoggedInClient.PASSWORD))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
     @Test
     void refusesALogOutWithoutLogin() {
         String csrfToken = LoggedInClient.csrfToken(anonymousClient);
@@ -230,5 +256,9 @@ class SessionApiTests {
 
     private static String sessionId(LoggedInClient user) {
         return user.cookieHeader().split(";")[0].substring((SESSION_COOKIE + "=").length());
+    }
+
+    private static String csrfTokenOf(LoggedInClient user) {
+        return user.cookieHeader().split("; ")[1].substring("XSRF-TOKEN=".length());
     }
 }

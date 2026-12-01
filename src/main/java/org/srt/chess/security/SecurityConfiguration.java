@@ -25,7 +25,6 @@ import org.springframework.security.web.context.RequestAttributeSecurityContextR
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
-import org.springframework.security.web.csrf.CsrfLogoutHandler;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -86,7 +85,7 @@ public class SecurityConfiguration {
 
     /**
      * The {@code XSRF-TOKEN} cookie, readable by JavaScript ({@code HttpOnly} off). One instance, shared by the filter
-     * chain, the login (which replaces the token) and the logout (which clears it).
+     * chain, the login and the logout (which both replace the token).
      */
     @Bean
     CsrfTokenRepository csrfTokenRepository() {
@@ -122,12 +121,18 @@ public class SecurityConfiguration {
     }
 
     /**
-     * What happens on logout: the session ends, and the CSRF token is cleared.
+     * What happens on logout: the session ends, and the browser gets a new CSRF token.
+     * <p>
+     * Spring's {@code CsrfLogoutHandler} only clears the token's cookie, like the login's default strategy. The
+     * frontend then shows the login page, whose next request is a {@code POST}, which would fail without a token. So
+     * the answer sets a new one, as the login's answer does: every answer that changes who is logged in leaves the
+     * browser a token that works.
      */
     @Bean
     LogoutHandler logoutHandler(CsrfTokenRepository csrfTokenRepository) {
-        return new CompositeLogoutHandler(new SecurityContextLogoutHandler(),
-                new CsrfLogoutHandler(csrfTokenRepository));
+        LogoutHandler newCsrfToken = (request, response, authentication) ->
+                csrfTokenRepository.saveToken(csrfTokenRepository.generateToken(request), request, response);
+        return new CompositeLogoutHandler(new SecurityContextLogoutHandler(), newCsrfToken);
     }
 
     /**
