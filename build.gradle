@@ -28,6 +28,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
     // Accounts, login sessions and CSRF protection (ADR 0019)
     implementation 'org.springframework.boot:spring-boot-starter-security'
+    // Login sessions as rows in Postgres, so a restart or deploy logs nobody out (ADR 0019)
+    implementation 'org.springframework.boot:spring-boot-starter-session-jdbc'
     // OpenAPI spec and Swagger UI, generated from the controllers (ADR 0012). Not in Spring Boot's dependency
     // management, so the version is set here.
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'

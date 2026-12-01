@@ -107,8 +107,8 @@ public record LoggedInClient(RestTestClient client, String username, String cook
     }
 
     /**
-     * The session cookie, whatever its name ({@code JSESSIONID} from the servlet container for now): every cookie the
-     * login sets that isn't the CSRF token's.
+     * The session cookie, whatever its name ({@code SESSION} from Spring Session): every cookie the login sets that
+     * isn't the CSRF token's.
      */
     private static ResponseCookie sessionCookie(EntityExchangeResult<?> login) {
         Map<String, ResponseCookie> sessionCookies = login.getResponseCookies().entrySet().stream()
