@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotNull;
 /**
  * The body of {@code PATCH /api/games/{id}}. A status that doesn't exist fails when the body is read (400), while an
  * existing status other than {@code LEFT}, {@code RESIGNED} and {@code DRAW_AGREED} is rejected by
- * {@link GameService#changeStatus} (422).
+ * {@link GameService#changeStatus} (422). {@code TIMEOUT} is among them: only the server ends a game on time.
  *
  * @param status the new status; only {@code LEFT}, {@code RESIGNED} and {@code DRAW_AGREED} are allowed
  */

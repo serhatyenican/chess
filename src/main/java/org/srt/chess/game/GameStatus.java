@@ -6,7 +6,7 @@ import org.srt.chess.engine.GameState;
  * Whether a stored game goes on, and if not, how it ended.
  * <p>
  * Unlike the engine's {@link org.srt.chess.engine.GameState}, which judges a position alone, this also knows endings
- * that come from what the players did, such as leaving, resigning or agreeing to a draw. The engine's {@code DRAW} is
+ * that come from what the players did, such as leaving, resigning or agreeing to a draw, and losing on time. The engine's {@code DRAW} is
  * stored as {@link #STALEMATE}, which keeps it apart from {@link #DRAW_AGREED}.
  */
 public enum GameStatus {
@@ -15,11 +15,15 @@ public enum GameStatus {
     STALEMATE,
     LEFT,
     RESIGNED,
-    DRAW_AGREED;
+    DRAW_AGREED,
+    /**
+     * The side to move ran out of time; the other side wins (ADR 0018). Only the server sets it.
+     */
+    TIMEOUT;
 
     /**
      * Returns the status for the engine's judgement of a position. A position alone never means {@link #LEFT},
-     * {@link #RESIGNED} or {@link #DRAW_AGREED}.
+     * {@link #RESIGNED}, {@link #DRAW_AGREED} or {@link #TIMEOUT}.
      */
     static GameStatus from(GameState state) {
         return switch (state) {

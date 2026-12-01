@@ -308,6 +308,32 @@ public class Game {
     }
 
     /**
+     * Ends the game on time if the running clock has reached zero at this moment: the side to move loses, and the
+     * other side wins, always (ADR 0018). An open draw offer goes away, and the clocks stop with the loser's time at
+     * zero. Returns whether it ended the game; a game without a running clock, or one that has already ended, stays
+     * as it is.
+     */
+    boolean endOnTime(Instant now) {
+        if (!isOutOfTime(now)) {
+            return false;
+        }
+        Color loser = sideToMove();
+        status = GameStatus.TIMEOUT;
+        winner = loser.opposite();
+        drawOfferedBy = null;
+        stopClocks(now);
+        return true;
+    }
+
+    /**
+     * Returns whether the game is in progress and its running clock has reached zero at this moment, so that the
+     * next change must be ending it on time.
+     */
+    boolean isOutOfTime(Instant now) {
+        return status == GameStatus.IN_PROGRESS && clock().filter(clock -> clock.hasRunOut(now)).isPresent();
+    }
+
+    /**
      * Stops the clocks of a timed game that has just ended, charging the side to move the time it has used.
      */
     private void stopClocks(Instant now) {
@@ -415,7 +441,7 @@ public class Game {
     }
 
     /**
-     * Returns the winner, which only a checkmate and a resignation have.
+     * Returns the winner, which only a checkmate, a resignation and a timeout have.
      */
     public Optional<Color> winner() {
         return Optional.ofNullable(winner);

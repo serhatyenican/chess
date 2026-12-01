@@ -165,7 +165,7 @@ export interface components {
              * @description Whether the game goes on, and if not, how it ended
              * @enum {string}
              */
-            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT" | "RESIGNED" | "DRAW_AGREED";
+            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT" | "RESIGNED" | "DRAW_AGREED" | "TIMEOUT";
             /**
              * @description Who plays the game: one person moving both sides, or two players on their own devices
              * @enum {string}
@@ -174,7 +174,7 @@ export interface components {
             /** @description Whether a friend game still waits for its second player; no moves can be played until it has joined. Always false for a solo game */
             waitingForOpponent: boolean;
             /**
-             * @description The winner of a checkmate or a resignation, otherwise null
+             * @description The winner of a checkmate, a resignation or a timeout (the other side ran out of time), otherwise null
              * @enum {string|null}
              */
             winner: "WHITE" | "BLACK" | null;
