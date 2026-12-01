@@ -42,7 +42,7 @@ See `docs/adr/` for the reasoning behind each choice.
   one per color, and one user can't take both seats (joining your own game answers 409). Who may change a game is
   decided by the logged-in user; a logged-in user who may not gets 403 ("Not a player", "Not your turn"). Every
   logged-in user with the link who isn't a player watches. `GameResponse` has `yourColor` (null for a watcher and in
-  a solo game), `yours` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
+  a solo game), `youPlay` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
   connection. The migration to accounts deleted all games stored before v4.
 - The server is the authority on chess rules and validates every move.
 - REST endpoints handle the game lifecycle and moves; from v2, WebSockets push moves to the opponent.
