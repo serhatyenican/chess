@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/ApiError'
 import type { Color, Game, Presence, GameStatus as Status } from '../api/game'
-import { getGame, joinGame, leaveGame, playMove } from '../api/games'
+import { getGame, joinGame, leaveGame, playMove, resignGame } from '../api/games'
 import { useLiveGame } from '../api/useLiveGame'
 import { capturedPieces } from '../chess/capturedPieces'
 import { colorName, opponent } from '../chess/colors'
@@ -13,7 +13,7 @@ import PresenceDot from '../components/PresenceDot'
 import ShareLink from '../components/ShareLink'
 import StartGameButton from '../components/StartGameButton'
 import { applyUpdate, type UpdateSource } from './gameUpdates'
-import { boardSide, canLeave, canMoveNow, presenceShown, type Viewer, viewerOf } from './viewer'
+import { boardSide, canMoveNow, type EndAction, endAction, presenceShown, type Viewer, viewerOf } from './viewer'
 
 /**
  * What the page shows. One type with a case per situation, so impossible mixes such as "loading, but with an error"
@@ -30,6 +30,28 @@ type PageState =
  * typo, or a link cut off when copied). Loading a game sends nothing but the id, so a 400 can't mean anything else.
  */
 const NOT_FOUND_STATUSES: (number | null)[] = [400, 404]
+
+/**
+ * What each way to end a game early looks like and sends: its button, the question that confirms it, and its request.
+ * A `Record` over `EndAction` must have an entry for each, like an `EnumMap` that the compiler checks is complete.
+ */
+const END_ACTIONS: Record<
+  EndAction,
+  { label: string; question: string; message: string; send: (id: string) => Promise<Game> }
+> = {
+  leave: {
+    label: 'Leave game',
+    question: 'Leave this game?',
+    message: "The game ends here and can't be continued. Its link still shows the final position.",
+    send: leaveGame,
+  },
+  resign: {
+    label: 'Resign',
+    question: 'Resign this game?',
+    message: "Your opponent wins. The game ends here and can't be continued.",
+    send: resignGame,
+  },
+}
 
 /** The game page, opened by a game's link: loads the game and shows its position. */
 function GamePage() {
@@ -92,8 +114,8 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const [game, setGame] = useState(initialGame)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // True while "Leave this game?" is being asked.
-  const [confirmingLeave, setConfirmingLeave] = useState(false)
+  // The ending being confirmed, such as "Resign this game?", or null while no question is open.
+  const [confirming, setConfirming] = useState<EndAction | null>(null)
 
   /** Shows a game from the server, unless the one shown is newer; see applyUpdate for the rules. */
   function showGame(update: Game, source: UpdateSource) {
@@ -135,9 +157,9 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
     return sendChange(() => playMove(game.id, move))
   }
 
-  function handleLeave() {
-    setConfirmingLeave(false)
-    return sendChange(() => leaveGame(game.id))
+  function handleEnd(action: EndAction) {
+    setConfirming(null)
+    return sendChange(() => END_ACTIONS[action].send(game.id))
   }
 
   // A 409 here means someone else joined first: the message is shown and the reloaded game makes this a watcher.
@@ -151,6 +173,10 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const captured = capturedPieces(game.fen)
   const inProgress = game.status === 'IN_PROGRESS'
   const shownPresence = presenceShown(viewer, game)
+  const action = endAction(viewer, game)
+  // A question only stays open while it still fits the game: if a push ends the game, or the friend joins while the
+  // creator is asked whether to leave, the question goes away instead of sending a request the server would refuse.
+  const asked = confirming === action ? action : null
 
   // Each side's captures next to its own side of the board, so they swap places when the board is turned.
   return (
@@ -182,20 +208,20 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
       />
       <SidePresence color={bottom} shown={shownPresence} presence={presence} />
       {/* Once the game has ended, "New game" next to the result takes this button's place. */}
-      {inProgress && canLeave(viewer) && (
+      {action && (
         <p>
-          <button type="button" onClick={() => setConfirmingLeave(true)} disabled={sending}>
-            Leave game
+          <button type="button" onClick={() => setConfirming(action)} disabled={sending}>
+            {END_ACTIONS[action].label}
           </button>
         </p>
       )}
-      {confirmingLeave && (
+      {asked && (
         <ConfirmDialog
-          title="Leave this game?"
-          message="The game ends here and can't be continued. Its link still shows the final position."
-          confirmLabel="Leave game"
-          onConfirm={handleLeave}
-          onCancel={() => setConfirmingLeave(false)}
+          title={END_ACTIONS[asked].question}
+          message={END_ACTIONS[asked].message}
+          confirmLabel={END_ACTIONS[asked].label}
+          onConfirm={() => handleEnd(asked)}
+          onCancel={() => setConfirming(null)}
         />
       )}
     </>
@@ -241,7 +267,7 @@ function GameStatus({ game, viewer }: { game: Game; viewer: Viewer }) {
   return (
     <div>
       <p role="status">
-        <strong>{resultText(game.status, game.winner)}</strong>
+        <strong>{resultText(game.status, game.winner, viewer)}</strong>
       </p>
       <StartGameButton mode={game.mode}>New game</StartGameButton>
     </div>
@@ -263,16 +289,22 @@ function turnText(game: Game, viewer: Viewer): string {
 /** The ways a game can end: every status except IN_PROGRESS. */
 type EndedStatus = Exclude<Status, 'IN_PROGRESS'>
 
-function resultText(status: EndedStatus, winner: Color | null): string {
+/** How the game ended. A resignation is told from a player's own side: "You resigned." or "You win!". */
+function resultText(status: EndedStatus, winner: Color | null, viewer: Viewer): string {
   switch (status) {
     case 'CHECKMATE':
       // The server stores a winner exactly for a checkmate and a resignation (ADR 0017), so a missing one is our own
       // mistake.
       if (!winner) throw new Error('A checkmate without a winner')
       return `Checkmate. ${colorName(winner)} wins.`
-    case 'RESIGNED':
+    case 'RESIGNED': {
       if (!winner) throw new Error('A resignation without a winner')
-      return `${colorName(opponent(winner))} resigned. ${colorName(winner)} wins.`
+      const resigned = colorName(opponent(winner))
+      if (viewer.kind !== 'player') {
+        return `${resigned} resigned. ${colorName(winner)} wins.`
+      }
+      return viewer.color === winner ? `${resigned} resigned. You win!` : `You resigned. ${colorName(winner)} wins.`
+    }
     case 'STALEMATE':
       return "Stalemate. It's a draw."
     case 'DRAW_AGREED':

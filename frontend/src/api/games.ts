@@ -39,6 +39,11 @@ export function leaveGame(id: string): Promise<Game> {
   return request(gamePath(id), jsonBody('PATCH', { status: 'LEFT' } satisfies ChangeGameRequest), id)
 }
 
+/** Resigns a friend game, so the opponent wins: `PATCH /api/games/{id}` with status RESIGNED (ADR 0017). */
+export function resignGame(id: string): Promise<Game> {
+  return request(gamePath(id), jsonBody('PATCH', { status: 'RESIGNED' } satisfies ChangeGameRequest), id)
+}
+
 // RequestInit allows several forms of headers; ours are always a plain object, so a header can be added to them.
 type Init = Omit<RequestInit, 'headers'> & { headers?: Record<string, string> }
 

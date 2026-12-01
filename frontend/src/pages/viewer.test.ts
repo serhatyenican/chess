@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../api/game'
 import { FRIEND_GAME_WAITING, NEW_GAME } from '../test/games'
-import { boardSide, canLeave, canMoveNow, presenceShown, viewerOf } from './viewer'
+import { boardSide, canMoveNow, endAction, presenceShown, viewerOf } from './viewer'
 
 const FULL: Game = { ...FRIEND_GAME_WAITING, waitingForOpponent: false, yourColor: null, legalMoves: ['e2e4'] }
 
@@ -37,11 +37,19 @@ describe('what a viewer may do', () => {
     expect(canMoveNow({ kind: 'canJoin' }, FULL)).toBe(false)
   })
 
-  it('lets only players and solo games leave', () => {
-    expect(canLeave({ kind: 'solo' })).toBe(true)
-    expect(canLeave({ kind: 'player', color: 'WHITE' })).toBe(true)
-    expect(canLeave({ kind: 'canJoin' })).toBe(false)
-    expect(canLeave({ kind: 'watcher' })).toBe(false)
+})
+
+describe('endAction', () => {
+  it.each<[string, ReturnType<typeof viewerOf>, Game, ReturnType<typeof endAction>]>([
+    ['anyone in a solo game', { kind: 'solo' }, NEW_GAME, 'leave'],
+    ['the creator while the game waits', { kind: 'player', color: 'WHITE' }, FRIEND_GAME_WAITING, 'leave'],
+    ['a player once both are there', { kind: 'player', color: 'BLACK' }, FULL, 'resign'],
+    ['someone who can still join', { kind: 'canJoin' }, { ...FRIEND_GAME_WAITING, yourColor: null }, null],
+    ['a watcher', { kind: 'watcher' }, FULL, null],
+    ['a player once the game has ended', { kind: 'player', color: 'WHITE' }, { ...FULL, status: 'RESIGNED' }, null],
+    ['anyone once a solo game has ended', { kind: 'solo' }, { ...NEW_GAME, status: 'LEFT' }, null],
+  ])('decides for %s', (_case, viewer, game, action) => {
+    expect(endAction(viewer, game)).toBe(action)
   })
 })
 

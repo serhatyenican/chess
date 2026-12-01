@@ -49,9 +49,29 @@ export function canMoveNow(viewer: Viewer, game: Game): boolean {
   }
 }
 
-/** Whether the viewer may leave the game: anyone in a solo game, only the players in a friend game. */
-export function canLeave(viewer: Viewer): boolean {
-  return viewer.kind === 'solo' || viewer.kind === 'player'
+/** The two ways to end a game early (ADR 0017): leaving it without a winner, or resigning so the opponent wins. */
+export type EndAction = 'leave' | 'resign'
+
+/**
+ * The button the viewer gets to end the game early, or null for none. One function decides, so the page can't show
+ * both buttons, or one the server would refuse.
+ *
+ * A game in progress can be left where nobody could win: a solo game, or a friend game whose second player hasn't
+ * joined yet. Once both players are there, a player can only resign. Watchers and joiners can do neither.
+ */
+export function endAction(viewer: Viewer, game: Game): EndAction | null {
+  if (game.status !== 'IN_PROGRESS') {
+    return null
+  }
+  switch (viewer.kind) {
+    case 'solo':
+      return 'leave'
+    case 'player':
+      return game.waitingForOpponent ? 'leave' : 'resign'
+    case 'canJoin':
+    case 'watcher':
+      return null
+  }
 }
 
 /**
