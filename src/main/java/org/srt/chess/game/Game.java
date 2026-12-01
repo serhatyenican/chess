@@ -477,6 +477,13 @@ public class Game {
     }
 
     /**
+     * Returns the move played last, or empty before the first move.
+     */
+    public Optional<Move> lastMove() {
+        return moves.isEmpty() ? Optional.empty() : Optional.of(moves.getLast().move());
+    }
+
+    /**
      * Returns whether this is a friend game that still lacks its second player. No moves can be played until it has
      * both (ADR 0015).
      */

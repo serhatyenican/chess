@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findMove, hasMoves, promotionsFor, targetsFrom } from './moves'
+import { findMove, hasMoves, moveSquares, promotionsFor, targetsFrom } from './moves'
 
 const START = ['b1a3', 'b1c3', 'g1f3', 'g1h3', 'e2e3', 'e2e4', 'd2d3', 'd2d4']
 
@@ -69,5 +69,15 @@ describe('promotionsFor', () => {
   it('is empty for a move that is no promotion', () => {
     expect(promotionsFor(PROMOTIONS, 'e1', 'd1')).toEqual([])
     expect(promotionsFor(START, 'e2', 'e4')).toEqual([])
+  })
+})
+
+describe('moveSquares', () => {
+  it('gives the from and to squares of a move', () => {
+    expect(moveSquares('e2e4')).toEqual(['e2', 'e4'])
+  })
+
+  it('leaves out the piece of a promotion', () => {
+    expect(moveSquares('e7e8q')).toEqual(['e7', 'e8'])
   })
 })
