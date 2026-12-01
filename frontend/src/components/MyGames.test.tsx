@@ -37,7 +37,7 @@ const SOLO_LEFT: GameSummary = {
   yourColor: null,
   timeControl: null,
   status: 'LEFT',
-  updatedAt: '2026-11-30T09:00:00Z',
+  updatedAt: '2026-11-30T12:00:00Z',
 }
 
 beforeEach(() => {
