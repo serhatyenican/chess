@@ -357,9 +357,16 @@ function resultText(status: EndedStatus, winner: Color | null, viewer: Viewer): 
       }
       return viewer.color === winner ? `${resigned} resigned. You win!` : `You resigned. ${colorName(winner)} wins.`
     }
-    case 'TIMEOUT':
+    case 'TIMEOUT': {
       if (!winner) throw new Error('A timeout without a winner')
-      return `${colorName(winner)} wins on time.`
+      const ranOut = colorName(opponent(winner))
+      if (viewer.kind !== 'player') {
+        return `${ranOut} ran out of time. ${colorName(winner)} wins.`
+      }
+      return viewer.color === winner
+        ? `${ranOut} ran out of time. You win!`
+        : `You ran out of time. ${colorName(winner)} wins.`
+    }
     case 'STALEMATE':
       return "Stalemate. It's a draw."
     case 'DRAW_AGREED':

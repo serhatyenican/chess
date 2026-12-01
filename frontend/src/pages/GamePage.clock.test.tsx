@@ -6,7 +6,8 @@ import { liveGame } from '../test/liveGame'
 import { openGame } from '../test/openGame'
 
 // Both clocks next to the board (ADR 0018): the running one counts down from the server's values, a new version of
-// the game corrects both, and games without a time limit have no clocks. The countdown is driven by fake timers.
+// the game corrects both, and games without a time limit have no clocks. Also how a game lost on time is shown. The
+// countdown is driven by fake timers.
 
 vi.mock('../api/games')
 
@@ -131,5 +132,44 @@ describe('the clocks', () => {
   ])('are not shown in %s', async (_case, game) => {
     await openGame(game)
     expect(screen.queryAllByRole('timer')).toEqual([])
+  })
+})
+
+describe('the result of a timeout', () => {
+  /** Black's time ran out in BLACK_TO_MOVE, as pushed to everyone. */
+  const BLACK_RAN_OUT: Game = {
+    ...BLACK_TO_MOVE,
+    version: 3,
+    yourColor: null,
+    status: 'TIMEOUT',
+    winner: 'WHITE',
+    blackTimeLeftMs: 0,
+    runningClock: null,
+    legalMoves: [],
+  }
+
+  it('tells the player who ran out, when it is pushed, with their clock at zero', async () => {
+    await openGame(BLACK_TO_MOVE)
+
+    liveGame.push(BLACK_RAN_OUT)
+
+    expect(await screen.findByText('You ran out of time. White wins.')).toBeInTheDocument()
+    expect(clock('Black')).toHaveTextContent('0:00.0')
+  })
+
+  it('tells the winner who ran out', async () => {
+    await openGame({ ...BLACK_TO_MOVE, yourColor: 'WHITE' })
+
+    liveGame.push(BLACK_RAN_OUT)
+
+    expect(await screen.findByText('Black ran out of time. You win!')).toBeInTheDocument()
+  })
+
+  it('tells a watcher who ran out and who won', async () => {
+    await openGame({ ...BLACK_TO_MOVE, yourColor: null })
+
+    liveGame.push(BLACK_RAN_OUT)
+
+    expect(await screen.findByText('Black ran out of time. White wins.')).toBeInTheDocument()
   })
 })
