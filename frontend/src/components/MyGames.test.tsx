@@ -41,11 +41,16 @@ const SOLO_LEFT: GameSummary = {
 }
 
 beforeEach(() => {
+  // Today is fixed, since a line shows the year of a game from another year. Only Date is faked: user clicks still need
+  // real timers.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-01T18:00:00Z'))
   // Opening a game leads to its page, which then stays loading: these tests are about the list.
   vi.mocked(getGame).mockReturnValue(new Promise(() => {}))
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.resetAllMocks()
   vi.restoreAllMocks()
 })
@@ -63,9 +68,9 @@ describe('MyGames', () => {
 
     expect(screen.getByRole('heading', { name: 'My games' })).toBeInTheDocument()
     expect(await gameLines()).toEqual([
-      'vs alice · In progress',
-      'Waiting for a friend · In progress',
-      'Solo · Ended',
+      'vs alice · 5 + 0 · In progress · 1 Dec',
+      'Waiting for a friend · In progress · 1 Dec',
+      'Solo · Left · 30 Nov',
     ])
     expect(listGames).toHaveBeenCalledOnce()
   })
@@ -74,7 +79,7 @@ describe('MyGames', () => {
     vi.mocked(listGames).mockResolvedValue({ games: [AGAINST_ALICE, SOLO_LEFT], hasMore: false })
     const { user } = renderAt('/')
 
-    await user.click(await screen.findByRole('link', { name: 'Solo · Ended' }))
+    await user.click(await screen.findByRole('link', { name: 'Solo · Left · 30 Nov' }))
 
     await waitFor(() => expect(getGame).toHaveBeenCalledWith(SOLO_LEFT.id))
   })
@@ -83,8 +88,18 @@ describe('MyGames', () => {
     vi.mocked(listGames).mockResolvedValue({ games: [AGAINST_ALICE], hasMore: false })
     renderAt('/')
 
-    expect(await screen.findByRole('link', { name: 'vs alice · In progress' }))
+    expect(await screen.findByRole('link', { name: 'vs alice · 5 + 0 · In progress · 1 Dec' }))
       .toHaveAttribute('href', `/games/${AGAINST_ALICE.id}`)
+  })
+
+  it('shows the ongoing games in bold', async () => {
+    vi.mocked(listGames).mockResolvedValue({ games: [AGAINST_ALICE, SOLO_LEFT], hasMore: false })
+    renderAt('/')
+
+    const ongoing = await screen.findByRole('link', { name: 'vs alice · 5 + 0 · In progress · 1 Dec' })
+    const ended = screen.getByRole('link', { name: 'Solo · Left · 30 Nov' })
+    expect(ongoing.querySelector('strong')).toHaveTextContent('vs alice · 5 + 0 · In progress · 1 Dec')
+    expect(ended.querySelector('strong')).toBeNull()
   })
 
   it('says so when I have no games yet', async () => {
