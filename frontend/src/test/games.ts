@@ -102,6 +102,7 @@ export const GAME_LEFT: Game = { ...NEW_GAME, version: 1, status: 'LEFT', legalM
 export const GAME_DRAW_AGREED: Game = {
   ...NEW_GAME,
   ...FRIEND_PLAYERS,
+  youPlay: false,
   version: 4,
   mode: 'FRIEND',
   status: 'DRAW_AGREED',
@@ -112,6 +113,7 @@ export const GAME_DRAW_AGREED: Game = {
 export const GAME_RESIGNED: Game = {
   ...NEW_GAME,
   ...FRIEND_PLAYERS,
+  youPlay: false,
   version: 3,
   mode: 'FRIEND',
   status: 'RESIGNED',
@@ -123,6 +125,7 @@ export const GAME_RESIGNED: Game = {
 export const GAME_TIMEOUT: Game = {
   ...NEW_GAME,
   ...FRIEND_PLAYERS,
+  youPlay: false,
   version: 3,
   fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
   lastMove: 'e2e4',

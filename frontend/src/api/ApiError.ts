@@ -52,8 +52,8 @@ const UNREACHABLE_DETAIL = 'Could not reach the server. Check that it is running
 const GATEWAY_ERRORS = [502, 503, 504]
 
 /**
- * The problem type of a request without login, or whose login has ended (ADR 0019). Other 401 answers, such as a game
- * request without a player token (ADR 0015), don't have it.
+ * The problem type of a request without login, or whose login has ended (ADR 0019). Other 401 answers, such as a wrong
+ * password at login, don't have it.
  */
 export const NOT_LOGGED_IN = '/problems/not-logged-in'
 

@@ -10,8 +10,9 @@ export type LiveConnection = 'connecting' | 'connected' | 'lost'
 type LiveGameOptions = {
   gameId: string
   /**
-   * The color this page plays, or null. When it changes, after joining, the page connects again, so the server gets
-   * the new player token and counts the player as online (ADR 0016).
+   * The color this page plays, or null. When it changes, after joining, the page connects again: the server decides
+   * whether a connection holds a seat when it subscribes, so only a new subscription counts the new player as online
+   * (ADR 0016, ADR 0020).
    */
   yourColor: Color | null
   onPush: (game: Game) => void

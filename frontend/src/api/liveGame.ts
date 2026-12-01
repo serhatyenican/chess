@@ -1,6 +1,5 @@
 import { Client } from '@stomp/stompjs'
 import type { Game, Presence } from './game'
-import { playerTokenFor } from './playerTokens'
 
 // Live updates of a game over STOMP (ADR 0016). A WebSocket is a connection that stays open, so the server can send
 // to the browser at any time instead of only answering requests. STOMP adds topics on top: the browser subscribes to
@@ -12,7 +11,7 @@ import { playerTokenFor } from './playerTokens'
 
 /** What a connection to a game reports. */
 export interface LiveGameListener {
-  /** The game, pushed after each change: as anyone sees it, with `yourColor` and `playerToken` always null. */
+  /** The game, pushed after each change: as anyone sees it, with `yourColor` always null and `youPlay` false. */
   onGame(game: Game): void
   /** Which players have the game open, pushed whenever that changes and right after subscribing. */
   onPresence(presence: Presence): void
@@ -38,17 +37,14 @@ export function watchGame(gameId: string, listener: LiveGameListener): () => voi
     reconnectDelay: RECONNECT_DELAY_MS,
     heartbeatIncoming: HEARTBEAT_MS,
     heartbeatOutgoing: HEARTBEAT_MS,
-    // Called before every (re)connect, so a token saved in the meantime (e.g. after joining) goes along next time.
-    beforeConnect: (client) => {
-      client.connectHeaders = connectHeaders(gameId)
-    },
     onConnect: () => {
       client.subscribe(`/topic/games/${encodeURIComponent(gameId)}`, (message) => {
         // Trusted, not validated, like the REST answers: the backend is ours.
         listener.onGame(JSON.parse(message.body) as Game)
       })
-      // After the game's topic: subscribing to it is what makes a player online, and the server pushes the presence
-      // to a new presence subscriber, so this order gets the current state, this player included, right away.
+      // After the game's topic: subscribing to it is what makes a player online (the server knows who from the login
+      // that the handshake carried, ADR 0020), and the server pushes the presence to a new presence subscriber, so
+      // this order gets the current state, this player included, right away.
       client.subscribe(`/topic/games/${encodeURIComponent(gameId)}/presence`, (message) => {
         listener.onPresence(JSON.parse(message.body) as Presence)
       })
@@ -69,10 +65,4 @@ export function watchGame(gameId: string, listener: LiveGameListener): () => voi
 export function liveGameUrl(location: Pick<Location, 'protocol' | 'host'>): string {
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
   return `${scheme}://${location.host}/api/ws`
-}
-
-/** The player's token, if this browser plays in the game, so the server knows who is online (ADR 0016). */
-function connectHeaders(gameId: string): Record<string, string> {
-  const token = playerTokenFor(gameId)
-  return token === undefined ? {} : { Authorization: `Bearer ${token}` }
 }

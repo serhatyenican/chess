@@ -13,7 +13,6 @@ import {
   startGame,
   undoMove,
 } from './games'
-import { savePlayerToken } from './playerTokens'
 import { NEW_GAME as GAME } from '../test/games'
 
 const ID = GAME.id
@@ -145,8 +144,7 @@ describe('the game endpoints', () => {
   })
 })
 
-describe('player tokens', () => {
-  const TOKEN = 'creator-token-0123456789abcdefghijklmnopqrstu'
+describe('friend games', () => {
   const FRIEND_GAME: Game = {
     ...GAME,
     mode: 'FRIEND',
@@ -189,46 +187,12 @@ describe('player tokens', () => {
     ['joinGame', () => joinGame(ID)],
     ['playMove', () => playMove(ID, 'e2e4')],
     ['leaveGame', () => leaveGame(ID)],
-  ])('%s sends the stored token for the game', async (_, call) => {
-    savePlayerToken(ID, TOKEN)
+  ])('%s sends no Authorization header: the login decides who plays (ADR 0020)', async (_, call) => {
     respondWith(200, GAME)
 
     await call()
 
-    expect(sentRequest().headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` })
-  })
-
-  it('keeps the JSON content type next to the token', async () => {
-    savePlayerToken(ID, TOKEN)
-    respondWith(201, GAME)
-
-    await playMove(ID, 'e2e4')
-
-    expect(sentRequest().headers).toEqual({
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${TOKEN}`,
-    })
-  })
-
-  it.each([
-    ['no token is stored', () => {}],
-    ['only another game has a token', () => savePlayerToken('another-game', TOKEN)],
-  ])('sends no Authorization header when %s', async (_, store) => {
-    store()
-    respondWith(200, GAME)
-
-    await getGame(ID)
-
     expect(sentRequest().headers ?? {}).not.toHaveProperty('Authorization')
-  })
-
-  it('startGame never sends a token, since the game is new', async () => {
-    savePlayerToken(ID, TOKEN)
-    respondWith(201, GAME)
-
-    await startGame('FRIEND')
-
-    expect(sentRequest().headers).not.toHaveProperty('Authorization')
   })
 })
 

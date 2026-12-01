@@ -3,17 +3,30 @@ import type { Game } from '../api/game'
 import { FRIEND_GAME_WAITING, GAME_AFTER_E4, GAME_CHECKMATE, NEW_GAME } from '../test/games'
 import { boardSide, canMoveNow, canUndo, drawOfferView, endAction, presenceShown, viewerOf } from './viewer'
 
-const FULL: Game = { ...FRIEND_GAME_WAITING, waitingForOpponent: false, yourColor: null, legalMoves: ['e2e4'] }
+/** A friend game with both players, as someone who doesn't play it sees it. */
+const FULL: Game = {
+  ...FRIEND_GAME_WAITING,
+  waitingForOpponent: false,
+  yourColor: null,
+  youPlay: false,
+  legalMoves: ['e2e4'],
+}
+
+/** A friend game that waits for its second player, as someone other than its creator sees it. */
+const WAITING_FOR_SOMEONE: Game = { ...FRIEND_GAME_WAITING, yourColor: null, youPlay: false }
+
+/** Someone else's solo game. */
+const OTHERS_SOLO_GAME: Game = { ...NEW_GAME, youPlay: false }
 
 describe('viewerOf', () => {
   it.each<[string, Game, ReturnType<typeof viewerOf>]>([
-    ['a solo game', NEW_GAME, { kind: 'solo' }],
-    ['a player of a friend game', { ...FULL, yourColor: 'BLACK' }, { kind: 'player', color: 'BLACK' }],
+    ['their own solo game', NEW_GAME, { kind: 'solo' }],
+    ["someone else's solo game", OTHERS_SOLO_GAME, { kind: 'watcher' }],
+    ['a player of a friend game', { ...FULL, yourColor: 'BLACK', youPlay: true }, { kind: 'player', color: 'BLACK' }],
     ['the creator while waiting', FRIEND_GAME_WAITING, { kind: 'player', color: 'WHITE' }],
-    ['anyone else while it waits', { ...FRIEND_GAME_WAITING, yourColor: null }, { kind: 'canJoin' }],
+    ['anyone else while it waits', WAITING_FOR_SOMEONE, { kind: 'canJoin' }],
     ['anyone else once it is full', FULL, { kind: 'watcher' }],
-    ['anyone else once it was left while waiting', { ...FRIEND_GAME_WAITING, yourColor: null, status: 'LEFT' },
-      { kind: 'watcher' }],
+    ['anyone else once it was left while waiting', { ...WAITING_FOR_SOMEONE, status: 'LEFT' }, { kind: 'watcher' }],
   ])('sees %s', (_case, game, viewer) => {
     expect(viewerOf(game)).toEqual(viewer)
   })
@@ -31,8 +44,9 @@ describe('what a viewer may do', () => {
     expect(canMoveNow({ kind: 'player', color: 'BLACK' }, FULL)).toBe(false)
   })
 
-  it('lets anyone move in a solo game, and no one who is not a player in a friend game', () => {
+  it("lets a solo game's owner move, and no one who is not a player", () => {
     expect(canMoveNow({ kind: 'solo' }, NEW_GAME)).toBe(true)
+    expect(canMoveNow(viewerOf(OTHERS_SOLO_GAME), OTHERS_SOLO_GAME)).toBe(false)
     expect(canMoveNow({ kind: 'watcher' }, FULL)).toBe(false)
     expect(canMoveNow({ kind: 'canJoin' }, FULL)).toBe(false)
   })
@@ -41,13 +55,14 @@ describe('what a viewer may do', () => {
 
 describe('endAction', () => {
   it.each<[string, ReturnType<typeof viewerOf>, Game, ReturnType<typeof endAction>]>([
-    ['anyone in a solo game', { kind: 'solo' }, NEW_GAME, 'leave'],
+    ['the owner of a solo game', { kind: 'solo' }, NEW_GAME, 'leave'],
+    ["someone watching another's solo game", { kind: 'watcher' }, OTHERS_SOLO_GAME, null],
     ['the creator while the game waits', { kind: 'player', color: 'WHITE' }, FRIEND_GAME_WAITING, 'leave'],
     ['a player once both are there', { kind: 'player', color: 'BLACK' }, FULL, 'resign'],
-    ['someone who can still join', { kind: 'canJoin' }, { ...FRIEND_GAME_WAITING, yourColor: null }, null],
+    ['someone who can still join', { kind: 'canJoin' }, WAITING_FOR_SOMEONE, null],
     ['a watcher', { kind: 'watcher' }, FULL, null],
     ['a player once the game has ended', { kind: 'player', color: 'WHITE' }, { ...FULL, status: 'RESIGNED' }, null],
-    ['anyone once a solo game has ended', { kind: 'solo' }, { ...NEW_GAME, status: 'LEFT' }, null],
+    ['the owner once a solo game has ended', { kind: 'solo' }, { ...NEW_GAME, status: 'LEFT' }, null],
   ])('decides for %s', (_case, viewer, game, action) => {
     expect(endAction(viewer, game)).toBe(action)
   })
@@ -56,6 +71,7 @@ describe('endAction', () => {
 describe('canUndo', () => {
   it.each<[string, ReturnType<typeof viewerOf>, Game, boolean]>([
     ['a solo game with a move', { kind: 'solo' }, GAME_AFTER_E4, true],
+    ["someone else's solo game with a move", { kind: 'watcher' }, { ...GAME_AFTER_E4, youPlay: false }, false],
     ['a solo game before the first move', { kind: 'solo' }, NEW_GAME, false],
     ['a checkmated solo game', { kind: 'solo' }, GAME_CHECKMATE, true],
     ['a stalemated solo game', { kind: 'solo' }, { ...GAME_AFTER_E4, status: 'STALEMATE' }, true],
@@ -98,8 +114,9 @@ describe('presenceShown', () => {
 
   it.each<[string, ReturnType<typeof viewerOf>, Game]>([
     ['in a solo game', { kind: 'solo' }, NEW_GAME],
+    ["to someone watching another's solo game", { kind: 'watcher' }, OTHERS_SOLO_GAME],
     ['to the creator while the game waits', { kind: 'player', color: 'WHITE' }, FRIEND_GAME_WAITING],
-    ['to someone who can still join', { kind: 'canJoin' }, { ...FRIEND_GAME_WAITING, yourColor: null }],
+    ['to someone who can still join', { kind: 'canJoin' }, WAITING_FOR_SOMEONE],
     ['once the game has ended', { kind: 'watcher' }, { ...FULL, status: 'LEFT' }],
   ])('shows nobody %s', (_case, viewer, game) => {
     expect(presenceShown(viewer, game)).toEqual([])
