@@ -1,8 +1,10 @@
 package org.srt.chess.game;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
@@ -29,7 +31,14 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 class GameApiTests {
 
     @Autowired
+    RestTestClient anonymousClient;
+
     RestTestClient client;
+
+    @BeforeEach
+    void logIn() {
+        client = LoggedInClient.sharedFor(anonymousClient).client();
+    }
 
     @Test
     void startsAGameInTheStartingPosition() {

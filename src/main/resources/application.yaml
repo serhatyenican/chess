@@ -48,6 +48,14 @@ server:
         strategy: framework
         # The standard Forwarded header (RFC 7239), not X-Forwarded-*: CloudFront may not set X-Forwarded-Proto.
         naming: rfc-7239
+  servlet:
+    session:
+      # The login session's cookie (ADR 0019). JavaScript can't read it, and another site's links and forms don't send
+      # it along, except plain links that navigate to us. It is marked Secure by itself when the request came over
+      # HTTPS, which the Forwarded header above tells Spring on AWS.
+      cookie:
+        http-only: true
+        same-site: lax
 
 # Actuator: expose only health over HTTP. Other endpoints (env, beans, ...) can leak internals.
 management:
@@ -58,5 +66,10 @@ management:
 
 # OpenAPI spec at /v3/api-docs and Swagger UI at /swagger-ui.html (ADR 0012).
 springdoc:
+  swagger-ui:
+    csrf:
+      # Swagger UI copies the XSRF-TOKEN cookie into the X-XSRF-TOKEN header, as our frontend does, so its "Try it out"
+      # works for POST, PATCH and DELETE after logging in with POST /api/session (ADR 0019).
+      enabled: true
   # The controllers declare no `produces`, so springdoc would document every answer as */*.
   default-produces-media-type: application/json

@@ -37,7 +37,8 @@ class HealthEndpointTests {
 
     @Test
     void otherActuatorEndpointsAreNotExposed() {
-        client.get().uri("/actuator/env")
+        // Logged in, because without login every path but the open ones answers 401, exposed or not.
+        LoggedInClient.sharedFor(client).client().get().uri("/actuator/env")
                 .exchange()
                 .expectStatus().isEqualTo(HttpStatus.NOT_FOUND);
     }

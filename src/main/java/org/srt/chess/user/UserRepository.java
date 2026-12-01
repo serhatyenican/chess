@@ -3,6 +3,7 @@ package org.srt.chess.user;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
@@ -13,4 +14,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      */
     @Query("select count(u) > 0 from User u where lower(u.username) = lower(:username)")
     boolean existsByUsernameInAnyCase(String username);
+
+    /**
+     * Returns the account with this username, in any letter case, for logging in. Uses the unique index, as above.
+     */
+    @Query("select u from User u where lower(u.username) = lower(:username)")
+    Optional<User> findByUsernameInAnyCase(String username);
 }

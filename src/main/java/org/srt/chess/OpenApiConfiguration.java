@@ -1,7 +1,12 @@
 package org.srt.chess;
 
+import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.SpecVersion;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.responses.ApiResponses;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,6 +21,45 @@ import java.util.Set;
  */
 @Configuration(proxyBeanMethods = false)
 class OpenApiConfiguration {
+
+    /**
+     * The operations that are open without login (ADR 0019), as "METHOD path". Must match {@code SecurityConfiguration}.
+     */
+    static final Set<String> OPEN_OPERATIONS = Set.of("POST /api/users", "POST /api/session", "GET /api/session");
+
+    private static final String NOT_LOGGED_IN = "Not logged in";
+
+    /**
+     * Documents the 401 that every operation but the open ones can answer, because login is checked by Spring
+     * Security before any controller, where springdoc can't see it.
+     * <p>
+     * Some operations already document a 401 for a missing player token (ADR 0015); their description is extended
+     * instead, since an answer can only have one description per status.
+     */
+    @Bean
+    OpenApiCustomizer notLoggedInResponses() {
+        return openApi -> openApi.getPaths().forEach((path, item) -> item.readOperationsMap().forEach(
+                (method, operation) -> {
+                    if (!OPEN_OPERATIONS.contains(method + " " + path)) {
+                        addNotLoggedIn(operation);
+                    }
+                }));
+    }
+
+    private static void addNotLoggedIn(Operation operation) {
+        ApiResponses responses = operation.getResponses();
+        ApiResponse existing = responses.get("401");
+        if (existing != null) {
+            String description = existing.getDescription();
+            existing.setDescription(NOT_LOGGED_IN + ", or " + Character.toLowerCase(description.charAt(0))
+                    + description.substring(1));
+            return;
+        }
+        Schema<?> problemDetail = new Schema<>(SpecVersion.V31).$ref("#/components/schemas/ProblemDetail");
+        responses.addApiResponse("401", new ApiResponse().description(NOT_LOGGED_IN).content(new Content()
+                .addMediaType(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                        new MediaType().schema(problemDetail))));
+    }
 
     /**
      * Writes nullable references to other schemas the way OpenAPI 3.1 means them.

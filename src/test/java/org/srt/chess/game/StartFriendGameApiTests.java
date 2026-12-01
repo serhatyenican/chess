@@ -1,6 +1,8 @@
 package org.srt.chess.game;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
 import org.srt.chess.engine.Color;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +34,14 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 class StartFriendGameApiTests {
 
     @Autowired
+    RestTestClient anonymousClient;
+
     RestTestClient client;
+
+    @BeforeEach
+    void logIn() {
+        client = LoggedInClient.sharedFor(anonymousClient).client();
+    }
 
     @Autowired
     JdbcClient jdbcClient;
