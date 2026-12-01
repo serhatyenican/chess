@@ -121,8 +121,12 @@ public class Game {
      * In a friend game only the player of the side to move may move. A solo game ignores the token, as in v1. The
      * checks run in this order, so the caller learns the most useful reason first: who they are, then whether the
      * game can take a move at all, then whose turn it is, then the move itself.
+     * <p>
+     * In a timed game the move hands the running clock to the opponent, or stops the clocks if it ends the game
+     * (ADR 0018).
      *
      * @param token the caller's player token, if the request carried one
+     * @param now   the moment the move is played, for the clocks
      * @throws NotAPlayerException         if this is a friend game and the token is not one of its players'
      * @throws GameOverException           if the game has already ended
      * @throws WaitingForOpponentException if this is a friend game that still waits for its second player
@@ -130,7 +134,7 @@ public class Game {
      * @throws IllegalMoveException        if the move is not legal in the current position, e.g. a promotion without
      *                                     the piece
      */
-    void play(Move move, Optional<PlayerToken> token) {
+    void play(Move move, Optional<PlayerToken> token, Instant now) {
         Optional<Color> player = requirePlayer(token);
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
@@ -151,9 +155,15 @@ public class Game {
         addMove(move);
         status = GameStatus.from(result.state());
         winner = result.winner().orElse(null);
+        Color mover = position.sideToMove();
+        clock().ifPresent(clock -> {
+            clock.afterMove(mover, now);
+            if (status != GameStatus.IN_PROGRESS) {
+                clock.stop(mover.opposite(), now);
+            }
+        });
         // A move answers a draw offer made to the player who moves, as over the board. The offerer may offer and then
         // move; the offer stays for the opponent, unless the move has ended the game (ADR 0017).
-        Color mover = position.sideToMove();
         if (drawOfferedBy != mover || status != GameStatus.IN_PROGRESS) {
             drawOfferedBy = null;
         }
@@ -164,7 +174,7 @@ public class Game {
      * <p>
      * Anyone may leave a solo game, which ignores the token. In a friend game a player may only leave while it still
      * waits for the second one, when there is nobody to win. Once both are there, the game must end with a winner, so
-     * leaving is refused with a hint to resign instead (ADR 0017).
+     * leaving is refused with a hint to resign instead (ADR 0017). So no clock ever runs when a game is left.
      *
      * @param token the caller's player token, if the request carried one
      * @throws NotAPlayerException             if this is a friend game and the token is not one of its players'
@@ -186,15 +196,16 @@ public class Game {
     /**
      * Ends a friend game because a player resigned: the other player wins (ADR 0017). The checks run in the same order
      * as for a move: whether resigning applies to this kind of game at all, who the caller is, then whether the game
-     * can still end.
+     * can still end. The clocks stop.
      *
      * @param token the caller's player token, if the request carried one
+     * @param now   the moment of resigning, for the clocks
      * @throws StatusChangeNotAllowedException if this is a solo game, which has no opponent to win
      * @throws NotAPlayerException             if the token is not one of the game's players'
      * @throws GameOverException               if the game has already ended
      * @throws WaitingForOpponentException     if the game still waits for its second player
      */
-    void resign(Optional<PlayerToken> token) {
+    void resign(Optional<PlayerToken> token, Instant now) {
         if (mode == GameMode.SOLO) {
             throw new StatusChangeNotAllowedException(
                     "Only a player of a friend game can resign: a solo game has no opponent to win");
@@ -209,6 +220,7 @@ public class Game {
         status = GameStatus.RESIGNED;
         winner = player.opposite();
         drawOfferedBy = null;
+        stopClocks(now);
     }
 
     /**
@@ -266,15 +278,16 @@ public class Game {
 
     /**
      * Ends the game in a draw that both players agreed on: the caller accepts the opponent's open offer. There is no
-     * winner (ADR 0017).
+     * winner (ADR 0017). The clocks stop.
      *
      * @param token the caller's player token, if the request carried one
+     * @param now   the moment of accepting, for the clocks
      * @throws StatusChangeNotAllowedException if this is a solo game, which has no draw offers
      * @throws NotAPlayerException             if the token is not one of the game's players'
      * @throws GameOverException               if the game has already ended
      * @throws DrawOfferException              if there is no open offer, or only the caller's own
      */
-    void acceptDraw(Optional<PlayerToken> token) {
+    void acceptDraw(Optional<PlayerToken> token, Instant now) {
         if (mode == GameMode.SOLO) {
             throw new StatusChangeNotAllowedException(
                     "Only a player of a friend game can agree to a draw: a solo game has no opponent");
@@ -291,6 +304,18 @@ public class Game {
         }
         status = GameStatus.DRAW_AGREED;
         drawOfferedBy = null;
+        stopClocks(now);
+    }
+
+    /**
+     * Stops the clocks of a timed game that has just ended, charging the side to move the time it has used.
+     */
+    private void stopClocks(Instant now) {
+        clock().ifPresent(clock -> clock.stop(sideToMove(), now));
+    }
+
+    private Color sideToMove() {
+        return Fen.parse(fen).sideToMove();
     }
 
     /**
@@ -347,7 +372,8 @@ public class Game {
 
     /**
      * Adds a move to the game's history, numbered with the next ply. It only records the move, without checking it
-     * or changing the position: {@link #play(Move)} is the way to play one. Tests use it to set up a history.
+     * or changing the position: {@link #play(Move, Optional, Instant)} is the way to play one. Tests use it to set up
+     * a history.
      * <p>
      * Adding a move alone doesn't increase {@code version}: the link to the game is stored in the {@code moves}
      * table, so Hibernate sees no change to the game's own row. Playing a move also changes the FEN, which does.

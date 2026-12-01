@@ -3,7 +3,9 @@ package org.srt.chess.game;
 import jakarta.persistence.Embeddable;
 import org.srt.chess.engine.Color;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 
 /**
  * The clocks of a timed game, stored in the game's own row (ADR 0018). A game without a time limit has none: when all
@@ -13,7 +15,8 @@ import java.time.Instant;
  * is computed from {@code turnStartedAt}. So the row only changes on a move or when the game ends, and every clock
  * change raises the game's version and is pushed like any change (ADR 0016).
  * <p>
- * So far the clocks only start full and stopped; moves don't run them yet.
+ * The running clock is always the one of the side to move, which the position knows. So the methods take that side
+ * instead of storing it a second time.
  */
 @Embeddable
 class GameClock {
@@ -51,17 +54,82 @@ class GameClock {
         return new GameClock(timeControl);
     }
 
+    /**
+     * Hands the running clock to the opponent after the mover's move.
+     * <p>
+     * White's first move only starts Black's clock: White hasn't used any time and gets no increment. Every later
+     * move charges the mover the time since their turn started, adds the increment, and starts the opponent's clock.
+     */
+    void afterMove(Color mover, Instant now) {
+        if (isRunning()) {
+            setTimeLeftMs(mover, timeLeftMs(mover, mover, now) + incrementSeconds * 1000L);
+        }
+        Color opponent = mover.opposite();
+        turnStartedAt = now;
+        clockDeadline = now.plusMillis(storedTimeLeftMs(opponent));
+    }
+
+    /**
+     * Stops the clocks when the game ends: the running side is charged the time it has used, and no clock runs any
+     * more. Does nothing if no clock runs.
+     */
+    void stop(Color running, Instant now) {
+        if (!isRunning()) {
+            return;
+        }
+        setTimeLeftMs(running, timeLeftMs(running, running, now));
+        turnStartedAt = null;
+        clockDeadline = null;
+    }
+
     TimeControl timeControl() {
         return new TimeControl(initialSeconds / 60, incrementSeconds);
     }
 
     /**
-     * Returns this side's time left, in milliseconds.
+     * Returns this side's time left at this moment, in milliseconds. Only the running side's time goes down; it never
+     * goes below zero.
+     *
+     * @param sideToMove the side to move, whose clock runs if any does
      */
-    long timeLeftMs(Color color) {
+    long timeLeftMs(Color color, Color sideToMove, Instant now) {
+        long stored = storedTimeLeftMs(color);
+        if (!isRunning() || color != sideToMove) {
+            return stored;
+        }
+        return Math.max(0, stored - Duration.between(turnStartedAt, now).toMillis());
+    }
+
+    /**
+     * Returns the side whose clock runs: the side to move, once White has made the first move and until the game
+     * ends.
+     */
+    Optional<Color> running(Color sideToMove) {
+        return isRunning() ? Optional.of(sideToMove) : Optional.empty();
+    }
+
+    /**
+     * Returns when the running clock reaches zero, if one runs.
+     */
+    Optional<Instant> deadline() {
+        return Optional.ofNullable(clockDeadline);
+    }
+
+    private boolean isRunning() {
+        return turnStartedAt != null;
+    }
+
+    private long storedTimeLeftMs(Color color) {
         return switch (color) {
             case WHITE -> whiteTimeLeftMs;
             case BLACK -> blackTimeLeftMs;
         };
+    }
+
+    private void setTimeLeftMs(Color color, long timeLeftMs) {
+        switch (color) {
+            case WHITE -> whiteTimeLeftMs = timeLeftMs;
+            case BLACK -> blackTimeLeftMs = timeLeftMs;
+        }
     }
 }

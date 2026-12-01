@@ -7,6 +7,7 @@ import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class GamePlayerRulesTests {
 
+    private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
+
     private final PlayerToken white = PlayerToken.generate();
     private final PlayerToken black = PlayerToken.generate();
     private final PlayerToken stranger = PlayerToken.generate();
@@ -26,8 +29,8 @@ class GamePlayerRulesTests {
     void letsEachPlayerMoveOnTheirOwnTurn() {
         Game game = friendGameWithBothPlayers();
 
-        game.play(Move.of("e2e4"), Optional.of(white));
-        game.play(Move.of("e7e5"), Optional.of(black));
+        game.play(Move.of("e2e4"), Optional.of(white), NOW);
+        game.play(Move.of("e7e5"), Optional.of(black), NOW);
 
         assertThat(game.moves()).extracting(GameMove::move).containsExactly(Move.of("e2e4"), Move.of("e7e5"));
     }
@@ -36,7 +39,7 @@ class GamePlayerRulesTests {
     void rejectsAMoveOnTheOtherPlayersTurn() {
         Game game = friendGameWithBothPlayers();
 
-        assertThatThrownBy(() -> game.play(Move.of("e7e5"), Optional.of(black)))
+        assertThatThrownBy(() -> game.play(Move.of("e7e5"), Optional.of(black), NOW))
                 .isInstanceOf(NotYourTurnException.class)
                 .hasMessage("It is WHITE's turn in game " + game.id());
         assertUnchanged(game);
@@ -46,7 +49,7 @@ class GamePlayerRulesTests {
     void rejectsAMoveWithoutAToken() {
         Game game = friendGameWithBothPlayers();
 
-        assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.empty()))
+        assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.empty(), NOW))
                 .isInstanceOf(NotAPlayerException.class);
         assertUnchanged(game);
     }
@@ -55,7 +58,7 @@ class GamePlayerRulesTests {
     void rejectsAMoveWithATokenThatIsNotOneOfThePlayers() {
         Game game = friendGameWithBothPlayers();
 
-        assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.of(stranger)))
+        assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.of(stranger), NOW))
                 .isInstanceOf(NotAPlayerException.class)
                 .message().doesNotContain(stranger.value());
         assertUnchanged(game);
@@ -66,7 +69,7 @@ class GamePlayerRulesTests {
         Game game = Game.startFriendGame();
         game.addPlayer(Color.WHITE, white.hash());
 
-        assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.of(white)))
+        assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.of(white), NOW))
                 .isInstanceOf(WaitingForOpponentException.class);
         assertUnchanged(game);
     }
@@ -76,18 +79,18 @@ class GamePlayerRulesTests {
         Game game = Game.startFriendGame();
         game.addPlayer(Color.BLACK, black.hash());
 
-        assertThatThrownBy(() -> game.play(Move.of("e7e5"), Optional.of(black)))
+        assertThatThrownBy(() -> game.play(Move.of("e7e5"), Optional.of(black), NOW))
                 .isInstanceOf(WaitingForOpponentException.class);
     }
 
     @Test
     void checksTheTokenBeforeWhetherTheGameHasEnded() {
         Game game = friendGameWithBothPlayers();
-        game.resign(Optional.of(white));
+        game.resign(Optional.of(white), NOW);
 
-        assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.empty()))
+        assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.empty(), NOW))
                 .isInstanceOf(NotAPlayerException.class);
-        assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.of(white)))
+        assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.of(white), NOW))
                 .isInstanceOf(GameOverException.class);
     }
 
@@ -104,7 +107,7 @@ class GamePlayerRulesTests {
     @Test
     void checksWhetherTheGameHasEndedBeforeRefusingToLeave() {
         Game game = friendGameWithBothPlayers();
-        game.resign(Optional.of(white));
+        game.resign(Optional.of(white), NOW);
 
         assertThatThrownBy(() -> game.leave(Optional.of(black))).isInstanceOf(GameOverException.class);
     }
@@ -132,8 +135,8 @@ class GamePlayerRulesTests {
     void ignoresTokensInASoloGame() {
         Game game = Game.start();
 
-        game.play(Move.of("e2e4"), Optional.empty());
-        game.play(Move.of("e7e5"), Optional.of(stranger));
+        game.play(Move.of("e2e4"), Optional.empty(), NOW);
+        game.play(Move.of("e7e5"), Optional.of(stranger), NOW);
         game.leave(Optional.of(stranger));
 
         assertThat(game.moves()).hasSize(2);
@@ -145,7 +148,7 @@ class GamePlayerRulesTests {
     void letsEitherPlayerResignAndTheOtherWin(Color resigning) {
         Game game = friendGameWithBothPlayers();
 
-        game.resign(Optional.of(resigning == Color.WHITE ? white : black));
+        game.resign(Optional.of(resigning == Color.WHITE ? white : black), NOW);
 
         assertThat(game.status()).isEqualTo(GameStatus.RESIGNED);
         assertThat(game.winner()).contains(resigning.opposite());
@@ -156,7 +159,7 @@ class GamePlayerRulesTests {
         Game game = friendGameWithBothPlayers();
 
         // White is to move, yet Black may resign: resigning is not a move, and leaves the position as it is.
-        game.resign(Optional.of(black));
+        game.resign(Optional.of(black), NOW);
 
         assertThat(game.winner()).contains(Color.WHITE);
         assertThat(game.fen()).isEqualTo(Fen.STARTING_POSITION);
@@ -166,8 +169,8 @@ class GamePlayerRulesTests {
     void rejectsResigningWithoutAPlayersToken() {
         Game game = friendGameWithBothPlayers();
 
-        assertThatThrownBy(() -> game.resign(Optional.empty())).isInstanceOf(NotAPlayerException.class);
-        assertThatThrownBy(() -> game.resign(Optional.of(stranger))).isInstanceOf(NotAPlayerException.class);
+        assertThatThrownBy(() -> game.resign(Optional.empty(), NOW)).isInstanceOf(NotAPlayerException.class);
+        assertThatThrownBy(() -> game.resign(Optional.of(stranger), NOW)).isInstanceOf(NotAPlayerException.class);
         assertUnchanged(game);
         assertThat(game.winner()).isEmpty();
     }
@@ -175,9 +178,9 @@ class GamePlayerRulesTests {
     @Test
     void rejectsResigningTwice() {
         Game game = friendGameWithBothPlayers();
-        game.resign(Optional.of(white));
+        game.resign(Optional.of(white), NOW);
 
-        assertThatThrownBy(() -> game.resign(Optional.of(black)))
+        assertThatThrownBy(() -> game.resign(Optional.of(black), NOW))
                 .isInstanceOf(GameOverException.class)
                 .hasMessage("Game " + game.id() + " has already ended: RESIGNED");
         assertThat(game.winner()).contains(Color.BLACK);
@@ -188,7 +191,7 @@ class GamePlayerRulesTests {
         Game game = Game.startFriendGame();
         game.addPlayer(Color.WHITE, white.hash());
 
-        assertThatThrownBy(() -> game.resign(Optional.of(white))).isInstanceOf(WaitingForOpponentException.class);
+        assertThatThrownBy(() -> game.resign(Optional.of(white), NOW)).isInstanceOf(WaitingForOpponentException.class);
         assertUnchanged(game);
     }
 
@@ -196,10 +199,10 @@ class GamePlayerRulesTests {
     void rejectsResigningASoloGameWhateverTheToken() {
         Game game = Game.start();
 
-        assertThatThrownBy(() -> game.resign(Optional.empty()))
+        assertThatThrownBy(() -> game.resign(Optional.empty(), NOW))
                 .isInstanceOf(StatusChangeNotAllowedException.class)
                 .hasMessage("Only a player of a friend game can resign: a solo game has no opponent to win");
-        assertThatThrownBy(() -> game.resign(Optional.of(stranger)))
+        assertThatThrownBy(() -> game.resign(Optional.of(stranger), NOW))
                 .isInstanceOf(StatusChangeNotAllowedException.class);
         assertUnchanged(game);
     }

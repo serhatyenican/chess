@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,6 +33,8 @@ import static org.assertj.core.api.Assertions.tuple;
 @DataJpaTest
 @Import(TestcontainersConfiguration.class)
 class GameRepositoryTests {
+
+    private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
     @Autowired
     GameRepository gameRepository;
@@ -104,7 +107,7 @@ class GameRepositoryTests {
         Game game = Game.startFriendGame();
         game.addPlayer(Color.WHITE, white.hash());
         game.addPlayer(Color.BLACK, "black-hash");
-        game.resign(Optional.of(white));
+        game.resign(Optional.of(white), NOW);
         gameRepository.saveAndFlush(game);
         entityManager.clear();
 
@@ -222,7 +225,7 @@ class GameRepositoryTests {
         // Another request stores its first move before this one: the same race as two tabs playing at once.
         execute("insert into moves (game_id, ply, move, played_at) values (?1, 1, 'd2d4', now())", game.id());
 
-        game.play(Move.of("e2e4"), Optional.empty());
+        game.play(Move.of("e2e4"), Optional.empty(), NOW);
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOfSatisfying(DataIntegrityViolationException.class, exception ->
                         assertThat(GameExceptionHandler.violates(exception, GameExceptionHandler.ONE_MOVE_PER_PLY))
@@ -238,7 +241,7 @@ class GameRepositoryTests {
         // Another request leaves the game first. Leaving adds no move, so only the version check can see it.
         execute("update games set status = 'LEFT', version = version + 1 where id = ?1", game.id());
 
-        game.play(Move.of("e2e4"), Optional.empty());
+        game.play(Move.of("e2e4"), Optional.empty(), NOW);
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
@@ -411,8 +414,31 @@ class GameRepositoryTests {
         GameClock clock = gameRepository.findById(game.id()).orElseThrow().clock().orElseThrow();
 
         assertThat(clock.timeControl()).isEqualTo(new TimeControl(3, 2));
-        assertThat(clock.timeLeftMs(Color.WHITE)).isEqualTo(180_000);
-        assertThat(clock.timeLeftMs(Color.BLACK)).isEqualTo(180_000);
+        assertThat(clock.timeLeftMs(Color.WHITE, Color.WHITE, NOW)).isEqualTo(180_000);
+        assertThat(clock.timeLeftMs(Color.BLACK, Color.WHITE, NOW)).isEqualTo(180_000);
+        assertThat(clock.running(Color.WHITE)).isEmpty();
+    }
+
+    @Test
+    void loadsARunningClockWithItsDeadline() {
+        PlayerToken white = PlayerToken.generate();
+        PlayerToken black = PlayerToken.generate();
+        Game game = Game.startFriendGame(new TimeControl(3, 2));
+        game.addPlayer(Color.WHITE, white.hash());
+        game.addPlayer(Color.BLACK, black.hash());
+        game.play(Move.of("e2e4"), Optional.of(white), NOW);
+        game.play(Move.of("e7e5"), Optional.of(black), NOW.plusSeconds(7));
+        gameRepository.saveAndFlush(game);
+        entityManager.clear();
+
+        GameClock clock = gameRepository.findById(game.id()).orElseThrow().clock().orElseThrow();
+
+        // Black thought 7 s and got 2 s back; White's clock runs from the moment of Black's move.
+        Instant blackMoved = NOW.plusSeconds(7);
+        assertThat(clock.timeLeftMs(Color.BLACK, Color.WHITE, blackMoved)).isEqualTo(175_000);
+        assertThat(clock.timeLeftMs(Color.WHITE, Color.WHITE, blackMoved)).isEqualTo(180_000);
+        assertThat(clock.running(Color.WHITE)).contains(Color.WHITE);
+        assertThat(clock.deadline()).contains(blackMoved.plusSeconds(180));
     }
 
     @Test

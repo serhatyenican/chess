@@ -6,6 +6,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -21,6 +24,9 @@ import java.util.random.RandomGenerator;
  * Every change to an existing game (join, move, ending it, a draw offer and its answer) publishes a
  * {@link GameChanged}, which {@link GameBroadcaster} sends to everyone watching once the transaction has committed
  * (ADR 0016). Starting a game publishes nothing: nobody can be watching a game before its link exists.
+ * <p>
+ * Each method reads the current time once from the {@link Clock} bean (ADR 0018), so a change, its answer and its push
+ * all use the same moment. Tests replace the bean to move time by hand.
  */
 @Service
 @Transactional
@@ -32,10 +38,14 @@ class GameService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    GameService(GameRepository gameRepository, RandomGenerator colorRandom, ApplicationEventPublisher eventPublisher) {
+    private final Clock clock;
+
+    GameService(GameRepository gameRepository, RandomGenerator colorRandom, ApplicationEventPublisher eventPublisher,
+            Clock clock) {
         this.gameRepository = gameRepository;
         this.colorRandom = colorRandom;
         this.eventPublisher = eventPublisher;
+        this.clock = clock;
     }
 
     /**
@@ -56,7 +66,7 @@ class GameService {
         if (timeControl != null) {
             throw InvalidTimeControlException.soloGame();
         }
-        return GameResponse.of(gameRepository.save(Game.start()));
+        return GameResponse.of(gameRepository.save(Game.start()), now());
     }
 
     private GameResponse startFriendGame(TimeControl timeControl) {
@@ -67,7 +77,7 @@ class GameService {
         PlayerToken token = PlayerToken.generate();
         Game game = timeControl == null ? Game.startFriendGame() : Game.startFriendGame(timeControl);
         game.addPlayer(color, token.hash());
-        return GameResponse.forNewPlayer(gameRepository.save(game), color, token);
+        return GameResponse.forNewPlayer(gameRepository.save(game), color, token, now());
     }
 
     /**
@@ -78,10 +88,11 @@ class GameService {
      * @throws GameOverException       if the game has ended
      */
     GameResponse join(UUID id) {
+        Instant now = now();
         Game game = find(id);
         PlayerToken token = PlayerToken.generate();
         Color color = game.join(token.hash());
-        return GameResponse.forNewPlayer(saveChanged(game), color, token);
+        return GameResponse.forNewPlayer(saveChanged(game, now), color, token, now);
     }
 
     /**
@@ -91,7 +102,7 @@ class GameService {
      */
     @Transactional(readOnly = true)
     GameResponse get(UUID id, Optional<PlayerToken> token) {
-        return GameResponse.forCaller(find(id), token);
+        return GameResponse.forCaller(find(id), token, now());
     }
 
     /**
@@ -118,9 +129,10 @@ class GameService {
      * @throws IllegalMoveException        if the move is not legal in the game's position
      */
     GameResponse play(UUID id, String text, Optional<PlayerToken> token) {
+        Instant now = now();
         Game game = find(id);
-        game.play(readMove(text), token);
-        return GameResponse.forCaller(saveChanged(game), token);
+        game.play(readMove(text), token, now);
+        return GameResponse.forCaller(saveChanged(game, now), token, now);
     }
 
     /**
@@ -141,15 +153,16 @@ class GameService {
      * @throws DrawOfferException              if a player agrees to a draw without an open offer from the opponent
      */
     GameResponse changeStatus(UUID id, GameStatus requested, Optional<PlayerToken> token) {
+        Instant now = now();
         Consumer<Game> change = switch (requested) {
             case LEFT -> game -> game.leave(token);
-            case RESIGNED -> game -> game.resign(token);
-            case DRAW_AGREED -> game -> game.acceptDraw(token);
+            case RESIGNED -> game -> game.resign(token, now);
+            case DRAW_AGREED -> game -> game.acceptDraw(token, now);
             case IN_PROGRESS, CHECKMATE, STALEMATE -> throw new StatusChangeNotAllowedException(requested);
         };
         Game game = find(id);
         change.accept(game);
-        return GameResponse.forCaller(saveChanged(game), token);
+        return GameResponse.forCaller(saveChanged(game, now), token, now);
     }
 
     /**
@@ -162,9 +175,10 @@ class GameService {
      * @throws WaitingForOpponentException if it still waits for its second player
      */
     GameResponse offerDraw(UUID id, Optional<PlayerToken> token) {
+        Instant now = now();
         Game game = find(id);
         game.offerDraw(token);
-        return GameResponse.forCaller(saveChanged(game), token);
+        return GameResponse.forCaller(saveChanged(game, now), token, now);
     }
 
     /**
@@ -177,19 +191,28 @@ class GameService {
      * @throws GameOverException     if the game has already ended
      */
     GameResponse cancelDrawOffer(UUID id, Optional<PlayerToken> token) {
+        Instant now = now();
         Game game = find(id);
         game.cancelDrawOffer(token);
-        return GameResponse.forCaller(saveChanged(game), token);
+        return GameResponse.forCaller(saveChanged(game, now), token, now);
     }
 
     /**
      * Saves a changed game and announces the change. The game is flushed here, so a conflict with another request
      * fails inside the service method rather than at commit, and the announced game carries the new version.
      */
-    private Game saveChanged(Game game) {
+    private Game saveChanged(Game game, Instant now) {
         Game saved = gameRepository.saveAndFlush(game);
-        eventPublisher.publishEvent(GameChanged.of(saved));
+        eventPublisher.publishEvent(GameChanged.of(saved, now));
         return saved;
+    }
+
+    /**
+     * Returns the current time, cut to milliseconds: the clocks count in milliseconds, and the database keeps only
+     * microseconds, so a finer time would read back a little different from what was computed.
+     */
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MILLIS);
     }
 
     private Game find(UUID id) {
