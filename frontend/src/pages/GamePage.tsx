@@ -15,6 +15,7 @@ import {
 import { useLiveGame } from '../api/useLiveGame'
 import { capturedPieces } from '../chess/capturedPieces'
 import { colorName, opponent } from '../chess/colors'
+import Clock from '../components/Clock'
 import ConfirmDialog from '../components/ConfirmDialog'
 import DrawOffer from '../components/DrawOffer'
 import GameBoard from '../components/GameBoard'
@@ -190,8 +191,6 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const bottom = boardSide(viewer)
   const top = opponent(bottom)
   const captured = capturedPieces(game.fen)
-  // After the game has ended, the clocks stay at the server's final values: no clock runs any more.
-  const times = useCountdown(game)
   const inProgress = game.status === 'IN_PROGRESS'
   const shownPresence = presenceShown(viewer, game)
   const action = endAction(viewer, game)
@@ -220,8 +219,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
         online={onlineOf(top, shownPresence, presence)}
         captures={captured[top]}
         lead={captured[top].points - captured[bottom].points}
-        timeLeftMs={times?.[top]}
-        running={game.runningClock === top}
+        clock={<SideClock game={game} color={top} />}
       />
       <GameBoard
         game={game}
@@ -234,8 +232,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
         online={onlineOf(bottom, shownPresence, presence)}
         captures={captured[bottom]}
         lead={captured[bottom].points - captured[top].points}
-        timeLeftMs={times?.[bottom]}
-        running={game.runningClock === bottom}
+        clock={<SideClock game={game} color={bottom} />}
       />
       {offer && (
         <DrawOffer
@@ -276,6 +273,19 @@ function onlineOf(color: Color, shown: Color[], presence: Presence | undefined):
     return undefined
   }
   return color === 'WHITE' ? presence.whiteOnline : presence.blackOnline
+}
+
+/**
+ * One side's clock in a game with a time limit, counting down while it runs (ADR 0018). A component of its own, so its
+ * ticks, ten a second, draw only this clock again and not the whole page with the board. Once the game has ended, the
+ * clock stays at the server's final value. Nothing in a game without a time limit.
+ */
+function SideClock({ game, color }: { game: Game; color: Color }) {
+  const times = useCountdown(game)
+  if (!times) {
+    return null
+  }
+  return <Clock color={color} timeLeftMs={times[color]} running={game.runningClock === color} />
 }
 
 /** For the creator of a friend game while it waits for the friend: the link to send. */
