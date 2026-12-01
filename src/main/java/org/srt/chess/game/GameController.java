@@ -69,19 +69,24 @@ class GameController {
      * The body is optional, so the v1 frontend, which sends none, still starts a solo game. For
      * {@code {"mode": "FRIEND"}} the answer also carries the creator's color and token (ADR 0015). Because of the
      * token, the answer is marked {@code Cache-Control: no-store}, so no browser or proxy keeps a copy of it.
+     * A friend game may have a time control, e.g. {@code {"mode": "FRIEND", "timeControl": {"minutes": 3,
+     * "incrementSeconds": 2}}} (ADR 0018).
      */
     @Operation(summary = "Start a game", description = "Without a body, starts a solo game. With "
-            + "`{\"mode\": \"FRIEND\"}`, the caller becomes the first player and gets `yourColor` and `playerToken`.")
+            + "`{\"mode\": \"FRIEND\"}`, the caller becomes the first player and gets `yourColor` and `playerToken`. A friend "
+            + "game may have a `timeControl`; without one it has no time limit.")
     @ApiResponse(responseCode = "201", description = "The new game",
             headers = @Header(name = "Location", description = "The game's URL",
                     schema = @Schema(type = "string", format = "uri")),
             content = @Content(schema = @Schema(implementation = GameResponse.class)))
-    @ApiResponse(responseCode = "400", description = "An unknown mode, or another field in the body",
+    @ApiResponse(responseCode = "400", description = "An unknown mode, another field in the body, a time control "
+            + "that isn't one of the allowed ones or lacks a field, or a time control on a solo game",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping
     ResponseEntity<GameResponse> start(@RequestBody(required = false) StartGameRequest request) {
         GameMode mode = Optional.ofNullable(request).map(StartGameRequest::mode).orElse(GameMode.SOLO);
-        GameResponse game = gameService.start(mode);
+        TimeControl timeControl = Optional.ofNullable(request).map(StartGameRequest::timeControl).orElse(null);
+        GameResponse game = gameService.start(mode, timeControl);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(game.id())

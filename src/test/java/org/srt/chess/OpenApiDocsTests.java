@@ -69,17 +69,51 @@ class OpenApiDocsTests {
                 .jsonPath("$.components.schemas.GameResponse.required").value((List<String> required) ->
                         assertThat(required).containsExactlyInAnyOrder(
                                 "id", "version", "fen", "sideToMove", "check", "status", "mode", "waitingForOpponent",
-                                "winner", "drawOfferedBy", "legalMoves", "yourColor", "playerToken"));
+                                "winner", "drawOfferedBy", "timeControl", "whiteTimeLeftMs", "blackTimeLeftMs",
+                                "runningClock", "legalMoves", "yourColor", "playerToken"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"winner", "drawOfferedBy", "yourColor", "playerToken"})
+    @ValueSource(strings = {"winner", "drawOfferedBy", "runningClock", "yourColor", "playerToken"})
     void marksTheFieldsOfTheGameThatCanBeNullAsNullable(String field) {
         client.get().uri("/v3/api-docs")
                 .exchange()
                 .expectBody()
                 .jsonPath("$.components.schemas.GameResponse.properties." + field + ".type")
                 .value((List<String> types) -> assertThat(types).containsExactlyInAnyOrder("string", "null"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"whiteTimeLeftMs", "blackTimeLeftMs"})
+    void marksTheTimesLeftAsNullable(String field) {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.components.schemas.GameResponse.properties." + field + ".type")
+                .value((List<String> types) -> assertThat(types).containsExactlyInAnyOrder("integer", "null"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GameResponse", "StartGameRequest"})
+    void writesTheNullableTimeControlAsAReferenceOrNull(String schema) {
+        // springdoc alone would write {"type": "null", "$ref": ...}, which OpenAPI 3.1 reads as "both at once".
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.components.schemas." + schema + ".properties.timeControl.$ref").doesNotExist()
+                .jsonPath("$.components.schemas." + schema + ".properties.timeControl.anyOf[0].$ref")
+                .isEqualTo("#/components/schemas/TimeControl")
+                .jsonPath("$.components.schemas." + schema + ".properties.timeControl.anyOf[1].type")
+                .isEqualTo("null");
+    }
+
+    @Test
+    void requiresBothFieldsOfATimeControl() {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.components.schemas.TimeControl.required").value((List<String> required) ->
+                        assertThat(required).containsExactlyInAnyOrder("minutes", "incrementSeconds"));
     }
 
     @Test
