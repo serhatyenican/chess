@@ -24,7 +24,7 @@ See `docs/adr/` for the reasoning behind each choice.
 - Base package: `org.srt.chess`
 
 ## Key decisions
-- Game types, in build order: solo (v1), two players via a shared link (v2), against a bot (v3).
+- Game types, in build order: solo (v1), two players via a shared link (v2), against a bot (v5).
 - No user accounts in the first version: games are joined through a shareable link.
   Accounts and login come in a later phase.
 - Players without accounts (ADR 0015): in a two-player game each player holds a secret token, returned once when
@@ -74,8 +74,13 @@ Version 1 ([#63 v1 · Solo game](https://github.com/serhatyenican/chess/issues/6
 sides) in a desktop browser, running locally. Every move is stored, games can be resumed via their link, and
 "Leave game" ends a game. No accounts, no time limit, no mobile layout yet.
 Milestones: v1 · M1 Foundation, v1 · M2 Chess rules, v1 · M3 Game API and storage, v1 · M4 Board in the browser.
-Later versions (not detailed yet, each gets its own version issue when planned): v2 two players via link, v3 bot,
-then timed games, accounts and friends, and mobile.
+Version 2 ([#67 v2 · Two players via a shared link](https://github.com/serhatyenican/chess/issues/67)): two people
+play each other from their own devices. One starts a game and sends its link, the other joins, and anyone else with the
+link watches. Moves and presence are pushed live over STOMP, players can resign and agree to a draw, and a test session
+runs on AWS. Milestones: v2 · M1 Run on AWS, v2 · M2 Play a friend via link, v2 · M3 Live moves,
+v2 · M4 Resign and draw.
+Later versions (not detailed yet, each has a version issue that is planned when its turn comes), in build order:
+v3 timed games (#69), v4 accounts and friends (#70), v5 bot (#68), v6 mobile (#71).
 
 ## Working conventions
 - Small, focused changes with tests.
