@@ -1,18 +1,21 @@
 /**
  * Every way a call to the game API can fail, so a component needs to catch only this one type.
- * `status` is the HTTP status, or null when no response arrived at all.
+ * `status` is the HTTP status, or null when no response arrived at all. `type` is the ProblemDetail's type, when the
+ * server set one, such as NOT_LOGGED_IN.
  */
 export class ApiError extends Error {
   readonly status: number | null
   readonly title: string
   readonly detail: string
+  readonly type: string | null
 
-  constructor(status: number | null, title: string, detail: string, options?: ErrorOptions) {
+  constructor(status: number | null, title: string, detail: string, options?: ErrorOptions & { type?: string }) {
     super(`${title}: ${detail}`, options)
     this.name = 'ApiError'
     this.status = status
     this.title = title
     this.detail = detail
+    this.type = options?.type ?? null
   }
 
   /** The server answered with an error status. Spring sends a ProblemDetail, whose title and detail are kept. */
@@ -27,6 +30,7 @@ export class ApiError extends Error {
       response.status,
       problem?.title ?? (response.statusText || 'Request failed'),
       problem?.detail ?? `The server answered with status ${response.status}.`,
+      { type: problem?.type },
     )
   }
 
@@ -47,8 +51,15 @@ const UNREACHABLE_DETAIL = 'Could not reach the server. Check that it is running
 /** Bad Gateway, Service Unavailable and Gateway Timeout: a proxy couldn't get an answer from the server behind it. */
 const GATEWAY_ERRORS = [502, 503, 504]
 
-/** The fields of Spring's ProblemDetail (RFC 9457) that we use. */
+/**
+ * The problem type of a request without login, or whose login has ended (ADR 0019). Other 401 answers, such as a game
+ * request without a player token (ADR 0015), don't have it.
+ */
+export const NOT_LOGGED_IN = '/problems/not-logged-in'
+
+/** The fields of Spring's ProblemDetail (RFC 9457) that we use. Spring leaves out a type it wasn't given. */
 type ProblemDetail = {
+  type: string
   title: string
   detail: string
 }

@@ -34,7 +34,9 @@ class LoginRequiredApiTests {
                 .expectHeader().doesNotExist(HttpHeaders.LOCATION)
                 .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .expectBody()
-                .jsonPath("$.title").isEqualTo("Not logged in");
+                .jsonPath("$.title").isEqualTo("Not logged in")
+                // The frontend relies on the type to tell an ended login from other 401 answers.
+                .jsonPath("$.type").isEqualTo("/problems/not-logged-in");
     }
 
     @Test
