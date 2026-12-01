@@ -2,8 +2,8 @@ import { screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/ApiError'
 import type { Game } from '../api/game'
-import { getGame, startGame } from '../api/games'
-import { FRIEND_GAME_WAITING, NEW_GAME as GAME } from '../test/games'
+import { getGame, listGames, startGame } from '../api/games'
+import { FRIEND_GAME_WAITING, NEW_GAME as GAME, NO_GAMES } from '../test/games'
 import { renderAt } from '../test/renderAt'
 
 // Replaces every function of the API module with a mock, like @MockitoBean in a Spring test.
@@ -12,6 +12,7 @@ vi.mock('../api/games')
 beforeEach(() => {
   // The game page loads the game after the navigation; it stays loading, since these tests are about the start page.
   vi.mocked(getGame).mockReturnValue(new Promise(() => {}))
+  vi.mocked(listGames).mockResolvedValue(NO_GAMES)
 })
 
 /** Waits until the app has navigated to this game's page, which then asks for that game. */

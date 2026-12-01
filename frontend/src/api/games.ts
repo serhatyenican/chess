@@ -1,6 +1,7 @@
 import type {
   ChangeGameRequest,
   Game,
+  GameList,
   GameMode,
   PlayMoveRequest,
   StartGameRequest,
@@ -24,6 +25,14 @@ export function startGame(mode?: GameMode, timeControl?: TimeControl): Promise<G
   }
   // JSON.stringify leaves out a timeControl that is undefined, so a game without a time limit sends only its mode.
   return request('/api/games', jsonBody('POST', { mode, timeControl } satisfies StartGameRequest))
+}
+
+/**
+ * Loads the first page of the logged-in user's games: `GET /api/games` (#207). Only the games they play, ongoing
+ * first, then the one that changed last first.
+ */
+export function listGames(): Promise<GameList> {
+  return send<GameList>('/api/games')
 }
 
 /** Loads a game, e.g. when its link is opened again: `GET /api/games/{id}`. */
