@@ -69,6 +69,10 @@ See `docs/adr/` for the reasoning behind each choice.
 - Scripts: `npm run dev` (Vite on http://localhost:5173, proxies `/api` to Spring on 8080), `npm run build`
   (type check + production build), `npm run lint` (oxlint, the Vite template's linter), `npm test` (Vitest, runs once),
   `npm run test:watch`.
+- Every API request goes through `send` in `src/api/http.ts`, which adds the CSRF header and treats a 401 as an ended
+  login (the app then shows the login page). Who is logged in comes from `useLogin()` (`src/login/`); `RequireLogin`
+  guards every route except `/login` and `/signup`. Tests render the app with `renderAt(url)`, logged in as
+  `TEST_USER` unless they pass `{ loggedIn: null }` or `'ask'`.
 - Tests sit next to the code they test as `*.test.ts(x)`; shared test setup is in `src/test/setup.ts`.
   Import `describe`/`it`/`expect` from `vitest` (no globals).
 - API types are generated from the backend's OpenAPI spec into `src/api/schema.ts` (committed, never edited by hand);
