@@ -6,8 +6,8 @@ import org.srt.chess.engine.GameState;
  * Whether a stored game goes on, and if not, how it ended.
  * <p>
  * Unlike the engine's {@link org.srt.chess.engine.GameState}, which judges a position alone, this also knows endings
- * that come from what the players did, such as leaving, resigning or agreeing to a draw, and losing on time. The engine's {@code DRAW} is
- * stored as {@link #STALEMATE}, which keeps it apart from {@link #DRAW_AGREED}.
+ * that come from what the players did, such as leaving, resigning or agreeing to a draw, and losing on time. The
+ * engine's {@code DRAW} is stored as {@link #STALEMATE}, which keeps it apart from {@link #DRAW_AGREED}.
  */
 public enum GameStatus {
     IN_PROGRESS,

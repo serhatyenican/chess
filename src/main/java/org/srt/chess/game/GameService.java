@@ -228,9 +228,13 @@ class GameService {
      * too late: the game ends on time and the change is refused (ADR 0018).
      * <p>
      * The ending runs in a transaction of its own ({@link GameTimeouts#endOnTime}), which commits although the
-     * exception rolls back this method's transaction; this transaction has changed nothing yet. It is checked before
-     * the caller's token, so even a request without one tells that the time has run out, as the job would within a
-     * second anyway.
+     * exception rolls back this method's transaction; this transaction has changed nothing yet. The price: while the
+     * ending runs, this request holds two database connections, its own suspended one and the new one. That is fine
+     * for two players per game; if many late requests ever arrived at once and used up the pool, the check would move
+     * in front of the transaction, for example into a facade without {@code @Transactional}.
+     * <p>
+     * The time is checked before the caller's token, so even a request without one learns that the time has run out,
+     * as the job would tell everyone within a second anyway.
      */
     private Game findInTime(UUID id, Instant now) {
         Game game = find(id);
