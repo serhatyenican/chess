@@ -1,8 +1,10 @@
 package org.srt.chess.game;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -29,7 +31,14 @@ class LeaveGameApiTests {
     private static final String LEAVE = "{\"status\": \"LEFT\"}";
 
     @Autowired
+    RestTestClient anonymousClient;
+
     RestTestClient client;
+
+    @BeforeEach
+    void logIn() {
+        client = LoggedInClient.sharedFor(anonymousClient).client();
+    }
 
     @Test
     void leavesAGameInProgress() {

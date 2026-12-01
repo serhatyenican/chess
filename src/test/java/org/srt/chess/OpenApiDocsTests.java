@@ -181,6 +181,33 @@ class OpenApiDocsTests {
     }
 
     @Test
+    void documentsLoggingInAndOut() {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.paths['/api/session'].post.responses['401']").exists()
+                .jsonPath("$.paths['/api/session'].get.responses['401']").exists()
+                .jsonPath("$.paths['/api/session'].delete.responses['204']").exists()
+                .jsonPath("$.components.schemas.LogInRequest.required").value((List<String> required) ->
+                        assertThat(required).containsExactlyInAnyOrder("username", "password"));
+    }
+
+    @Test
+    void documentsThatEveryGameEndpointNeedsLogin() {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.paths['/api/games'].post.responses['401'].description").isEqualTo("Not logged in")
+                .jsonPath("$.paths['/api/games'].post.responses['401'].content['application/problem+json']"
+                        + ".schema['$ref']").isEqualTo("#/components/schemas/ProblemDetail")
+                // An operation that already answers 401 for a missing player token gets both reasons.
+                .jsonPath("$.paths['/api/games/{id}/moves'].post.responses['401'].description")
+                .isEqualTo("Not logged in, or a friend game, and no token of one of its players")
+                // Signing up is open, so it never answers 401.
+                .jsonPath("$.paths['/api/users'].post.responses['401']").doesNotExist();
+    }
+
+    @Test
     void servesSwaggerUi() {
         client.get().uri("/swagger-ui/index.html")
                 .exchange()

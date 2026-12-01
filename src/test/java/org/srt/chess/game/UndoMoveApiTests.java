@@ -1,6 +1,8 @@
 package org.srt.chess.game;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -27,7 +29,14 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 class UndoMoveApiTests {
 
     @Autowired
+    RestTestClient anonymousClient;
+
     RestTestClient client;
+
+    @BeforeEach
+    void logIn() {
+        client = LoggedInClient.sharedFor(anonymousClient).client();
+    }
 
     @Autowired
     JdbcClient jdbcClient;

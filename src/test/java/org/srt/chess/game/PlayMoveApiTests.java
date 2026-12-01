@@ -1,8 +1,10 @@
 package org.srt.chess.game;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
@@ -40,7 +42,14 @@ class PlayMoveApiTests {
     private static final String PAWN_BEFORE_PROMOTION = "7k/P7/8/8/8/8/8/K7 w - - 0 1";
 
     @Autowired
+    RestTestClient anonymousClient;
+
     RestTestClient client;
+
+    @BeforeEach
+    void logIn() {
+        client = LoggedInClient.sharedFor(anonymousClient).client();
+    }
 
     @Autowired
     JdbcClient jdbcClient;

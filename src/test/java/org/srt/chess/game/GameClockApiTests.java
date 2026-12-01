@@ -3,6 +3,7 @@ package org.srt.chess.game;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
 import org.srt.chess.engine.Color;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,7 +54,11 @@ class GameClockApiTests {
     int port;
 
     @Autowired
+    RestTestClient anonymousClient;
+
     RestTestClient client;
+
+    LoggedInClient user;
 
     @Autowired
     JsonMapper jsonMapper;
@@ -72,6 +77,8 @@ class GameClockApiTests {
 
     @BeforeEach
     void startATimedGameWithBothPlayers() {
+        user = LoggedInClient.sharedFor(anonymousClient);
+        client = user.client();
         CLOCK.set(START);
         given(colorRandom.nextBoolean()).willReturn(true);
         GameResponse started = post("/api/games", null,
@@ -135,7 +142,7 @@ class GameClockApiTests {
 
     @Test
     void pushesTheSameTimesAsTheAnswer() throws Exception {
-        watcher = StompTestClient.connect(port, messagingTemplate, jsonMapper);
+        watcher = StompTestClient.connect(port, user.cookieHeader(), messagingTemplate, jsonMapper);
         StompTestClient.Subscription game = watcher.subscribe(GameBroadcaster.topic(id));
         move(white, "e2e4");
         game.next(GameResponse.class);

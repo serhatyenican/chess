@@ -15,10 +15,38 @@ export interface paths {
         put?: never;
         /**
          * Sign up
-         * @description Creates an account. Needs the CSRF token: the value of the `XSRF-TOKEN` cookie in an `X-XSRF-TOKEN` header.
+         * @description Creates an account and logs it in: the answer sets the session cookie, and a new `XSRF-TOKEN` cookie. Needs the CSRF token, like every POST: the value of the `XSRF-TOKEN` cookie in an `X-XSRF-TOKEN` header.
          */
         post: operations["signUp"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is logged in
+         * @description Open without login; answers 401 if nobody is logged in.
+         */
+        get: operations["get"];
+        put?: never;
+        /**
+         * Log in
+         * @description Starts a session: the answer sets the session cookie, and a new `XSRF-TOKEN` cookie. Needs the CSRF token, like every POST.
+         */
+        post: operations["logIn"];
+        /**
+         * Log out
+         * @description Ends the session. Needs the CSRF token, like every DELETE.
+         */
+        delete: operations["logOut"];
         options?: never;
         head?: never;
         patch?: never;
@@ -119,7 +147,7 @@ export interface paths {
          * Get a game
          * @description With a player's token, `yourColor` is that player's color.
          */
-        get: operations["get"];
+        get: operations["get_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -189,6 +217,15 @@ export interface components {
             id: string;
             /** @description The username as it was typed at sign-up */
             username: string;
+        };
+        LogInRequest: {
+            /**
+             * @description The username, in any letter case
+             * @example serhat
+             */
+            username: string;
+            /** Format: password */
+            password: string;
         };
         StartGameRequest: {
             /**
@@ -315,7 +352,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The new account */
+            /** @description The new account, now logged in */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -344,6 +381,122 @@ export interface operations {
             };
             /** @description An account has this username, in any letter case */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The logged-in user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Nobody is logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    logIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogInRequest"];
+            };
+        };
+        responses: {
+            /** @description The logged-in user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description A missing field, or another field in the body */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Wrong username or password; the answer doesn't say which */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The CSRF token is missing or wrong */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    logOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Logged out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not logged in, or nobody is logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The CSRF token is missing or wrong */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -386,6 +539,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
         };
     };
     join: {
@@ -410,6 +572,15 @@ export interface operations {
             };
             /** @description The id is not a UUID */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -470,7 +641,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description A friend game, and no token of one of its players */
+            /** @description Not logged in, or a friend game, and no token of one of its players */
             401: {
                 headers: {
                     /** @description Bearer */
@@ -548,7 +719,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description No token of one of the game's players */
+            /** @description Not logged in, or no token of one of the game's players */
             401: {
                 headers: {
                     /** @description Bearer */
@@ -608,7 +779,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description No token of one of the game's players */
+            /** @description Not logged in, or no token of one of the game's players */
             401: {
                 headers: {
                     /** @description Bearer */
@@ -639,7 +810,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -661,6 +832,15 @@ export interface operations {
             };
             /** @description The id is not a UUID */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -712,7 +892,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description A friend game, and no token of one of its players */
+            /** @description Not logged in, or a friend game, and no token of one of its players */
             401: {
                 headers: {
                     /** @description Bearer */
@@ -775,6 +955,15 @@ export interface operations {
             };
             /** @description The id is not a UUID, or the ply not a number */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

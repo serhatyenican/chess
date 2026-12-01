@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -19,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 /**
  * Checks how {@link GameExceptionHandler} answers errors that a real race between two requests would cause. A race
@@ -26,10 +29,12 @@ import static org.mockito.BDDMockito.given;
  * really raises them is shown in {@link GameRepositoryTests}.
  * <p>
  * {@code @WebMvcTest} starts only the web layer: the controller and the exception handler, without a database. It
- * doesn't load our security setup by itself, hence the import.
+ * doesn't load our security setup by itself, hence the import. The requests come from a made-up logged-in user
+ * ({@code @WithMockUser}) and carry a CSRF token; the accounts, which the security setup needs, are a mock.
  */
 @WebMvcTest(GameController.class)
 @Import(SecurityConfiguration.class)
+@WithMockUser
 class GameErrorMappingTests {
 
     private static final UUID ID = UUID.randomUUID();
@@ -39,6 +44,9 @@ class GameErrorMappingTests {
 
     @MockitoBean
     GameService gameService;
+
+    @MockitoBean
+    UserDetailsService userDetailsService;
 
     @Test
     void answersTwoMovesRacingEachOtherWithConflict() {
@@ -63,7 +71,7 @@ class GameErrorMappingTests {
     void answersTwoJoinsRacingEachOtherWithConflict() {
         given(gameService.join(any())).willThrow(violationOf(GameExceptionHandler.ONE_PLAYER_PER_COLOR));
 
-        assertThat(mvc.post().uri("/api/games/{id}/players", ID))
+        assertThat(mvc.post().uri("/api/games/{id}/players", ID).with(csrf()))
                 .hasStatus(409)
                 .bodyJson().extractingPath("$.detail")
                 .isEqualTo("The game was changed by another request. Load it again and retry.");
@@ -81,6 +89,7 @@ class GameErrorMappingTests {
 
     private MockMvcTester.MockMvcRequestBuilder playMove() {
         return mvc.post().uri("/api/games/{id}/moves", ID)
+                .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"move\": \"e2e4\"}");
     }

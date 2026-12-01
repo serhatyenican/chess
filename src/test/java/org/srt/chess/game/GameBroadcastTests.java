@@ -3,6 +3,7 @@ package org.srt.chess.game;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
 import org.srt.chess.engine.Color;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,7 +39,11 @@ class GameBroadcastTests {
     int port;
 
     @Autowired
+    RestTestClient anonymousClient;
+
     RestTestClient client;
+
+    LoggedInClient user;
 
     @Autowired
     JsonMapper jsonMapper;
@@ -60,9 +65,11 @@ class GameBroadcastTests {
 
     @BeforeEach
     void startAFriendGameAndSubscribe() throws Exception {
+        user = LoggedInClient.sharedFor(anonymousClient);
+        client = user.client();
         given(colorRandom.nextBoolean()).willReturn(true);
         started = start();
-        watcher = StompTestClient.connect(port, messagingTemplate, jsonMapper);
+        watcher = StompTestClient.connect(port, user.cookieHeader(), messagingTemplate, jsonMapper);
         game = watcher.subscribe(GameBroadcaster.topic(started.id()));
     }
 
@@ -181,7 +188,8 @@ class GameBroadcastTests {
 
     @Test
     void passesNoMessageFromAClientOnToTheSubscribers() throws Exception {
-        try (StompTestClient sender = StompTestClient.connect(port, messagingTemplate, jsonMapper)) {
+        try (StompTestClient sender = StompTestClient.connect(port, user.cookieHeader(), messagingTemplate,
+                jsonMapper)) {
             sender.send(GameBroadcaster.topic(started.id()), "{\"fen\": \"a made-up game\"}");
             // The sender's frames are handled in order, so once this subscription is active, the SEND was handled
             // too; only then may the real change follow.
@@ -203,9 +211,15 @@ class GameBroadcastTests {
     }
 
     @Test
+    void refusesAConnectionWithoutLogin() {
+        assertThatThrownBy(() -> StompTestClient.connectWithoutLogin(port, messagingTemplate, jsonMapper))
+                .hasMessageContaining("401");
+    }
+
+    @Test
     void refusesAConnectionFromAnotherWebsite() {
-        assertThatThrownBy(() -> StompTestClient.connectFrom("https://another-site.example", port, messagingTemplate,
-                jsonMapper)).hasMessageContaining("403");
+        assertThatThrownBy(() -> StompTestClient.connectFrom("https://another-site.example", port,
+                user.cookieHeader(), messagingTemplate, jsonMapper)).hasMessageContaining("403");
     }
 
     private RestTestClient.ResponseSpec drawOffer(HttpMethod method, String token) {

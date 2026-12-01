@@ -83,32 +83,52 @@ final class StompTestClient implements AutoCloseable {
     }
 
     /**
-     * Connects without a player token, as a watcher.
+     * Connects as a logged-in user without a player token, as a watcher.
+     *
+     * @param cookieHeader the session and CSRF cookies of a logged-in user ({@code LoggedInClient.cookieHeader()}):
+     *                     the handshake is an ordinary HTTP request and needs login (ADR 0019)
      */
-    static StompTestClient connect(int port, SimpMessagingTemplate messagingTemplate, JsonMapper jsonMapper)
-            throws Exception {
-        return new StompTestClient(port, new WebSocketHttpHeaders(), new StompHeaders(), messagingTemplate,
+    static StompTestClient connect(int port, String cookieHeader, SimpMessagingTemplate messagingTemplate,
+            JsonMapper jsonMapper) throws Exception {
+        return new StompTestClient(port, handshakeHeaders(cookieHeader), new StompHeaders(), messagingTemplate,
                 jsonMapper);
     }
 
     /**
-     * Connects with a player token in the {@code CONNECT} frame, as a player's browser does.
+     * Connects as a logged-in user with a player token in the {@code CONNECT} frame, as a player's browser does.
      */
-    static StompTestClient connectWithToken(int port, String token, SimpMessagingTemplate messagingTemplate,
-            JsonMapper jsonMapper) throws Exception {
+    static StompTestClient connectWithToken(int port, String cookieHeader, String token,
+            SimpMessagingTemplate messagingTemplate, JsonMapper jsonMapper) throws Exception {
         StompHeaders connectHeaders = new StompHeaders();
         connectHeaders.add(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-        return new StompTestClient(port, new WebSocketHttpHeaders(), connectHeaders, messagingTemplate, jsonMapper);
+        return new StompTestClient(port, handshakeHeaders(cookieHeader), connectHeaders, messagingTemplate,
+                jsonMapper);
     }
 
     /**
-     * Connects from a page of another website, as given by the {@code Origin} header of the WebSocket handshake.
+     * Connects as a logged-in user from a page of another website, as given by the {@code Origin} header of the
+     * WebSocket handshake.
      */
-    static StompTestClient connectFrom(String origin, int port, SimpMessagingTemplate messagingTemplate,
-            JsonMapper jsonMapper) throws Exception {
-        WebSocketHttpHeaders handshakeHeaders = new WebSocketHttpHeaders();
+    static StompTestClient connectFrom(String origin, int port, String cookieHeader,
+            SimpMessagingTemplate messagingTemplate, JsonMapper jsonMapper) throws Exception {
+        WebSocketHttpHeaders handshakeHeaders = handshakeHeaders(cookieHeader);
         handshakeHeaders.setOrigin(origin);
         return new StompTestClient(port, handshakeHeaders, new StompHeaders(), messagingTemplate, jsonMapper);
+    }
+
+    /**
+     * Connects without login, which the handshake refuses.
+     */
+    static StompTestClient connectWithoutLogin(int port, SimpMessagingTemplate messagingTemplate,
+            JsonMapper jsonMapper) throws Exception {
+        return new StompTestClient(port, new WebSocketHttpHeaders(), new StompHeaders(), messagingTemplate,
+                jsonMapper);
+    }
+
+    private static WebSocketHttpHeaders handshakeHeaders(String cookieHeader) {
+        WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+        headers.add(HttpHeaders.COOKIE, cookieHeader);
+        return headers;
     }
 
     /**

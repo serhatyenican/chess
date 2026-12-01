@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -49,7 +50,11 @@ class PresenceApiTests {
     int port;
 
     @Autowired
+    RestTestClient anonymousClient;
+
     RestTestClient client;
+
+    LoggedInClient user;
 
     @Autowired
     SimpMessagingTemplate messagingTemplate;
@@ -70,6 +75,8 @@ class PresenceApiTests {
 
     @BeforeEach
     void startAFriendGameAndWatchItsPresence() throws Exception {
+        user = LoggedInClient.sharedFor(anonymousClient);
+        client = user.client();
         given(colorRandom.nextBoolean()).willReturn(true);
         GameResponse started = client.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -81,7 +88,7 @@ class PresenceApiTests {
                 .getResponseBody();
         id = started.id();
         white = started.playerToken();
-        presence = watch(open(StompTestClient.connect(port, messagingTemplate, jsonMapper)));
+        presence = watch(open(StompTestClient.connect(port, user.cookieHeader(), messagingTemplate, jsonMapper)));
     }
 
     @AfterEach
@@ -95,8 +102,8 @@ class PresenceApiTests {
         openGame(white);
         assertThat(presence.next(Presence.class)).isEqualTo(WHITE);
 
-        StompTestClient.Subscription latecomer = watch(open(StompTestClient.connect(port, messagingTemplate,
-                jsonMapper)));
+        StompTestClient.Subscription latecomer = watch(open(StompTestClient.connect(port, user.cookieHeader(),
+                messagingTemplate, jsonMapper)));
 
         assertThat(latecomer.next(Presence.class)).isEqualTo(WHITE);
     }
@@ -132,7 +139,8 @@ class PresenceApiTests {
     @Test
     void takesAPlayerOfflineWhoUnsubscribes() throws Exception {
         presence.next(Presence.class);
-        StompTestClient tab = open(StompTestClient.connectWithToken(port, white, messagingTemplate, jsonMapper));
+        StompTestClient tab = open(StompTestClient.connectWithToken(port, user.cookieHeader(), white,
+                messagingTemplate, jsonMapper));
         StompTestClient.Subscription game = tab.subscribe(GameBroadcaster.topic(id));
         assertThat(presence.next(Presence.class)).isEqualTo(WHITE);
 
@@ -146,8 +154,9 @@ class PresenceApiTests {
     void neverShowsAConnectionWithoutAPlayersTokenOnline(boolean withToken) throws Exception {
         presence.next(Presence.class);
         StompTestClient tab = open(withToken
-                ? StompTestClient.connectWithToken(port, PlayerToken.generate().value(), messagingTemplate, jsonMapper)
-                : StompTestClient.connect(port, messagingTemplate, jsonMapper));
+                ? StompTestClient.connectWithToken(port, user.cookieHeader(), PlayerToken.generate().value(),
+                        messagingTemplate, jsonMapper)
+                : StompTestClient.connect(port, user.cookieHeader(), messagingTemplate, jsonMapper));
 
         tab.subscribe(GameBroadcaster.topic(id));
         // Had the subscription above made anyone online, that push would come before the one for this one.
@@ -167,7 +176,8 @@ class PresenceApiTests {
                 .returnResult()
                 .getResponseBody()
                 .id();
-        StompTestClient tab = open(StompTestClient.connectWithToken(port, white, messagingTemplate, jsonMapper));
+        StompTestClient tab = open(StompTestClient.connectWithToken(port, user.cookieHeader(), white,
+                messagingTemplate, jsonMapper));
 
         tab.subscribe(GameBroadcaster.topic(otherGame));
         tab.subscribe(GameBroadcaster.presenceTopic(id));
@@ -186,7 +196,8 @@ class PresenceApiTests {
      * Opens the game in a new connection with the player's token, as the game page of their browser does.
      */
     private StompTestClient openGame(String token) throws Exception {
-        StompTestClient tab = open(StompTestClient.connectWithToken(port, token, messagingTemplate, jsonMapper));
+        StompTestClient tab = open(StompTestClient.connectWithToken(port, user.cookieHeader(), token,
+                messagingTemplate, jsonMapper));
         tab.subscribe(GameBroadcaster.topic(id));
         return tab;
     }

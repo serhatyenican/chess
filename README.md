@@ -90,11 +90,37 @@ Requirements: JDK 25, Docker, and Node.js in the LTS version from `frontend/.nvm
 
 4. Open http://localhost:5173 and click **New game**. The frontend's dev server forwards `/api` requests to Spring,
    so the browser only talks to port 5173.
+   Until the login page arrives (#201), the API refuses the browser's calls with 401; try the API as below instead.
 
 Without Docker Compose and `.env`, `./gradlew bootTestRun` replaces steps 1 and 2: it starts the backend against a
 throwaway Testcontainers Postgres (Docker must still be running; games are lost when it stops).
 
 The API documentation is at http://localhost:8080/swagger-ui.html, where you can also try the calls.
+
+### Try the API
+
+Everything except signing up and logging in needs a login (ADR 0019). The login is a session cookie, and every
+`POST`, `PATCH` and `DELETE` also needs the CSRF token: the server sends it in the `XSRF-TOKEN` cookie, and the request
+sends it back in an `X-XSRF-TOKEN` header.
+
+**In Swagger UI**, call `POST /api/users` (sign up) or `POST /api/session` (log in) under "Try it out". The browser
+keeps the cookies, and Swagger UI adds the header by itself, so the other calls work afterwards.
+
+**With curl**, a cookie file keeps the cookies between calls, and the token is read from it before each change. Login
+replaces the token, so read it again after logging in:
+
+```bash
+jar=$(mktemp)
+token() { awk '$6 == "XSRF-TOKEN" { t = $7 } END { print t }' "$jar"; }
+
+curl -s -c "$jar" -b "$jar" localhost:8080/api/session    # 401, but hands out the XSRF-TOKEN cookie
+curl -s -c "$jar" -b "$jar" -H "X-XSRF-TOKEN: $(token)" -H 'Content-Type: application/json' \
+     -d '{"username": "serhat", "password": "a password"}' localhost:8080/api/users      # sign up, logs in
+curl -s -c "$jar" -b "$jar" -H "X-XSRF-TOKEN: $(token)" -X POST localhost:8080/api/games    # start a solo game
+curl -s -c "$jar" -b "$jar" -H "X-XSRF-TOKEN: $(token)" -X DELETE localhost:8080/api/session # log out
+```
+
+Later, log in again with the same body sent to `POST /api/session`.
 
 ### Run the backend as a Docker image
 
