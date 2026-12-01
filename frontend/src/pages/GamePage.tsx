@@ -22,6 +22,7 @@ import ShareLink from '../components/ShareLink'
 import SideBar from '../components/SideBar'
 import StartGameButton from '../components/StartGameButton'
 import { applyUpdate, type UpdateSource } from './gameUpdates'
+import { useCountdown } from './useCountdown'
 import {
   boardSide,
   canMoveNow,
@@ -189,6 +190,8 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const bottom = boardSide(viewer)
   const top = opponent(bottom)
   const captured = capturedPieces(game.fen)
+  // After the game has ended, the clocks stay at the server's final values: no clock runs any more.
+  const times = useCountdown(game)
   const inProgress = game.status === 'IN_PROGRESS'
   const shownPresence = presenceShown(viewer, game)
   const action = endAction(viewer, game)
@@ -217,6 +220,8 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
         online={onlineOf(top, shownPresence, presence)}
         captures={captured[top]}
         lead={captured[top].points - captured[bottom].points}
+        timeLeftMs={times?.[top]}
+        running={game.runningClock === top}
       />
       <GameBoard
         game={game}
@@ -229,6 +234,8 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
         online={onlineOf(bottom, shownPresence, presence)}
         captures={captured[bottom]}
         lead={captured[bottom].points - captured[top].points}
+        timeLeftMs={times?.[bottom]}
+        running={game.runningClock === bottom}
       />
       {offer && (
         <DrawOffer
