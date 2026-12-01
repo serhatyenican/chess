@@ -1,4 +1,4 @@
-import type { Game } from '../api/game'
+import type { Game, GameList } from '../api/game'
 
 // Games as the API returns them, for tests. Each test can change what it needs: `{ ...NEW_GAME, status: 'LEFT' }`.
 // Each has the version the server would give it, one more per change since the start (ADR 0016): the game page only
@@ -8,6 +8,12 @@ const ID = '41052abf-657d-4047-8741-e41cc9c17a9a'
 
 // The players of the friend games below: TEST_USER (renderAt.tsx) plays White against a friend (ADR 0020).
 const FRIEND_PLAYERS = { whitePlayer: 'serhat', blackPlayer: 'friend' }
+
+/**
+ * The list of a user who has no games yet. Test files whose tests show the start page answer `listGames` with it, since
+ * the start page lists the user's games (#208).
+ */
+export const NO_GAMES: GameList = { games: [], hasMore: false }
 
 /** A solo game that has just started; TEST_USER owns it and plays both sides. */
 export const NEW_GAME: Game = {

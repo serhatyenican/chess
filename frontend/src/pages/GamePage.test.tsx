@@ -1,13 +1,18 @@
 import { screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/ApiError'
-import { getGame } from '../api/games'
+import { getGame, listGames } from '../api/games'
 import { CHECK_STYLE } from '../components/boardStyles'
 import { hasMark, pieceOn } from '../test/board'
-import { GAME_AFTER_E4, GAME_IN_CHECK, NEW_GAME } from '../test/games'
+import { GAME_AFTER_E4, GAME_IN_CHECK, NEW_GAME, NO_GAMES } from '../test/games'
 import { renderAt } from '../test/renderAt'
 
 vi.mock('../api/games')
+
+beforeEach(() => {
+  // The link back to the start page shows the user's games.
+  vi.mocked(listGames).mockResolvedValue(NO_GAMES)
+})
 
 afterEach(() => {
   vi.resetAllMocks()

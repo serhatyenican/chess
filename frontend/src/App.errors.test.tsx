@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import type { Game } from './api/game'
-import { getGame, startGame } from './api/games'
-import { NEW_GAME } from './test/games'
+import { getGame, listGames, startGame } from './api/games'
+import { NEW_GAME, NO_GAMES } from './test/games'
 import { renderAt } from './test/renderAt'
 
 // An error while rendering shows an error page instead of a blank page (#107).
@@ -20,6 +20,7 @@ let consoleError: MockInstance<typeof console.error>
 beforeEach(() => {
   // React and the boundary log the expected error: kept out of the test output, and checked below.
   consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.mocked(listGames).mockResolvedValue(NO_GAMES)
 })
 
 afterEach(() => {

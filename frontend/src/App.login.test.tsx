@@ -1,10 +1,10 @@
 import { act, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NOT_LOGGED_IN } from './api/ApiError'
-import { getGame } from './api/games'
+import { getGame, listGames } from './api/games'
 import { send } from './api/http'
 import { getSession, logIn, logOut, signUp } from './api/session'
-import { NEW_GAME } from './test/games'
+import { NEW_GAME, NO_GAMES } from './test/games'
 import { renderAt, TEST_USER } from './test/renderAt'
 
 // Everything needs login (ADR 0019, #201): the login and sign-up pages, and what happens around them.
@@ -16,6 +16,7 @@ const GAME_LINK = `/games/${NEW_GAME.id}`
 
 beforeEach(() => {
   vi.mocked(getGame).mockResolvedValue(NEW_GAME)
+  vi.mocked(listGames).mockResolvedValue(NO_GAMES)
 })
 
 afterEach(() => {

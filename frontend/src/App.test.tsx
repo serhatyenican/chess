@@ -1,10 +1,14 @@
 import { screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
-import { getGame } from './api/games'
-import { NEW_GAME } from './test/games'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getGame, listGames } from './api/games'
+import { NEW_GAME, NO_GAMES } from './test/games'
 import { renderAt } from './test/renderAt'
 
 vi.mock('./api/games')
+
+beforeEach(() => {
+  vi.mocked(listGames).mockResolvedValue(NO_GAMES)
+})
 
 describe('App', () => {
   it('shows the heading on every page', () => {

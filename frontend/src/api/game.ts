@@ -16,6 +16,12 @@ export type GameMode = Game['mode']
 /** Minutes per side, plus seconds added after each move (ADR 0018). */
 export type TimeControl = components['schemas']['TimeControl']
 
+/** One page of the logged-in user's games (#207): `GET /api/games`. */
+export type GameList = components['schemas']['GameListResponse']
+
+/** One of the logged-in user's games, as the list of their games shows it. */
+export type GameSummary = components['schemas']['GameSummary']
+
 // The request bodies. games.ts checks its bodies against these with `satisfies`, so a renamed field fails the build.
 
 export type StartGameRequest = components['schemas']['StartGameRequest']
