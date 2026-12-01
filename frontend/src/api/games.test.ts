@@ -13,7 +13,7 @@ import {
   startGame,
   undoMove,
 } from './games'
-import { playerTokenFor, savePlayerToken } from './playerTokens'
+import { savePlayerToken } from './playerTokens'
 import { NEW_GAME as GAME } from '../test/games'
 
 const ID = GAME.id
@@ -153,7 +153,6 @@ describe('player tokens', () => {
     waitingForOpponent: true,
     legalMoves: [],
     yourColor: 'WHITE',
-    playerToken: TOKEN,
   }
 
   it('startGame with a mode sends it as JSON', async () => {
@@ -177,29 +176,12 @@ describe('player tokens', () => {
     expect(sentRequest()).toMatchObject({ body: '{"mode":"FRIEND","timeControl":{"minutes":3,"incrementSeconds":2}}' })
   })
 
-  it('startGame saves the token of a new friend game', async () => {
-    respondWith(201, FRIEND_GAME)
-
-    await startGame('FRIEND')
-
-    expect(playerTokenFor(ID)).toBe(TOKEN)
-  })
-
-  it('joinGame posts to the players of the game and saves the new token', async () => {
-    respondWith(201, { ...FRIEND_GAME, waitingForOpponent: false, yourColor: 'BLACK', playerToken: 'joiner-token' })
+  it('joinGame posts to the players of the game', async () => {
+    respondWith(201, { ...FRIEND_GAME, waitingForOpponent: false, yourColor: 'BLACK' })
 
     await joinGame(ID)
 
     expect(sentRequest()).toMatchObject({ url: `/api/games/${ID}/players`, method: 'POST' })
-    expect(playerTokenFor(ID)).toBe('joiner-token')
-  })
-
-  it('saves nothing for an answer without a token', async () => {
-    respondWith(201, GAME)
-
-    await startGame()
-
-    expect(playerTokenFor(ID)).toBeUndefined()
   })
 
   it.each([

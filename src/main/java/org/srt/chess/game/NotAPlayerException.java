@@ -3,14 +3,12 @@ package org.srt.chess.game;
 import java.util.UUID;
 
 /**
- * Thrown when a request to change a friend game comes without the token of one of its players: no token, an unknown
- * one, or one of another game. {@link GameExceptionHandler} turns it into a 401 (ADR 0015).
- * <p>
- * The message never contains the token, so it can't leak into a log or an answer.
+ * Thrown when a logged-in user tries to change a game they aren't a player of: someone else's solo game, or a friend
+ * game they haven't joined. {@link GameExceptionHandler} turns it into a 403 (ADR 0020).
  */
 class NotAPlayerException extends TitledException {
 
     NotAPlayerException(UUID id) {
-        super("Not a player", "Only the players of game " + id + " may change it. Send your player token.");
+        super("Not a player", "Only the players of game " + id + " may change it");
     }
 }

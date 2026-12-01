@@ -1,15 +1,15 @@
 package org.srt.chess.game;
 
 /**
- * Who plays a game: one person moving both sides, or two players on their own devices (ADR 0015).
+ * Who plays a game: one person moving both sides, or two players on their own devices (ADR 0015, ADR 0020).
  */
 public enum GameMode {
     /**
-     * One person moves both sides. The game has no players, and anyone with its link may move.
+     * One person moves both sides: the game's only player, its owner. Anyone else with the link only watches.
      */
     SOLO,
     /**
-     * Two players, one per color, each identified by a secret token. Anyone else with the link only watches.
+     * Two players, one per color, each a user account. Anyone else with the link only watches.
      */
     FRIEND
 }

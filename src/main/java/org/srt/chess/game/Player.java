@@ -19,9 +19,6 @@ import java.time.Instant;
 /**
  * A player of a game: the account that plays it and its color (ADR 0020). A friend game has up to two, one per
  * color; a solo game has one, its owner, with no color, who plays both sides.
- * <p>
- * Until the server decides by login (#205), a friend game's player also holds the SHA-256 hash of their secret token
- * (ADR 0015). The token itself is never stored, so a leaked database hands out no tokens. The solo owner has none.
  */
 @Entity
 @Table(name = "players")
@@ -43,9 +40,6 @@ public class Player {
     @Enumerated(EnumType.STRING)
     private Color color;
 
-    // Null for the owner of a solo game.
-    private String tokenHash;
-
     @CreationTimestamp
     private Instant joinedAt;
 
@@ -53,11 +47,10 @@ public class Player {
         // for JPA
     }
 
-    Player(Game game, User user, Color color, String tokenHash) {
+    Player(Game game, User user, Color color) {
         this.game = game;
         this.user = user;
         this.color = color;
-        this.tokenHash = tokenHash;
     }
 
     public User user() {
@@ -78,9 +71,6 @@ public class Player {
         return color == null || color == side;
     }
 
-    public String tokenHash() {
-        return tokenHash;
-    }
 
     public Instant joinedAt() {
         return joinedAt;

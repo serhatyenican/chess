@@ -6,7 +6,6 @@ import org.srt.chess.engine.Move;
 import org.srt.chess.user.User;
 
 import java.time.Instant;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -20,21 +19,19 @@ class GameDrawOfferTests {
 
     private final User owner = user("owner");
 
-    private final User whiteUser = user("white");
+    private final User white = user("white");
 
-    private final User blackUser = user("black");
+    private final User black = user("black");
 
     private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
-    private final PlayerToken white = PlayerToken.generate();
-    private final PlayerToken black = PlayerToken.generate();
-    private final PlayerToken stranger = PlayerToken.generate();
+    private final User stranger = user("stranger");
 
     private final Game game = friendGameWithBothPlayers();
 
     @Test
     void letsAPlayerOfferADraw() {
-        game.offerDraw(Optional.of(black));
+        game.offerDraw(black.id());
 
         assertThat(game.drawOfferedBy()).contains(Color.BLACK);
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
@@ -42,18 +39,18 @@ class GameDrawOfferTests {
 
     @Test
     void rejectsOfferingTwice() {
-        game.offerDraw(Optional.of(white));
+        game.offerDraw(white.id());
 
-        assertThatThrownBy(() -> game.offerDraw(Optional.of(white)))
+        assertThatThrownBy(() -> game.offerDraw(white.id()))
                 .isInstanceOf(DrawOfferException.class)
                 .hasMessage("Game " + game.id() + " already has your draw offer");
     }
 
     @Test
     void tellsAPlayerWhoOffersBackToAcceptInstead() {
-        game.offerDraw(Optional.of(white));
+        game.offerDraw(white.id());
 
-        assertThatThrownBy(() -> game.offerDraw(Optional.of(black)))
+        assertThatThrownBy(() -> game.offerDraw(black.id()))
                 .isInstanceOf(DrawOfferException.class)
                 .hasMessage("Game " + game.id() + " already has a draw offer from your opponent: accept it with "
                         + "{\"status\": \"DRAW_AGREED\"}");
@@ -61,42 +58,41 @@ class GameDrawOfferTests {
     }
 
     @Test
-    void rejectsAnOfferWithoutAPlayersToken() {
-        assertThatThrownBy(() -> game.offerDraw(Optional.empty())).isInstanceOf(NotAPlayerException.class);
-        assertThatThrownBy(() -> game.offerDraw(Optional.of(stranger))).isInstanceOf(NotAPlayerException.class);
+    void rejectsAnOfferBySomeoneWhoIsNotOneOfThePlayers() {
+        assertThatThrownBy(() -> game.offerDraw(stranger.id())).isInstanceOf(NotAPlayerException.class);
         assertThat(game.drawOfferedBy()).isEmpty();
     }
 
     @Test
     void rejectsAnOfferWhileWaitingForTheOpponent() {
         Game waiting = Game.startFriendGame();
-        waiting.addPlayer(whiteUser, Color.WHITE, white.hash());
+        waiting.addPlayer(white, Color.WHITE);
 
-        assertThatThrownBy(() -> waiting.offerDraw(Optional.of(white))).isInstanceOf(WaitingForOpponentException.class);
+        assertThatThrownBy(() -> waiting.offerDraw(white.id())).isInstanceOf(WaitingForOpponentException.class);
         assertThat(waiting.drawOfferedBy()).isEmpty();
     }
 
     @Test
     void rejectsAnOfferInAGameThatHasEnded() {
-        game.resign(Optional.of(white), NOW);
+        game.resign(white.id(), NOW);
 
-        assertThatThrownBy(() -> game.offerDraw(Optional.of(black))).isInstanceOf(GameOverException.class);
+        assertThatThrownBy(() -> game.offerDraw(black.id())).isInstanceOf(GameOverException.class);
     }
 
     @Test
-    void rejectsAnOfferInASoloGameWhateverTheToken() {
+    void rejectsAnOfferInASoloGameWhoeverAsks() {
         Game solo = Game.start(owner);
 
-        assertThatThrownBy(() -> solo.offerDraw(Optional.empty()))
+        assertThatThrownBy(() -> solo.offerDraw(owner.id()))
                 .isInstanceOf(DrawOfferException.class)
                 .hasMessage("Game " + solo.id() + " is a solo game, which has no draw offers");
     }
 
     @Test
     void letsTheOffererWithdrawTheOffer() {
-        game.offerDraw(Optional.of(white));
+        game.offerDraw(white.id());
 
-        game.cancelDrawOffer(Optional.of(white));
+        game.cancelDrawOffer(white.id());
 
         assertThat(game.drawOfferedBy()).isEmpty();
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
@@ -104,9 +100,9 @@ class GameDrawOfferTests {
 
     @Test
     void letsTheOtherPlayerDeclineTheOffer() {
-        game.offerDraw(Optional.of(white));
+        game.offerDraw(white.id());
 
-        game.cancelDrawOffer(Optional.of(black));
+        game.cancelDrawOffer(black.id());
 
         assertThat(game.drawOfferedBy()).isEmpty();
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
@@ -114,26 +110,25 @@ class GameDrawOfferTests {
 
     @Test
     void rejectsRemovingAnOfferThatIsNotThere() {
-        assertThatThrownBy(() -> game.cancelDrawOffer(Optional.of(black)))
+        assertThatThrownBy(() -> game.cancelDrawOffer(black.id()))
                 .isInstanceOf(DrawOfferException.class)
                 .hasMessage("Game " + game.id() + " has no open draw offer");
     }
 
     @Test
-    void rejectsRemovingAnOfferWithoutAPlayersToken() {
-        game.offerDraw(Optional.of(white));
+    void rejectsRemovingAnOfferBySomeoneWhoIsNotOneOfThePlayers() {
+        game.offerDraw(white.id());
 
-        assertThatThrownBy(() -> game.cancelDrawOffer(Optional.empty())).isInstanceOf(NotAPlayerException.class);
-        assertThatThrownBy(() -> game.cancelDrawOffer(Optional.of(stranger)))
+        assertThatThrownBy(() -> game.cancelDrawOffer(stranger.id()))
                 .isInstanceOf(NotAPlayerException.class);
         assertThat(game.drawOfferedBy()).contains(Color.WHITE);
     }
 
     @Test
     void letsTheOtherPlayerAcceptTheOffer() {
-        game.offerDraw(Optional.of(white));
+        game.offerDraw(white.id());
 
-        game.acceptDraw(Optional.of(black), NOW);
+        game.acceptDraw(black.id(), NOW);
 
         assertThat(game.status()).isEqualTo(GameStatus.DRAW_AGREED);
         assertThat(game.winner()).isEmpty();
@@ -142,9 +137,9 @@ class GameDrawOfferTests {
 
     @Test
     void rejectsAcceptingTheCallersOwnOffer() {
-        game.offerDraw(Optional.of(white));
+        game.offerDraw(white.id());
 
-        assertThatThrownBy(() -> game.acceptDraw(Optional.of(white), NOW))
+        assertThatThrownBy(() -> game.acceptDraw(white.id(), NOW))
                 .isInstanceOf(DrawOfferException.class)
                 .hasMessage("Game " + game.id() + " has only your own draw offer, which your opponent must accept");
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
@@ -152,17 +147,16 @@ class GameDrawOfferTests {
 
     @Test
     void rejectsAcceptingWithoutAnOffer() {
-        assertThatThrownBy(() -> game.acceptDraw(Optional.of(black), NOW))
+        assertThatThrownBy(() -> game.acceptDraw(black.id(), NOW))
                 .isInstanceOf(DrawOfferException.class)
                 .hasMessage("Game " + game.id() + " has no open draw offer");
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
     }
 
     @Test
-    void rejectsAcceptingWithoutAPlayersToken() {
-        game.offerDraw(Optional.of(white));
+    void rejectsAcceptingBySomeoneWhoIsNotOneOfThePlayers() {
+        game.offerDraw(white.id());
 
-        assertThatThrownBy(() -> game.acceptDraw(Optional.empty(), NOW)).isInstanceOf(NotAPlayerException.class);
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
     }
 
@@ -170,40 +164,40 @@ class GameDrawOfferTests {
     void rejectsAcceptingInASoloGame() {
         Game solo = Game.start(owner);
 
-        assertThatThrownBy(() -> solo.acceptDraw(Optional.empty(), NOW))
+        assertThatThrownBy(() -> solo.acceptDraw(owner.id(), NOW))
                 .isInstanceOf(StatusChangeNotAllowedException.class)
                 .hasMessage("Only a player of a friend game can agree to a draw: a solo game has no opponent");
     }
 
     @Test
     void clearsTheOfferWhenThePlayerItWasMadeToMoves() {
-        game.offerDraw(Optional.of(black));
+        game.offerDraw(black.id());
 
-        game.play(Move.of("e2e4"), Optional.of(white), NOW);
+        game.play(Move.of("e2e4"), white.id(), NOW);
 
         assertThat(game.drawOfferedBy()).isEmpty();
     }
 
     @Test
     void keepsTheOfferWhenTheOffererMoves() {
-        game.offerDraw(Optional.of(white));
+        game.offerDraw(white.id());
 
-        game.play(Move.of("e2e4"), Optional.of(white), NOW);
+        game.play(Move.of("e2e4"), white.id(), NOW);
 
         assertThat(game.drawOfferedBy()).contains(Color.WHITE);
-        game.play(Move.of("e7e5"), Optional.of(black), NOW);
+        game.play(Move.of("e7e5"), black.id(), NOW);
         assertThat(game.drawOfferedBy()).as("Black answered by moving").isEmpty();
     }
 
     @Test
     void clearsTheOfferWhenTheOfferersMoveEndsTheGame() {
         // Fool's mate: Black offers a draw, then mates. A game that has ended never shows an offer.
-        game.play(Move.of("f2f3"), Optional.of(white), NOW);
-        game.play(Move.of("e7e5"), Optional.of(black), NOW);
-        game.play(Move.of("g2g4"), Optional.of(white), NOW);
-        game.offerDraw(Optional.of(black));
+        game.play(Move.of("f2f3"), white.id(), NOW);
+        game.play(Move.of("e7e5"), black.id(), NOW);
+        game.play(Move.of("g2g4"), white.id(), NOW);
+        game.offerDraw(black.id());
 
-        game.play(Move.of("d8h4"), Optional.of(black), NOW);
+        game.play(Move.of("d8h4"), black.id(), NOW);
 
         assertThat(game.status()).isEqualTo(GameStatus.CHECKMATE);
         assertThat(game.drawOfferedBy()).isEmpty();
@@ -211,9 +205,9 @@ class GameDrawOfferTests {
 
     @Test
     void clearsTheOfferWhenAPlayerResigns() {
-        game.offerDraw(Optional.of(white));
+        game.offerDraw(white.id());
 
-        game.resign(Optional.of(black), NOW);
+        game.resign(black.id(), NOW);
 
         assertThat(game.status()).isEqualTo(GameStatus.RESIGNED);
         assertThat(game.drawOfferedBy()).isEmpty();
@@ -221,17 +215,17 @@ class GameDrawOfferTests {
 
     @Test
     void rejectsRemovingAnOfferInAGameThatHasEnded() {
-        game.offerDraw(Optional.of(white));
-        game.acceptDraw(Optional.of(black), NOW);
+        game.offerDraw(white.id());
+        game.acceptDraw(black.id(), NOW);
 
-        assertThatThrownBy(() -> game.cancelDrawOffer(Optional.of(white))).isInstanceOf(GameOverException.class);
-        assertThatThrownBy(() -> game.acceptDraw(Optional.of(black), NOW)).isInstanceOf(GameOverException.class);
+        assertThatThrownBy(() -> game.cancelDrawOffer(white.id())).isInstanceOf(GameOverException.class);
+        assertThatThrownBy(() -> game.acceptDraw(black.id(), NOW)).isInstanceOf(GameOverException.class);
     }
 
     private Game friendGameWithBothPlayers() {
         Game friendGame = Game.startFriendGame();
-        friendGame.addPlayer(whiteUser, Color.WHITE, white.hash());
-        friendGame.join(blackUser, black.hash());
+        friendGame.addPlayer(white, Color.WHITE);
+        friendGame.join(black);
         return friendGame;
     }
 }

@@ -8,7 +8,6 @@ import org.srt.chess.user.User;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -21,9 +20,9 @@ class GameUndoTests {
 
     private final User owner = user("owner");
 
-    private final User whiteUser = user("white");
+    private final User white = user("white");
 
-    private final User blackUser = user("black");
+    private final User black = user("black");
 
     private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
@@ -34,7 +33,7 @@ class GameUndoTests {
         Game game = soloGameAfter("e2e4", "e7e5");
         String before = soloGameAfter("e2e4").fen();
 
-        game.undo(2);
+        game.undo(2, owner.id());
 
         assertThat(game.fen()).isEqualTo(before);
         assertThat(game.lastMove()).contains(Move.of("e2e4"));
@@ -45,7 +44,7 @@ class GameUndoTests {
     void takesBackEveryMoveDownToTheStartingPosition() {
         Game game = soloGameAfter("e2e4", "e7e5", "g1f3");
 
-        List.of(3, 2, 1).forEach(game::undo);
+        List.of(3, 2, 1).forEach(ply -> game.undo(ply, owner.id()));
 
         assertThat(game.fen()).isEqualTo(Fen.STARTING_POSITION);
         assertThat(game.lastMove()).isEmpty();
@@ -56,7 +55,7 @@ class GameUndoTests {
         Game game = soloGameAfter(FOOLS_MATE.toArray(String[]::new));
         assertThat(game.status()).isEqualTo(GameStatus.CHECKMATE);
 
-        game.undo(4);
+        game.undo(4, owner.id());
 
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
         assertThat(game.winner()).isEmpty();
@@ -67,7 +66,7 @@ class GameUndoTests {
     void refusesAMoveThatIsNotTheLastOne() {
         Game game = soloGameAfter("e2e4", "e7e5");
 
-        assertThatThrownBy(() -> game.undo(1))
+        assertThatThrownBy(() -> game.undo(1, owner.id()))
                 .isInstanceOf(UndoNotAllowedException.class)
                 .hasMessageEndingWith("can only take back its last move, 2, not move 1");
         assertThat(game.moves()).hasSize(2);
@@ -77,20 +76,19 @@ class GameUndoTests {
     void refusesAMoveThatDoesNotExist() {
         Game game = soloGameAfter("e2e4");
 
-        assertThatThrownBy(() -> game.undo(2)).isInstanceOf(MoveNotFoundException.class);
-        assertThatThrownBy(() -> game.undo(0)).isInstanceOf(MoveNotFoundException.class);
-        assertThatThrownBy(() -> Game.start(owner).undo(1)).isInstanceOf(MoveNotFoundException.class);
+        assertThatThrownBy(() -> game.undo(2, owner.id())).isInstanceOf(MoveNotFoundException.class);
+        assertThatThrownBy(() -> game.undo(0, owner.id())).isInstanceOf(MoveNotFoundException.class);
+        assertThatThrownBy(() -> Game.start(owner).undo(1, owner.id())).isInstanceOf(MoveNotFoundException.class);
     }
 
     @Test
     void refusesAFriendGame() {
-        PlayerToken white = PlayerToken.generate();
         Game game = Game.startFriendGame();
-        game.addPlayer(whiteUser, Color.WHITE, white.hash());
-        game.addPlayer(blackUser, Color.BLACK, PlayerToken.generate().hash());
-        game.play(Move.of("e2e4"), Optional.of(white), NOW);
+        game.addPlayer(white, Color.WHITE);
+        game.addPlayer(black, Color.BLACK);
+        game.play(Move.of("e2e4"), white.id(), NOW);
 
-        assertThatThrownBy(() -> game.undo(1))
+        assertThatThrownBy(() -> game.undo(1, white.id()))
                 .isInstanceOf(UndoNotAllowedException.class)
                 .hasMessageEndingWith("is a friend game: only moves in a solo game can be taken back");
     }
@@ -98,17 +96,25 @@ class GameUndoTests {
     @Test
     void refusesAGameThatWasLeft() {
         Game game = soloGameAfter("e2e4");
-        game.leave(Optional.empty());
+        game.leave(owner.id());
 
-        assertThatThrownBy(() -> game.undo(1))
+        assertThatThrownBy(() -> game.undo(1, owner.id()))
                 .isInstanceOf(UndoNotAllowedException.class)
                 .hasMessageEndingWith("was left, which is final");
         assertThat(game.status()).isEqualTo(GameStatus.LEFT);
     }
 
+    @Test
+    void refusesSomeoneWhoIsNotTheOwner() {
+        Game game = soloGameAfter("e2e4");
+
+        assertThatThrownBy(() -> game.undo(1, white.id())).isInstanceOf(NotAPlayerException.class);
+        assertThat(game.moves()).hasSize(1);
+    }
+
     private Game soloGameAfter(String... moves) {
         Game game = Game.start(owner);
-        List.of(moves).forEach(move -> game.play(Move.of(move), Optional.empty(), NOW));
+        List.of(moves).forEach(move -> game.play(Move.of(move), owner.id(), NOW));
         return game;
     }
 }

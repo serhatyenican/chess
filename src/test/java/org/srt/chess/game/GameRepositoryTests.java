@@ -48,16 +48,16 @@ class GameRepositoryTests {
 
     private final User owner = user("owner");
 
-    private final User whiteUser = user("white");
+    private final User white = user("white");
 
-    private final User blackUser = user("black");
+    private final User black = user("black");
 
     /**
      * Stores the users first: a player references its user.
      */
     @BeforeEach
     void saveUsers() {
-        List.of(owner, whiteUser, blackUser).forEach(entityManager::persist);
+        List.of(owner, white, black).forEach(entityManager::persist);
     }
 
     @Test
@@ -107,8 +107,8 @@ class GameRepositoryTests {
         assertThat(loaded.status()).isEqualTo(GameStatus.IN_PROGRESS);
         assertThat(loaded.mode()).isEqualTo(GameMode.SOLO);
         assertThat(loaded.players())
-                .extracting(player -> player.user().id(), Player::color, Player::tokenHash)
-                .containsExactly(tuple(owner.id(), null, null));
+                .extracting(player -> player.user().id(), Player::color)
+                .containsExactly(tuple(owner.id(), null));
         assertThat(loaded.winner()).isEmpty();
         assertThat(loaded.fen()).isEqualTo(Fen.STARTING_POSITION);
         assertThat(loaded.createdAt()).isNotNull();
@@ -123,11 +123,10 @@ class GameRepositoryTests {
 
     @Test
     void loadsAResignedGameWithItsWinner() {
-        PlayerToken white = PlayerToken.generate();
         Game game = Game.startFriendGame();
-        game.addPlayer(whiteUser, Color.WHITE, white.hash());
-        game.addPlayer(blackUser, Color.BLACK, "black-hash");
-        game.resign(Optional.of(white), NOW);
+        game.addPlayer(white, Color.WHITE);
+        game.addPlayer(black, Color.BLACK);
+        game.resign(white.id(), NOW);
         gameRepository.saveAndFlush(game);
         entityManager.clear();
 
@@ -140,8 +139,8 @@ class GameRepositoryTests {
     @Test
     void loadsASavedFriendGameWithItsPlayers() {
         Game game = Game.startFriendGame();
-        game.addPlayer(whiteUser, Color.WHITE, "white-hash");
-        game.addPlayer(blackUser, Color.BLACK, "black-hash");
+        game.addPlayer(white, Color.WHITE);
+        game.addPlayer(black, Color.BLACK);
         gameRepository.saveAndFlush(game);
         entityManager.clear();
 
@@ -149,21 +148,21 @@ class GameRepositoryTests {
 
         assertThat(loaded.mode()).isEqualTo(GameMode.FRIEND);
         assertThat(loaded.players())
-                .extracting(Player::color, Player::tokenHash)
+                .extracting(Player::color, player -> player.user().id())
                 .containsExactlyInAnyOrder(
-                        tuple(Color.WHITE, "white-hash"),
-                        tuple(Color.BLACK, "black-hash"));
+                        tuple(Color.WHITE, white.id()),
+                        tuple(Color.BLACK, black.id()));
         assertThat(loaded.players()).allSatisfy(player -> assertThat(player.joinedAt()).isNotNull());
     }
 
     @Test
     void rejectsASecondPlayerOfTheSameColor() {
         Game game = Game.startFriendGame();
-        game.addPlayer(whiteUser, Color.WHITE, "first-hash");
+        game.addPlayer(white, Color.WHITE);
         gameRepository.saveAndFlush(game);
 
         // The same race as two people pressing "Join" at once: both see the color free, only one may get it.
-        game.addPlayer(blackUser, Color.WHITE, "second-hash");
+        game.addPlayer(black, Color.WHITE);
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .rootCause().hasMessageContaining("players_one_per_color");
@@ -172,10 +171,10 @@ class GameRepositoryTests {
     @Test
     void rejectsASecondSeatForTheSameUser() {
         Game game = Game.startFriendGame();
-        game.addPlayer(whiteUser, Color.WHITE, "white-hash");
+        game.addPlayer(white, Color.WHITE);
         gameRepository.saveAndFlush(game);
 
-        game.addPlayer(whiteUser, Color.BLACK, "black-hash");
+        game.addPlayer(white, Color.BLACK);
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .rootCause().hasMessageContaining("players_one_seat_per_user");
@@ -186,7 +185,7 @@ class GameRepositoryTests {
         Game game = gameRepository.saveAndFlush(Game.start(owner));
 
         assertThatThrownBy(() -> execute("insert into players (game_id, user_id, joined_at) values (?1, ?2, now())",
-                game.id(), whiteUser.id()))
+                game.id(), white.id()))
                 .isInstanceOf(PersistenceException.class)
                 .rootCause().hasMessageContaining("players_one_owner_per_game");
     }
@@ -202,22 +201,9 @@ class GameRepositoryTests {
     }
 
     @Test
-    void rejectsTheSameTokenHashForTwoPlayers() {
-        Game first = Game.startFriendGame();
-        first.addPlayer(whiteUser, Color.WHITE, "same-hash");
-        gameRepository.saveAndFlush(first);
-
-        Game second = Game.startFriendGame();
-        second.addPlayer(blackUser, Color.BLACK, "same-hash");
-        assertThatThrownBy(() -> gameRepository.saveAndFlush(second))
-                .isInstanceOf(DataIntegrityViolationException.class)
-                .rootCause().hasMessageContaining("players_token_hash_unique");
-    }
-
-    @Test
     void rejectsAJoinThatAnotherJoinStoredFirst() {
         Game started = Game.startFriendGame();
-        started.addPlayer(whiteUser, Color.WHITE, "creator-hash");
+        started.addPlayer(white, Color.WHITE);
         gameRepository.saveAndFlush(started);
         entityManager.clear();
         Game game = gameRepository.findById(started.id()).orElseThrow();
@@ -225,10 +211,10 @@ class GameRepositoryTests {
 
         // Another Join stores its player first: both requests saw the game waiting, so both picked black.
         User other = entityManager.persist(user("other"));
-        execute("insert into players (game_id, user_id, color, token_hash, joined_at) "
-                + "values (?1, ?2, 'BLACK', 'other', now())", game.id(), other.id());
+        execute("insert into players (game_id, user_id, color, joined_at) values (?1, ?2, 'BLACK', now())",
+                game.id(), other.id());
 
-        game.join(blackUser, "joiner-hash");
+        game.join(black);
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOfSatisfying(DataIntegrityViolationException.class, exception ->
                         assertThat(GameExceptionHandler.violates(exception, GameExceptionHandler.ONE_PLAYER_PER_COLOR))
@@ -278,7 +264,7 @@ class GameRepositoryTests {
         // Another request stores its first move before this one: the same race as two tabs playing at once.
         execute("insert into moves (game_id, ply, move, played_at) values (?1, 1, 'd2d4', now())", game.id());
 
-        game.play(Move.of("e2e4"), Optional.empty(), NOW);
+        game.play(Move.of("e2e4"), owner.id(), NOW);
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOfSatisfying(DataIntegrityViolationException.class, exception ->
                         assertThat(GameExceptionHandler.violates(exception, GameExceptionHandler.ONE_MOVE_PER_PLY))
@@ -294,7 +280,7 @@ class GameRepositoryTests {
         // Another request leaves the game first. Leaving adds no move, so only the version check can see it.
         execute("update games set status = 'LEFT', version = version + 1 where id = ?1", game.id());
 
-        game.play(Move.of("e2e4"), Optional.empty(), NOW);
+        game.play(Move.of("e2e4"), owner.id(), NOW);
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
@@ -304,7 +290,7 @@ class GameRepositoryTests {
         Game game = waitingFriendGame();
         long before = game.version();
 
-        game.join(blackUser, "black-token-hash");
+        game.join(black);
 
         assertThat(gameRepository.saveAndFlush(game).version())
                 .as("raised at the flush, so the join's answer can carry it (ADR 0016)")
@@ -318,14 +304,14 @@ class GameRepositoryTests {
         // Another request leaves the game first. Joining only adds a player row, so only the version check can see it.
         execute("update games set status = 'LEFT', version = version + 1 where id = ?1", game.id());
 
-        game.join(blackUser, "black-token-hash");
+        game.join(black);
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
 
     private Game waitingFriendGame() {
         Game game = Game.startFriendGame();
-        game.addPlayer(whiteUser, Color.WHITE, "white-token-hash");
+        game.addPlayer(white, Color.WHITE);
         return gameRepository.saveAndFlush(game);
     }
 
@@ -377,11 +363,10 @@ class GameRepositoryTests {
 
     @Test
     void loadsAnOpenDrawOffer() {
-        PlayerToken white = PlayerToken.generate();
         Game game = Game.startFriendGame();
-        game.addPlayer(whiteUser, Color.WHITE, white.hash());
-        game.addPlayer(blackUser, Color.BLACK, "black-hash");
-        game.offerDraw(Optional.of(white));
+        game.addPlayer(white, Color.WHITE);
+        game.addPlayer(black, Color.BLACK);
+        game.offerDraw(white.id());
         gameRepository.saveAndFlush(game);
         entityManager.clear();
 
@@ -433,8 +418,8 @@ class GameRepositoryTests {
     void rejectsAPlayerWithAnUnknownColor() {
         Game game = gameRepository.saveAndFlush(Game.startFriendGame());
 
-        assertThatThrownBy(() -> execute("insert into players (game_id, user_id, color, token_hash, joined_at) "
-                + "values (?1, ?2, 'GREEN', 'hash', now())", game.id(), whiteUser.id()))
+        assertThatThrownBy(() -> execute("insert into players (game_id, user_id, color, joined_at) "
+                + "values (?1, ?2, 'GREEN', now())", game.id(), white.id()))
                 .isInstanceOf(PersistenceException.class)
                 .rootCause().hasMessageContaining("players_color_known");
     }
@@ -475,13 +460,11 @@ class GameRepositoryTests {
 
     @Test
     void loadsARunningClockWithItsDeadline() {
-        PlayerToken white = PlayerToken.generate();
-        PlayerToken black = PlayerToken.generate();
         Game game = Game.startFriendGame(new TimeControl(3, 2));
-        game.addPlayer(whiteUser, Color.WHITE, white.hash());
-        game.addPlayer(blackUser, Color.BLACK, black.hash());
-        game.play(Move.of("e2e4"), Optional.of(white), NOW);
-        game.play(Move.of("e7e5"), Optional.of(black), NOW.plusSeconds(7));
+        game.addPlayer(white, Color.WHITE);
+        game.addPlayer(black, Color.BLACK);
+        game.play(Move.of("e2e4"), white.id(), NOW);
+        game.play(Move.of("e7e5"), black.id(), NOW.plusSeconds(7));
         gameRepository.saveAndFlush(game);
         entityManager.clear();
 
@@ -560,11 +543,10 @@ class GameRepositoryTests {
      * Returns a 3+2 friend game in which White played 1. e4 at this moment, so Black's clock runs out 180 s later.
      */
     private Game runningTimedGame(Instant whiteMoved) {
-        PlayerToken white = PlayerToken.generate();
         Game game = Game.startFriendGame(new TimeControl(3, 2));
-        game.addPlayer(whiteUser, Color.WHITE, white.hash());
-        game.addPlayer(blackUser, Color.BLACK, PlayerToken.generate().hash());
-        game.play(Move.of("e2e4"), Optional.of(white), whiteMoved);
+        game.addPlayer(white, Color.WHITE);
+        game.addPlayer(black, Color.BLACK);
+        game.play(Move.of("e2e4"), white.id(), whiteMoved);
         return game;
     }
 

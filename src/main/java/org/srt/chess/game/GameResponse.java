@@ -99,41 +99,35 @@ public record GameResponse(
                 + "once it has ended")
         List<String> legalMoves,
 
-        @Schema(requiredMode = REQUIRED, nullable = true, description = "The color of the player whose token came "
-                + "with the request; null in a solo game and for anyone without a token for this game")
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The color the logged-in user plays in "
+                + "this friend game; null in a solo game, whose owner plays both sides, for anyone who isn't a player, "
+                + "and in every pushed update")
         Color yourColor,
 
-        @Schema(requiredMode = REQUIRED, nullable = true, description = "The new player's secret token, only in the "
-                + "answer that made the caller a player, otherwise null. Send it as \"Authorization: Bearer "
-                + "<token>\"; it can't be read again")
-        String playerToken) {
+        @Schema(requiredMode = REQUIRED, description = "Whether the logged-in user is a player of this game: its "
+                + "owner, or a player of a friend game. False for anyone who watches, and in every pushed update, "
+                + "which goes to everyone; keep the value from the last REST answer")
+        boolean youPlay) {
 
     /**
-     * Returns the game as anyone sees it who isn't one of its players.
+     * Returns the game as anyone sees it who isn't one of its players. Pushed updates use it, because they go to
+     * everyone (ADR 0016).
      * <p>
      * Every answer takes the moment it describes: the running clock's time left is computed for it (ADR 0018).
      */
     static GameResponse of(Game game, Instant now) {
-        return of(game, now, null, null);
+        return of(game, now, null, false);
     }
 
     /**
-     * Returns the game for a caller who may hold a token: {@code yourColor} is their color if the token belongs to one
-     * of the game's players, otherwise {@code null}. The token itself is never part of the answer.
+     * Returns the game for the logged-in user with this id: {@code yourColor} and {@code youPlay} say whether and
+     * which side they play (ADR 0020).
      */
-    static GameResponse forCaller(Game game, Optional<PlayerToken> token, Instant now) {
-        return of(game, now, token.flatMap(game::colorOf).orElse(null), null);
+    static GameResponse forCaller(Game game, UUID userId, Instant now) {
+        return of(game, now, game.colorOf(userId).orElse(null), game.isPlayer(userId));
     }
 
-    /**
-     * Returns the game for the caller who just became its player of this color, with their token. This is the only
-     * answer that contains a token (ADR 0015).
-     */
-    static GameResponse forNewPlayer(Game game, Color color, PlayerToken token, Instant now) {
-        return of(game, now, color, token.value());
-    }
-
-    private static GameResponse of(Game game, Instant now, Color yourColor, String playerToken) {
+    private static GameResponse of(Game game, Instant now, Color yourColor, boolean youPlay) {
         Position position = Fen.parse(game.fen());
         List<String> legalMoves = game.status() == GameStatus.IN_PROGRESS && !game.waitingForOpponent()
                 ? position.legalMoves().stream().map(Move::toString).toList()
@@ -159,6 +153,6 @@ public record GameResponse(
                 game.lastMove().map(Move::toString).orElse(null),
                 legalMoves,
                 yourColor,
-                playerToken);
+                youPlay);
     }
 }

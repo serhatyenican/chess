@@ -7,7 +7,7 @@ import type {
   TimeControl,
 } from './game'
 import { type Init, jsonBody, send } from './http'
-import { playerTokenFor, savePlayerToken } from './playerTokens'
+import { playerTokenFor } from './playerTokens'
 
 // The client for the game endpoints (ADR 0010). Components call these functions and never `fetch` itself; the
 // requests go out through http.ts, which adds the CSRF token.
@@ -87,14 +87,11 @@ function gamePath(id: string): string {
 
 /**
  * Sends the request and reads the game from the answer. For a request about an existing game, `gameId` names it, so
- * this browser's token for it goes along as `Authorization: Bearer <token>`.
+ * a token this browser kept for it goes along as `Authorization: Bearer <token>`. The server no longer hands out
+ * tokens and decides by the login (ADR 0020); #206 removes the tokens from the frontend.
  */
-async function request(path: string, init: Init, gameId?: string): Promise<Game> {
-  const game = await send<Game>(path, withPlayerToken(init, gameId))
-  if (game.playerToken) {
-    savePlayerToken(game.id, game.playerToken)
-  }
-  return game
+function request(path: string, init: Init, gameId?: string): Promise<Game> {
+  return send<Game>(path, withPlayerToken(init, gameId))
 }
 
 function withPlayerToken(init: Init, gameId: string | undefined): Init {

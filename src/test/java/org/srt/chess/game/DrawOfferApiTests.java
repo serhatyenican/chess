@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -46,29 +45,39 @@ class DrawOfferApiTests {
     RandomGenerator colorRandom;
 
     UUID id;
-    String white;
-    String black;
+
+    /**
+     * The creator, who plays White: {@link #client}.
+     */
+    RestTestClient white;
+
+    /**
+     * The friend who joined, and plays Black: {@link #opponent}.
+     */
+    RestTestClient black;
+
+    /**
+     * Logged in, but not a player of the game.
+     */
+    RestTestClient watcher;
 
     @BeforeEach
     void startAGameWithBothPlayers() {
         client = LoggedInClient.sharedFor(anonymousClient).client();
         opponent = LoggedInClient.opponentFor(anonymousClient).client();
         given(colorRandom.nextBoolean()).willReturn(true);
-        GameResponse started = startFriendGame();
-        id = started.id();
-        white = started.playerToken();
-        black = opponent.post().uri("/api/games/{id}/players", id)
+        white = client;
+        black = opponent;
+        watcher = LoggedInClient.watcherFor(anonymousClient).client();
+        id = startFriendGame().id();
+        black.post().uri("/api/games/{id}/players", id)
                 .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody()
-                .playerToken();
+                .expectStatus().isCreated();
     }
 
     @Test
     void offersADrawThatEveryoneSees() {
-        GameResponse before = get(null);
+        GameResponse before = get(watcher);
 
         GameResponse offered = drawOffer(HttpMethod.POST, white)
                 .expectStatus().isCreated()
@@ -81,7 +90,7 @@ class DrawOfferApiTests {
         assertThat(offered.yourColor()).isEqualTo(Color.WHITE);
         assertThat(offered.status()).isEqualTo(GameStatus.IN_PROGRESS);
         assertThat(offered.version()).isGreaterThan(before.version());
-        assertThat(get(null).drawOfferedBy()).as("a watcher sees the offer").isEqualTo(Color.WHITE);
+        assertThat(get(watcher).drawOfferedBy()).as("a watcher sees the offer").isEqualTo(Color.WHITE);
     }
 
     @Test
@@ -97,7 +106,7 @@ class DrawOfferApiTests {
         assertThat(declined).isNotNull();
         assertThat(declined.drawOfferedBy()).isNull();
         assertThat(declined.status()).isEqualTo(GameStatus.IN_PROGRESS);
-        assertThat(get(null).drawOfferedBy()).isNull();
+        assertThat(get(watcher).drawOfferedBy()).isNull();
     }
 
     @Test
@@ -125,32 +134,32 @@ class DrawOfferApiTests {
         assertThat(agreed.winner()).isNull();
         assertThat(agreed.drawOfferedBy()).isNull();
         assertThat(agreed.legalMoves()).isEmpty();
-        assertThat(get(null)).usingRecursiveComparison().ignoringFields("yourColor").isEqualTo(agreed);
+        assertThat(get(watcher)).usingRecursiveComparison().ignoringFields("yourColor", "youPlay")
+                .isEqualTo(agreed);
     }
 
     @Test
     void clearsTheOfferWhenTheOtherPlayerMoves() {
         drawOffer(HttpMethod.POST, black).expectStatus().isCreated();
 
-        client.post().uri("/api/games/{id}/moves", id)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + white)
+        white.post().uri("/api/games/{id}/moves", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"move\": \"e2e4\"}")
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
                 .jsonPath("$.drawOfferedBy").isEmpty();
-        assertThat(get(null).drawOfferedBy()).isNull();
+        assertThat(get(watcher).drawOfferedBy()).isNull();
     }
 
     @Test
-    void rejectsAnOfferWithoutAPlayersToken() {
-        drawOffer(HttpMethod.POST, null)
-                .expectStatus().isUnauthorized()
-                .expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-        drawOffer(HttpMethod.POST, PlayerToken.generate().value()).expectStatus().isUnauthorized();
+    void rejectsAnOfferBySomeoneWhoIsNotAPlayer() {
+        drawOffer(HttpMethod.POST, watcher)
+                .expectStatus().isForbidden()
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Not a player");
 
-        assertThat(get(null).drawOfferedBy()).isNull();
+        assertThat(get(watcher).drawOfferedBy()).isNull();
     }
 
     @Test
@@ -168,12 +177,12 @@ class DrawOfferApiTests {
     }
 
     @Test
-    void rejectsRemovingAnOfferWithoutAPlayersToken() {
+    void rejectsRemovingAnOfferBySomeoneWhoIsNotAPlayer() {
         drawOffer(HttpMethod.POST, white).expectStatus().isCreated();
 
-        drawOffer(HttpMethod.DELETE, null).expectStatus().isUnauthorized();
+        drawOffer(HttpMethod.DELETE, watcher).expectStatus().isForbidden();
 
-        assertThat(get(null).drawOfferedBy()).isEqualTo(Color.WHITE);
+        assertThat(get(watcher).drawOfferedBy()).isEqualTo(Color.WHITE);
     }
 
     @Test
@@ -182,7 +191,7 @@ class DrawOfferApiTests {
 
         expectDrawOfferConflict(changeStatus(white, "DRAW_AGREED"),
                 "Game " + id + " has only your own draw offer, which your opponent must accept");
-        assertThat(get(null).status()).isEqualTo(GameStatus.IN_PROGRESS);
+        assertThat(get(watcher).status()).isEqualTo(GameStatus.IN_PROGRESS);
     }
 
     @Test
@@ -204,8 +213,7 @@ class DrawOfferApiTests {
     void rejectsAnOfferWhileWaitingForTheOpponent() {
         GameResponse waiting = startFriendGame();
 
-        client.post().uri("/api/games/{id}/draw-offer", waiting.id())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiting.playerToken())
+        white.post().uri("/api/games/{id}/draw-offer", waiting.id())
                 .exchange()
                 .expectStatus().isEqualTo(409)
                 .expectBody()
@@ -228,8 +236,7 @@ class DrawOfferApiTests {
 
     @Test
     void answersAnOfferInAnUnknownGameWithNotFound() {
-        client.post().uri("/api/games/{id}/draw-offer", UUID.randomUUID())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + white)
+        white.post().uri("/api/games/{id}/draw-offer", UUID.randomUUID())
                 .exchange()
                 .expectStatus().isNotFound();
     }
@@ -247,28 +254,20 @@ class DrawOfferApiTests {
         return game;
     }
 
-    private RestTestClient.ResponseSpec drawOffer(HttpMethod method, String token) {
-        var request = client.method(method).uri("/api/games/{id}/draw-offer", id);
-        if (token != null) {
-            request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-        }
-        return request.exchange();
+    private RestTestClient.ResponseSpec drawOffer(HttpMethod method, RestTestClient caller) {
+        return caller.method(method).uri("/api/games/{id}/draw-offer", id).exchange();
     }
 
-    private RestTestClient.ResponseSpec changeStatus(String token, String status) {
-        return client.patch().uri("/api/games/{id}", id)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+    private RestTestClient.ResponseSpec changeStatus(RestTestClient caller, String status) {
+        return caller.patch().uri("/api/games/{id}", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"" + status + "\"}")
                 .exchange();
     }
 
-    private GameResponse get(String token) {
-        var request = client.get().uri("/api/games/{id}", id);
-        if (token != null) {
-            request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-        }
-        GameResponse game = request.exchange()
+    private GameResponse get(RestTestClient caller) {
+        GameResponse game = caller.get().uri("/api/games/{id}", id)
+                .exchange()
                 .expectStatus().isOk()
                 .expectBody(GameResponse.class)
                 .returnResult()

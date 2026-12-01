@@ -2,10 +2,8 @@ package org.srt.chess.game;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
-import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -74,21 +72,11 @@ class GameExceptionHandler {
     }
 
     /**
-     * A friend game changed without a player's token. A 401 must say how to authenticate, hence
-     * {@code WWW-Authenticate: Bearer} (RFC 9110).
+     * A logged-in user who may not make this change: not a player of the game at all, or a player of a friend game
+     * whose turn it isn't. The login is known, so it is 403, not 401, which means "not logged in" (ADR 0020).
      */
-    @ExceptionHandler
-    ResponseEntity<ProblemDetail> notAPlayer(NotAPlayerException exception) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
-                .body(problem(HttpStatus.UNAUTHORIZED, exception.title(), exception.getMessage()));
-    }
-
-    /**
-     * A player of a friend game, but not the one who may move now.
-     */
-    @ExceptionHandler
-    ProblemDetail notYourTurn(NotYourTurnException exception) {
+    @ExceptionHandler({NotAPlayerException.class, NotYourTurnException.class})
+    ProblemDetail forbidden(TitledException exception) {
         return problem(HttpStatus.FORBIDDEN, exception.title(), exception.getMessage());
     }
 

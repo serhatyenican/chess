@@ -6,7 +6,6 @@ import org.srt.chess.engine.Move;
 import org.srt.chess.user.User;
 
 import java.time.Instant;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.srt.chess.user.TestUsers.user;
@@ -18,9 +17,9 @@ class GameEndOnTimeTests {
 
     private final User owner = user("owner");
 
-    private final User whiteUser = user("white");
+    private final User white = user("white");
 
-    private final User blackUser = user("black");
+    private final User black = user("black");
 
     private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
@@ -29,8 +28,6 @@ class GameEndOnTimeTests {
      */
     private static final Instant BLACKS_DEADLINE = NOW.plusSeconds(180);
 
-    private final PlayerToken white = PlayerToken.generate();
-    private final PlayerToken black = PlayerToken.generate();
 
     @Test
     void endsTheGameWhenTheRunningClockReachesZero() {
@@ -79,7 +76,7 @@ class GameEndOnTimeTests {
     @Test
     void neverEndsAGameWithoutATimeLimit() {
         Game game = friendGameWithBothPlayers(Game.startFriendGame());
-        game.play(Move.of("e2e4"), Optional.of(white), NOW);
+        game.play(Move.of("e2e4"), white.id(), NOW);
 
         assertThat(game.isOutOfTime(NOW.plusSeconds(3600))).isFalse();
         assertThat(game.endOnTime(NOW.plusSeconds(3600))).isFalse();
@@ -88,7 +85,7 @@ class GameEndOnTimeTests {
     @Test
     void leavesAGameThatHasEndedAsItIs() {
         Game game = timedGameAfterWhitesFirstMove();
-        game.resign(Optional.of(black), NOW.plusSeconds(10));
+        game.resign(black.id(), NOW.plusSeconds(10));
 
         assertThat(game.endOnTime(BLACKS_DEADLINE)).isFalse();
 
@@ -98,7 +95,7 @@ class GameEndOnTimeTests {
     @Test
     void makesTheSideToMoveLose() {
         Game game = timedGameAfterWhitesFirstMove();
-        game.play(Move.of("e7e5"), Optional.of(black), NOW.plusSeconds(5));
+        game.play(Move.of("e7e5"), black.id(), NOW.plusSeconds(5));
         // White's clock now runs with 180 s from NOW + 5 s.
 
         assertThat(game.endOnTime(NOW.plusSeconds(185))).isTrue();
@@ -109,7 +106,7 @@ class GameEndOnTimeTests {
     @Test
     void removesAnOpenDrawOffer() {
         Game game = timedGameAfterWhitesFirstMove();
-        game.offerDraw(Optional.of(white));
+        game.offerDraw(white.id());
 
         game.endOnTime(BLACKS_DEADLINE);
 
@@ -118,13 +115,13 @@ class GameEndOnTimeTests {
 
     private Game timedGameAfterWhitesFirstMove() {
         Game game = friendGameWithBothPlayers(Game.startFriendGame(new TimeControl(3, 2)));
-        game.play(Move.of("e2e4"), Optional.of(white), NOW);
+        game.play(Move.of("e2e4"), white.id(), NOW);
         return game;
     }
 
     private Game friendGameWithBothPlayers(Game game) {
-        game.addPlayer(whiteUser, Color.WHITE, white.hash());
-        game.addPlayer(blackUser, Color.BLACK, black.hash());
+        game.addPlayer(white, Color.WHITE);
+        game.addPlayer(black, Color.BLACK);
         return game;
     }
 }

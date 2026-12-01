@@ -72,13 +72,13 @@ class OpenApiDocsTests {
                 .jsonPath("$.components.schemas.GameResponse.required").value((List<String> required) ->
                         assertThat(required).containsExactlyInAnyOrder(
                                 "id", "version", "fen", "sideToMove", "check", "status", "mode", "waitingForOpponent",
-                                "whitePlayer", "blackPlayer", "winner", "drawOfferedBy", "timeControl", "whiteTimeLeftMs", "blackTimeLeftMs",
-                                "runningClock", "lastMove", "legalMoves", "yourColor", "playerToken"));
+                                "whitePlayer", "blackPlayer", "winner", "drawOfferedBy", "timeControl", "whiteTimeLeftMs",
+                                "blackTimeLeftMs", "runningClock", "lastMove", "legalMoves", "yourColor", "youPlay"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"whitePlayer", "blackPlayer", "winner", "drawOfferedBy", "runningClock", "lastMove", "yourColor",
-            "playerToken"})
+    @ValueSource(strings = {"whitePlayer", "blackPlayer", "winner", "drawOfferedBy", "runningClock", "lastMove",
+            "yourColor"})
     void marksTheFieldsOfTheGameThatCanBeNullAsNullable(String field) {
         client.get().uri("/v3/api-docs")
                 .exchange()
@@ -132,21 +132,17 @@ class OpenApiDocsTests {
     }
 
     @Test
-    void documentsThePlayerTokenAsABearerScheme() {
+    void documentsChangesBySomeoneWhoIsNotAPlayerAsForbidden() {
         client.get().uri("/v3/api-docs")
                 .exchange()
                 .expectBody()
-                .jsonPath("$.components.securitySchemes.playerToken.type").isEqualTo("http")
-                .jsonPath("$.components.securitySchemes.playerToken.scheme").isEqualTo("bearer")
-                .jsonPath("$.paths['/api/games/{id}/moves'].post.security[0].playerToken").exists()
-                .jsonPath("$.paths['/api/games/{id}'].patch.security[0].playerToken").exists()
-                .jsonPath("$.paths['/api/games/{id}'].get.security[0].playerToken").exists()
-                .jsonPath("$.paths['/api/games/{id}/moves'].post.responses['401'].headers['WWW-Authenticate']")
-                .exists()
+                // The login decides who plays (ADR 0020): there are no player tokens any more.
+                .jsonPath("$.components.securitySchemes").doesNotExist()
                 .jsonPath("$.paths['/api/games/{id}/moves'].post.responses['403']").exists()
-                .jsonPath("$.paths['/api/games/{id}'].patch.responses['401']").exists()
-                // The header is the security scheme, not a parameter: OpenAPI ignores a parameter named Authorization.
-                .jsonPath("$.paths['/api/games/{id}/moves'].post.parameters[?(@.name == 'Authorization')]").isEmpty();
+                .jsonPath("$.paths['/api/games/{id}'].patch.responses['403']").exists()
+                .jsonPath("$.paths['/api/games/{id}/draw-offer'].post.responses['403']").exists()
+                .jsonPath("$.paths['/api/games/{id}/draw-offer'].delete.responses['403']").exists()
+                .jsonPath("$.paths['/api/games/{id}/moves/{ply}'].delete.responses['403']").exists();
     }
 
     @Test
@@ -201,9 +197,8 @@ class OpenApiDocsTests {
                 .jsonPath("$.paths['/api/games'].post.responses['401'].description").isEqualTo("Not logged in")
                 .jsonPath("$.paths['/api/games'].post.responses['401'].content['application/problem+json']"
                         + ".schema['$ref']").isEqualTo("#/components/schemas/ProblemDetail")
-                // An operation that already answers 401 for a missing player token gets both reasons.
                 .jsonPath("$.paths['/api/games/{id}/moves'].post.responses['401'].description")
-                .isEqualTo("Not logged in, or a friend game, and no token of one of its players")
+                .isEqualTo("Not logged in")
                 // Signing up is open, so it never answers 401.
                 .jsonPath("$.paths['/api/users'].post.responses['401']").doesNotExist();
     }

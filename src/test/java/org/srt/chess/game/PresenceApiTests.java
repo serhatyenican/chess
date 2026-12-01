@@ -3,8 +3,6 @@ package org.srt.chess.game;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -74,7 +72,20 @@ class PresenceApiTests {
 
     UUID id;
 
-    String white;
+    /**
+     * The creator, who plays White.
+     */
+    LoggedInClient white;
+
+    /**
+     * The friend who joins, and plays Black.
+     */
+    LoggedInClient black;
+
+    /**
+     * Logged in, but not a player of the game.
+     */
+    LoggedInClient watcher;
 
     StompTestClient.Subscription presence;
 
@@ -83,6 +94,9 @@ class PresenceApiTests {
         user = LoggedInClient.sharedFor(anonymousClient);
         client = user.client();
         opponent = LoggedInClient.opponentFor(anonymousClient).client();
+        white = user;
+        black = LoggedInClient.opponentFor(anonymousClient);
+        watcher = LoggedInClient.watcherFor(anonymousClient);
         given(colorRandom.nextBoolean()).willReturn(true);
         GameResponse started = client.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -93,8 +107,7 @@ class PresenceApiTests {
                 .returnResult()
                 .getResponseBody();
         id = started.id();
-        white = started.playerToken();
-        presence = watch(open(StompTestClient.connect(port, user.cookieHeader(), messagingTemplate, jsonMapper)));
+        presence = watch(open(StompTestClient.connect(port, watcher.cookieHeader(), messagingTemplate, jsonMapper)));
     }
 
     @AfterEach
@@ -108,7 +121,7 @@ class PresenceApiTests {
         openGame(white);
         assertThat(presence.next(Presence.class)).isEqualTo(WHITE);
 
-        StompTestClient.Subscription latecomer = watch(open(StompTestClient.connect(port, user.cookieHeader(),
+        StompTestClient.Subscription latecomer = watch(open(StompTestClient.connect(port, watcher.cookieHeader(),
                 messagingTemplate, jsonMapper)));
 
         assertThat(latecomer.next(Presence.class)).isEqualTo(WHITE);
@@ -116,7 +129,7 @@ class PresenceApiTests {
 
     @Test
     void showsEachPlayerWhoHasTheGameOpen() throws Exception {
-        String black = join();
+        join();
         presence.next(Presence.class);
 
         openGame(white);
@@ -145,8 +158,7 @@ class PresenceApiTests {
     @Test
     void takesAPlayerOfflineWhoUnsubscribes() throws Exception {
         presence.next(Presence.class);
-        StompTestClient tab = open(StompTestClient.connectWithToken(port, user.cookieHeader(), white,
-                messagingTemplate, jsonMapper));
+        StompTestClient tab = open(StompTestClient.connect(port, white.cookieHeader(), messagingTemplate, jsonMapper));
         StompTestClient.Subscription game = tab.subscribe(GameBroadcaster.topic(id));
         assertThat(presence.next(Presence.class)).isEqualTo(WHITE);
 
@@ -155,14 +167,11 @@ class PresenceApiTests {
         assertThat(presence.next(Presence.class)).isEqualTo(NOBODY);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void neverShowsAConnectionWithoutAPlayersTokenOnline(boolean withToken) throws Exception {
+    @Test
+    void neverShowsSomeoneWhoIsNotAPlayerOnline() throws Exception {
         presence.next(Presence.class);
-        StompTestClient tab = open(withToken
-                ? StompTestClient.connectWithToken(port, user.cookieHeader(), PlayerToken.generate().value(),
-                        messagingTemplate, jsonMapper)
-                : StompTestClient.connect(port, user.cookieHeader(), messagingTemplate, jsonMapper));
+        StompTestClient tab = open(StompTestClient.connect(port, watcher.cookieHeader(), messagingTemplate,
+                jsonMapper));
 
         tab.subscribe(GameBroadcaster.topic(id));
         // Had the subscription above made anyone online, that push would come before the one for this one.
@@ -182,8 +191,7 @@ class PresenceApiTests {
                 .returnResult()
                 .getResponseBody()
                 .id();
-        StompTestClient tab = open(StompTestClient.connectWithToken(port, user.cookieHeader(), white,
-                messagingTemplate, jsonMapper));
+        StompTestClient tab = open(StompTestClient.connect(port, white.cookieHeader(), messagingTemplate, jsonMapper));
 
         tab.subscribe(GameBroadcaster.topic(otherGame));
         tab.subscribe(GameBroadcaster.presenceTopic(id));
@@ -199,11 +207,11 @@ class PresenceApiTests {
     }
 
     /**
-     * Opens the game in a new connection with the player's token, as the game page of their browser does.
+     * Opens the game in a new connection logged in as this player, as the game page of their browser does.
      */
-    private StompTestClient openGame(String token) throws Exception {
-        StompTestClient tab = open(StompTestClient.connectWithToken(port, user.cookieHeader(), token,
-                messagingTemplate, jsonMapper));
+    private StompTestClient openGame(LoggedInClient player) throws Exception {
+        StompTestClient tab = open(StompTestClient.connect(port, player.cookieHeader(), messagingTemplate,
+                jsonMapper));
         tab.subscribe(GameBroadcaster.topic(id));
         return tab;
     }
@@ -217,13 +225,9 @@ class PresenceApiTests {
         return connection.subscribe(GameBroadcaster.presenceTopic(id));
     }
 
-    private String join() {
-        return opponent.post().uri("/api/games/{id}/players", id)
+    private void join() {
+        opponent.post().uri("/api/games/{id}/players", id)
                 .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody()
-                .playerToken();
+                .expectStatus().isCreated();
     }
 }
