@@ -1,4 +1,3 @@
-import { ApiError } from './ApiError'
 import type {
   ChangeGameRequest,
   Game,
@@ -7,9 +6,11 @@ import type {
   StartGameRequest,
   TimeControl,
 } from './game'
+import { type Init, jsonBody, send } from './http'
 import { playerTokenFor, savePlayerToken } from './playerTokens'
 
-// The client for the game endpoints (ADR 0010). Components call these functions and never `fetch` itself.
+// The client for the game endpoints (ADR 0010). Components call these functions and never `fetch` itself; the
+// requests go out through http.ts, which adds the CSRF token.
 // Every function resolves to the game as the server now has it, or rejects with an ApiError.
 //
 // Player tokens (ADR 0015) are handled here, so components never see them: an answer that carries a new token has it
@@ -79,20 +80,9 @@ export function acceptDraw(id: string): Promise<Game> {
   return request(gamePath(id), jsonBody('PATCH', { status: 'DRAW_AGREED' } satisfies ChangeGameRequest), id)
 }
 
-// RequestInit allows several forms of headers; ours are always a plain object, so a header can be added to them.
-type Init = Omit<RequestInit, 'headers'> & { headers?: Record<string, string> }
-
 // The id comes from the page's URL, so it is encoded: a stray "/" or "?" can't change which endpoint is called.
 function gamePath(id: string): string {
   return `/api/games/${encodeURIComponent(id)}`
-}
-
-function jsonBody(method: string, body: unknown): Init {
-  return {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }
 }
 
 /**
@@ -100,7 +90,7 @@ function jsonBody(method: string, body: unknown): Init {
  * this browser's token for it goes along as `Authorization: Bearer <token>`.
  */
 async function request(path: string, init: Init, gameId?: string): Promise<Game> {
-  const game = await send(path, withPlayerToken(init, gameId))
+  const game = await send<Game>(path, withPlayerToken(init, gameId))
   if (game.playerToken) {
     savePlayerToken(game.id, game.playerToken)
   }
@@ -113,22 +103,4 @@ function withPlayerToken(init: Init, gameId: string | undefined): Init {
     return init
   }
   return { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } }
-}
-
-async function send(path: string, init: Init): Promise<Game> {
-  let response: Response
-  try {
-    response = await fetch(path, init)
-  } catch (cause) {
-    throw ApiError.network(cause)
-  }
-  if (!response.ok) {
-    throw await ApiError.fromResponse(response)
-  }
-  try {
-    // Trusted, not validated: the backend is ours, and its tests pin the shape of GameResponse.
-    return (await response.json()) as Game
-  } catch (cause) {
-    throw ApiError.invalidBody(response, cause)
-  }
 }
