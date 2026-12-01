@@ -1,11 +1,10 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Game } from '../api/game'
-import { getGame, joinGame } from '../api/games'
-import { topLeftSquare } from '../test/board'
+import { joinGame } from '../api/games'
 import { FRIEND_GAME_WAITING, GAME_LEFT, NEW_GAME } from '../test/games'
 import { liveGame } from '../test/liveGame'
-import { renderAt } from '../test/renderAt'
+import { openGame } from '../test/openGame'
 
 // Whether the players have the game open, as the game page shows it (ADR 0016): a player sees their opponent's
 // state, a watcher both, and nobody sees any in a solo game, while a friend game waits, or once it has ended.
@@ -19,13 +18,6 @@ afterEach(() => {
 
 /** Both players have joined, White to move. */
 const FULL: Game = { ...FRIEND_GAME_WAITING, version: 1, waitingForOpponent: false, legalMoves: ['e2e4'] }
-
-async function openGame(game: Game) {
-  vi.mocked(getGame).mockResolvedValue(game)
-  const rendered = renderAt(`/games/${game.id}`)
-  await waitFor(() => expect(topLeftSquare()).not.toBeNull())
-  return rendered
-}
 
 /** The presence lines on the page, top to bottom, e.g. ["Black · online"]. */
 function presenceLines(): string[] {
