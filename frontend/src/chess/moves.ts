@@ -42,3 +42,8 @@ export function promotionsFor(legalMoves: string[], from: string, to: string): P
     .map((move) => move[4])
   return PROMOTION_ORDER.filter((piece) => pieces.includes(piece))
 }
+
+/** Returns the two squares of a move, from and to, such as ["e7", "e8"] for "e7e8q". */
+export function moveSquares(move: string): [string, string] {
+  return [move.slice(0, 2), move.slice(2, 4)]
+}

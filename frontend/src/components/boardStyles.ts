@@ -2,6 +2,9 @@ import type { CSSProperties } from 'react'
 
 // The marks the board puts on squares. In their own module, so tests can find them on the page.
 
+/** The two squares of the move played last, from and to. Paler than the selected piece's yellow. */
+export const LAST_MOVE_STYLE: CSSProperties = { background: 'rgba(255, 235, 59, 0.35)' }
+
 /** The king of the side to move, when it is in check. */
 export const CHECK_STYLE: CSSProperties = {
   background: 'radial-gradient(circle, rgba(220, 38, 38, 0.85) 25%, transparent 75%)',

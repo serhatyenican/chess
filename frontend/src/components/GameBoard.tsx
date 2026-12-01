@@ -3,8 +3,8 @@ import { Chessboard, type PieceDataType } from 'react-chessboard'
 import type { Color, Game } from '../api/game'
 import { pieceLetter } from '../chess/colors'
 import { kingSquare } from '../chess/kingSquare'
-import { findMove, hasMoves, promotionsFor, targetsFrom } from '../chess/moves'
-import { CHECK_STYLE, SELECTED_STYLE, TARGET_STYLE } from './boardStyles'
+import { findMove, hasMoves, moveSquares, promotionsFor, targetsFrom } from '../chess/moves'
+import { CHECK_STYLE, LAST_MOVE_STYLE, SELECTED_STYLE, TARGET_STYLE } from './boardStyles'
 import PromotionPicker from './PromotionPicker'
 
 type GameBoardProps = {
@@ -96,19 +96,33 @@ function GameBoard({ game, onMove, disabled, orientation }: GameBoardProps) {
   )
 }
 
-/** The marks on the board: the king in check, the selected piece, and the squares it can move to. */
+/**
+ * The marks on the board: the move played last, the king in check, the selected piece, and the squares it can move to.
+ * The selected piece's mark replaces the last move's; a target's dot is drawn on top of it, so both stay visible.
+ */
 function squareStyles(game: Game, selected: string | null): Record<string, CSSProperties> {
   const styles: Record<string, CSSProperties> = {}
+  if (game.lastMove) {
+    moveSquares(game.lastMove).forEach((square) => {
+      styles[square] = LAST_MOVE_STYLE
+    })
+  }
+  // Never on a square of the last move: that move ended on the checking piece's square, not the king's.
   if (game.check) {
     styles[kingSquare(game.fen, game.sideToMove)] = CHECK_STYLE
   }
   if (selected) {
     styles[selected] = SELECTED_STYLE
     targetsFrom(game.legalMoves, selected).forEach((target) => {
-      styles[target] = TARGET_STYLE
+      styles[target] = styles[target] === LAST_MOVE_STYLE ? onLastMove(TARGET_STYLE) : TARGET_STYLE
     })
   }
   return styles
+}
+
+/** A mark drawn on top of the last move's background, as two CSS background layers. */
+function onLastMove(style: CSSProperties): CSSProperties {
+  return { background: `${String(style.background)}, ${String(LAST_MOVE_STYLE.background)}` }
 }
 
 export default GameBoard

@@ -200,6 +200,8 @@ export interface components {
              * @enum {string|null}
              */
             runningClock: "WHITE" | "BLACK" | null;
+            /** @description The move played last, in UCI notation such as "e2e4" or "e7e8q", so the board can highlight it; null before the first move */
+            lastMove: string | null;
             /** @description The moves the side to move can play, in UCI notation such as "e7e8q", so the board needs no copy of the rules; empty while the game waits for the opponent and once it has ended */
             legalMoves: string[];
             /**

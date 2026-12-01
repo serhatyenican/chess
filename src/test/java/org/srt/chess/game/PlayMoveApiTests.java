@@ -24,8 +24,9 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 /**
  * Plays moves through {@code POST /api/games/{id}/moves} over real HTTP, against a Testcontainers Postgres.
  * <p>
- * The response has no move list, so the stored moves are read with SQL. A game that needs a special position, such
- * as one move before stalemate, gets its FEN written with SQL too: {@link Game} only changes its position by playing.
+ * The response has only the last move, not the move list, so the stored moves are read with SQL. A game that needs a
+ * special position, such as one move before stalemate, gets its FEN written with SQL too: {@link Game} only changes
+ * its position by playing.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -54,7 +55,24 @@ class PlayMoveApiTests {
         assertThat(game.fen()).isEqualTo("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
         assertThat(game.legalMoves()).hasSize(20).contains("e7e5");
+        assertThat(game.lastMove()).isEqualTo("e2e4");
         assertThat(storedMoves(id)).containsExactly(Map.entry(1, "e2e4"));
+    }
+
+    @Test
+    void hasNoLastMoveBeforeTheFirstMove() {
+        UUID id = startGame();
+
+        assertThat(get(id).lastMove()).isNull();
+    }
+
+    @Test
+    void readsTheLastMoveFromTheStoredMovesWhenTheGameIsLoaded() {
+        UUID id = startGame();
+
+        List.of("e2e4", "e7e5", "g1f3").forEach(move -> play(id, move));
+
+        assertThat(get(id).lastMove()).isEqualTo("g1f3");
     }
 
     @Test
@@ -116,6 +134,7 @@ class PlayMoveApiTests {
         GameResponse game = play(id, "a7a8n");
 
         assertThat(game.fen()).startsWith("N6k/");
+        assertThat(game.lastMove()).isEqualTo("a7a8n");
         assertThat(storedMoves(id)).containsExactly(Map.entry(1, "a7a8n"));
     }
 
