@@ -36,10 +36,14 @@ See `docs/adr/` for the reasoning behind each choice.
   `XSRF-TOKEN` cookie is copied by our `fetch` code into an `X-XSRF-TOKEN` header on `POST`/`PATCH`/`DELETE`; the
   STOMP handshake needs login. Everything needs login (REST, STOMP, watching) except signing up, logging in, `GET /api/session`, the health check and the OpenAPI spec; a missing login
   answers 401 as a `ProblemDetail`, never a redirect. Not in v4: login attempt limits, password change, account
-  deletion. Player tokens (ADR 0015) stay until v4 · M2, when a seat belongs to an account.
-- Players without accounts (ADR 0015): in a two-player game each player holds a secret token, returned once when
-  they create or join the game and sent as `Authorization: Bearer`. The server stores only its SHA-256 hash, in a
-  `players` table (game, color, token hash). Anyone with the link but no token watches. Solo games have no players.
+  deletion.
+- Players are accounts (ADR 0020, from v4 · M2; replaces the player tokens of ADR 0015): a `players` row is
+  (game, color, user). A solo game has one player, its owner, with no color, who moves both sides; a friend game has
+  one per color, and one user can't take both seats (joining your own game answers 409). Who may change a game is
+  decided by the logged-in user; a logged-in user who may not gets 403 ("Not a player", "Not your turn"). Every
+  logged-in user with the link who isn't a player watches. `GameResponse` has `yourColor` (null for a watcher and in
+  a solo game), `yours` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
+  connection. The migration to accounts deleted all games stored before v4.
 - The server is the authority on chess rules and validates every move.
 - REST endpoints handle the game lifecycle and moves; from v2, WebSockets push moves to the opponent.
 - Live updates (ADR 0016): STOMP at `/api/ws` with the simple broker. After each change commits, the whole game goes to

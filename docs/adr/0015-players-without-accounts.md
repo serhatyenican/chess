@@ -1,6 +1,6 @@
 # 0015. Identify the players of a game by a secret token, without accounts
 
-- Status: Accepted
+- Status: Superseded by [0020](0020-players-are-accounts.md)
 - Date: 2026-11-30
 
 ## Context
