@@ -136,7 +136,8 @@ public class Game {
         winner = result.winner().orElse(null);
         // A move answers a draw offer made to the player who moves, as over the board. The offerer may offer and then
         // move; the offer stays for the opponent, unless the move has ended the game (ADR 0017).
-        if (drawOfferedBy != position.sideToMove() || status != GameStatus.IN_PROGRESS) {
+        Color mover = position.sideToMove();
+        if (drawOfferedBy != mover || status != GameStatus.IN_PROGRESS) {
             drawOfferedBy = null;
         }
     }
