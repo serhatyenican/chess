@@ -1,0 +1,22 @@
+package org.srt.chess.game;
+
+/**
+ * Thrown when a game is started with a time control it can't have: one that isn't in the list, or any time control on
+ * a solo game (ADR 0018). {@link GameExceptionHandler} turns it into a 400, because the request itself is wrong,
+ * whatever the state of any game.
+ */
+class InvalidTimeControlException extends TitledException {
+
+    private InvalidTimeControlException(String message) {
+        super("Invalid time control", message);
+    }
+
+    static InvalidTimeControlException notAllowed(TimeControl timeControl) {
+        return new InvalidTimeControlException(
+                timeControl + " is not one of the time controls: " + TimeControl.allowedAsText());
+    }
+
+    static InvalidTimeControlException soloGame() {
+        return new InvalidTimeControlException("Only friend games can have a time control, not solo games");
+    }
+}

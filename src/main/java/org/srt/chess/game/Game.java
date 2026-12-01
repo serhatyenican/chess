@@ -1,6 +1,7 @@
 package org.srt.chess.game;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -26,7 +27,8 @@ import java.util.UUID;
 /**
  * A stored game: its current position as FEN, its status and winner, and the moves played so far (ADR 0011).
  * <p>
- * Its mode says who plays it: a solo game has no players, a friend game has up to two, one per color (ADR 0015).
+ * Its mode says who plays it: a solo game has no players, a friend game has up to two, one per color (ADR 0015). A
+ * friend game may have a time control, and then has clocks (ADR 0018).
  * <p>
  * The id is a random UUID set when the game is created, so it is known before saving and the game's link can't be
  * guessed (ADR 0010). {@code version} is for optimistic locking: saving a game that another request changed in the
@@ -52,6 +54,10 @@ public class Game {
     private Color drawOfferedBy;
 
     private String fen;
+
+    // Null for a game without a time limit: Hibernate reads an embeddable whose columns are all null as null.
+    @Embedded
+    private GameClock clock;
 
     // A Long, not a long: since the id is set in Java, Spring Data sees from a null version that a game is new
     // and inserts it, instead of first looking it up (ADR 0011).
@@ -94,6 +100,17 @@ public class Game {
      */
     public static Game startFriendGame() {
         return new Game(UUID.randomUUID(), GameMode.FRIEND, Fen.STARTING_POSITION);
+    }
+
+    /**
+     * Returns a new, not yet saved friend game with this time control, still without players. Both sides start with
+     * the full time, and no clock runs until White's first move (ADR 0018). The time control is not checked here;
+     * the service only passes allowed ones.
+     */
+    public static Game startFriendGame(TimeControl timeControl) {
+        Game game = startFriendGame();
+        game.clock = GameClock.start(timeControl);
+        return game;
     }
 
     /**
@@ -387,6 +404,13 @@ public class Game {
 
     public GameMode mode() {
         return mode;
+    }
+
+    /**
+     * Returns the game's clocks, which only a friend game with a time control has.
+     */
+    Optional<GameClock> clock() {
+        return Optional.ofNullable(clock);
     }
 
     public String fen() {

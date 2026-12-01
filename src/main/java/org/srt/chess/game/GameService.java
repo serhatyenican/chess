@@ -41,18 +41,31 @@ class GameService {
     /**
      * Starts a game of this mode in the starting position and saves it. In a friend game the caller becomes its
      * first player, with a random color, and the answer carries their token.
+     *
+     * @param timeControl the time control of a friend game, or {@code null} for no time limit
+     * @throws InvalidTimeControlException if the time control is not one of the allowed ones, or the game is solo
      */
-    GameResponse start(GameMode mode) {
+    GameResponse start(GameMode mode, TimeControl timeControl) {
         return switch (mode) {
-            case SOLO -> GameResponse.of(gameRepository.save(Game.start()));
-            case FRIEND -> startFriendGame();
+            case SOLO -> startSoloGame(timeControl);
+            case FRIEND -> startFriendGame(timeControl);
         };
     }
 
-    private GameResponse startFriendGame() {
+    private GameResponse startSoloGame(TimeControl timeControl) {
+        if (timeControl != null) {
+            throw InvalidTimeControlException.soloGame();
+        }
+        return GameResponse.of(gameRepository.save(Game.start()));
+    }
+
+    private GameResponse startFriendGame(TimeControl timeControl) {
+        if (timeControl != null && !timeControl.isAllowed()) {
+            throw InvalidTimeControlException.notAllowed(timeControl);
+        }
         Color color = colorRandom.nextBoolean() ? Color.WHITE : Color.BLACK;
         PlayerToken token = PlayerToken.generate();
-        Game game = Game.startFriendGame();
+        Game game = timeControl == null ? Game.startFriendGame() : Game.startFriendGame(timeControl);
         game.addPlayer(color, token.hash());
         return GameResponse.forNewPlayer(gameRepository.save(game), color, token);
     }

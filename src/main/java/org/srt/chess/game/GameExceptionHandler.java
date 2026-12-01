@@ -46,6 +46,11 @@ class GameExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, "Invalid move", exception.getMessage());
     }
 
+    @ExceptionHandler
+    ProblemDetail invalidTimeControl(InvalidTimeControlException exception) {
+        return problem(HttpStatus.BAD_REQUEST, exception.title(), exception.getMessage());
+    }
+
     /**
      * A well-formed request that the rules don't allow: an illegal move, or a status change they don't allow.
      */

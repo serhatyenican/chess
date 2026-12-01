@@ -403,6 +403,63 @@ class GameRepositoryTests {
         assertThat(loaded.winner().map(Enum::name)).isEqualTo(Optional.ofNullable(winner));
     }
 
+    @Test
+    void loadsATimedFriendGameWithFullStoppedClocks() {
+        Game game = gameRepository.saveAndFlush(Game.startFriendGame(new TimeControl(3, 2)));
+        entityManager.clear();
+
+        GameClock clock = gameRepository.findById(game.id()).orElseThrow().clock().orElseThrow();
+
+        assertThat(clock.timeControl()).isEqualTo(new TimeControl(3, 2));
+        assertThat(clock.timeLeftMs(Color.WHITE)).isEqualTo(180_000);
+        assertThat(clock.timeLeftMs(Color.BLACK)).isEqualTo(180_000);
+    }
+
+    @Test
+    void loadsAGameWithoutATimeLimitWithoutClocks() {
+        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+        entityManager.clear();
+
+        assertThat(gameRepository.findById(game.id()).orElseThrow().clock()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "increment_seconds = null                                         | games_clock_complete",
+            "black_time_left_ms = null                                        | games_clock_complete",
+            "initial_seconds = 0                                              | games_clock_not_negative",
+            "white_time_left_ms = -1                                          | games_clock_not_negative",
+            "mode = 'SOLO'                                                    | games_clock_only_friend",
+            "turn_started_at = now()                                          | games_clock_running_complete",
+            "clock_deadline = now()                                           | games_clock_running_complete",
+            "turn_started_at = now(), clock_deadline = now(), status = 'LEFT' | games_clock_running_only_in_progress",
+    })
+    void rejectsInconsistentClocks(String change, String constraint) {
+        Game game = gameRepository.saveAndFlush(Game.startFriendGame(new TimeControl(3, 2)));
+
+        assertThatThrownBy(() -> execute("update games set " + change + " where id = ?1", game.id()))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining(constraint);
+    }
+
+    @Test
+    void rejectsARunningClockInAGameWithoutATimeLimit() {
+        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+
+        assertThatThrownBy(() -> execute(
+                "update games set turn_started_at = now(), clock_deadline = now() where id = ?1", game.id()))
+                .isInstanceOf(PersistenceException.class)
+                .rootCause().hasMessageContaining("games_clock_running_only_in_progress");
+    }
+
+    @Test
+    void acceptsARunningClockInATimedGameInProgress() {
+        Game game = gameRepository.saveAndFlush(Game.startFriendGame(new TimeControl(3, 2)));
+
+        execute("update games set turn_started_at = now(), clock_deadline = now() + interval '3 minutes' "
+                + "where id = ?1", game.id());
+    }
+
     private void execute(String sql, Object... parameters) {
         var query = entityManager.getEntityManager().createNativeQuery(sql);
         for (int i = 0; i < parameters.length; i++) {

@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Start a game
-         * @description Without a body, starts a solo game. With `{"mode": "FRIEND"}`, the caller becomes the first player and gets `yourColor` and `playerToken`.
+         * @description Without a body, starts a solo game. With `{"mode": "FRIEND"}`, the caller becomes the first player and gets `yourColor` and `playerToken`. A friend game may have a `timeControl`; without one it has no time limit.
          */
         post: operations["start"];
         delete?: never;
@@ -123,6 +123,23 @@ export interface components {
              * @enum {string|null}
              */
             mode: "SOLO" | "FRIEND" | null;
+            /** @description Only for FRIEND games: the time control, one of 3+2, 5+0, 10+0, 10+5 and 30+0. Null or missing for no time limit */
+            timeControl?: components["schemas"]["TimeControl"] | null;
+        };
+        /** @description A time control: minutes per side, plus seconds added after each move. Only 3+2, 5+0, 10+0, 10+5 and 30+0 are accepted */
+        TimeControl: {
+            /**
+             * Format: int32
+             * @description The time each side starts with, in minutes
+             * @example 3
+             */
+            minutes: number;
+            /**
+             * Format: int32
+             * @description The seconds added to a side's clock after each of its moves
+             * @example 2
+             */
+            incrementSeconds: number;
         };
         GameResponse: {
             /**
@@ -166,6 +183,23 @@ export interface components {
              * @enum {string|null}
              */
             drawOfferedBy: "WHITE" | "BLACK" | null;
+            /** @description The time control of a timed friend game, otherwise null: the game has no time limit */
+            timeControl: components["schemas"]["TimeControl"] | null;
+            /**
+             * Format: int64
+             * @description White's time left in milliseconds, as of the moment of this answer; null without a time limit
+             */
+            whiteTimeLeftMs: number | null;
+            /**
+             * Format: int64
+             * @description Black's time left in milliseconds, as of the moment of this answer; null without a time limit
+             */
+            blackTimeLeftMs: number | null;
+            /**
+             * @description The side whose clock is running, so the browser counts it down from the moment the answer arrives. Null without a time limit, before White's first move, and once the game has ended
+             * @enum {string|null}
+             */
+            runningClock: "WHITE" | "BLACK" | null;
             /** @description The moves the side to move can play, in UCI notation such as "e7e8q", so the board needs no copy of the rules; empty while the game waits for the opponent and once it has ended */
             legalMoves: string[];
             /**
@@ -229,7 +263,7 @@ export interface operations {
                     "application/json": components["schemas"]["GameResponse"];
                 };
             };
-            /** @description An unknown mode, or another field in the body */
+            /** @description An unknown mode, another field in the body, a time control that isn't one of the allowed ones or lacks a field, or a time control on a solo game */
             400: {
                 headers: {
                     [name: string]: unknown;

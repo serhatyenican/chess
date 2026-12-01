@@ -61,6 +61,23 @@ public record GameResponse(
                 + "hasn't answered yet, otherwise null. A move by the other player answers it too")
         Color drawOfferedBy,
 
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The time control of a timed friend game, "
+                + "otherwise null: the game has no time limit")
+        TimeControl timeControl,
+
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "White's time left in milliseconds, as of "
+                + "the moment of this answer; null without a time limit")
+        Long whiteTimeLeftMs,
+
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "Black's time left in milliseconds, as of "
+                + "the moment of this answer; null without a time limit")
+        Long blackTimeLeftMs,
+
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The side whose clock is running, so the "
+                + "browser counts it down from the moment the answer arrives. Null without a time limit, before "
+                + "White's first move, and once the game has ended")
+        Color runningClock,
+
         @Schema(requiredMode = REQUIRED, description = "The moves the side to move can play, in UCI notation such as "
                 + "\"e7e8q\", so the board needs no copy of the rules; empty while the game waits for the opponent and "
                 + "once it has ended")
@@ -103,6 +120,7 @@ public record GameResponse(
         List<String> legalMoves = game.status() == GameStatus.IN_PROGRESS && !game.waitingForOpponent()
                 ? position.legalMoves().stream().map(Move::toString).toList()
                 : List.of();
+        Optional<GameClock> clock = game.clock();
         return new GameResponse(
                 game.id(),
                 game.version(),
@@ -114,6 +132,11 @@ public record GameResponse(
                 game.waitingForOpponent(),
                 game.winner().orElse(null),
                 game.drawOfferedBy().orElse(null),
+                clock.map(GameClock::timeControl).orElse(null),
+                clock.map(c -> c.timeLeftMs(Color.WHITE)).orElse(null),
+                clock.map(c -> c.timeLeftMs(Color.BLACK)).orElse(null),
+                // Moves don't run the clocks yet, so none is running.
+                null,
                 legalMoves,
                 yourColor,
                 playerToken);
