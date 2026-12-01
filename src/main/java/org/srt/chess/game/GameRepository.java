@@ -1,5 +1,7 @@
 package org.srt.chess.game;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -16,4 +18,28 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
     @Query("select g.id from Game g where g.status = org.srt.chess.game.GameStatus.IN_PROGRESS "
             + "and g.clock.clockDeadline <= :now")
     List<UUID> findIdsOutOfTime(Instant now);
+
+    /**
+     * Returns a page of this user's games as summaries (#207): the games in progress first, then the one that changed
+     * last first. The id breaks ties, so the order is the same on every page.
+     * <p>
+     * One query builds the summaries, opponent's username included: loading the games as entities would load each
+     * game's players and their users one query at a time. {@code me} is the user's own seat, {@code other} the other
+     * seat of a friend game, missing in a solo game and while a friend game waits for its second player. The index on
+     * {@code players (user_id)} finds the seats.
+     * <p>
+     * The pageable must be unsorted: its sort would be appended after the fixed order.
+     */
+    @Query("""
+            select new org.srt.chess.game.GameSummary(g.id, g.mode, otherUser.username, me.color,
+                    g.clock.initialSeconds, g.clock.incrementSeconds, g.status, g.winner, g.updatedAt)
+            from Player me
+            join me.game g
+            left join g.players other on other.id <> me.id
+            left join other.user otherUser
+            where me.user.id = :userId
+            order by case when g.status = org.srt.chess.game.GameStatus.IN_PROGRESS then 0 else 1 end,
+                    g.updatedAt desc, g.id
+            """)
+    Slice<GameSummary> findSummaries(UUID userId, Pageable pageable);
 }

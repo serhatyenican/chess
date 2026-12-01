@@ -87,6 +87,40 @@ class OpenApiDocsTests {
                 .value((List<String> types) -> assertThat(types).containsExactlyInAnyOrder("string", "null"));
     }
 
+    @Test
+    void marksEveryFieldOfTheGameListAsRequired() {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.components.schemas.GameListResponse.required").value((List<String> required) ->
+                        assertThat(required).containsExactlyInAnyOrder("games", "hasMore"))
+                .jsonPath("$.components.schemas.GameSummary.required").value((List<String> required) ->
+                        assertThat(required).containsExactlyInAnyOrder(
+                                "id", "mode", "opponent", "yourColor", "timeControl", "status", "winner",
+                                "updatedAt"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"opponent", "yourColor", "winner"})
+    void marksTheFieldsOfTheGameSummaryThatCanBeNullAsNullable(String field) {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.components.schemas.GameSummary.properties." + field + ".type")
+                .value((List<String> types) -> assertThat(types).containsExactlyInAnyOrder("string", "null"));
+    }
+
+    @Test
+    void documentsThePagesOfTheGameList() {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.paths['/api/games'].get.parameters[*].name").value((List<String> names) ->
+                        assertThat(names).containsExactly("page", "size"))
+                .jsonPath("$.paths['/api/games'].get.responses['400'].content['application/problem+json']"
+                        + ".schema['$ref']").isEqualTo("#/components/schemas/ProblemDetail");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"whiteTimeLeftMs", "blackTimeLeftMs"})
     void marksTheTimesLeftAsNullable(String field) {
@@ -98,7 +132,7 @@ class OpenApiDocsTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"GameResponse", "StartGameRequest"})
+    @ValueSource(strings = {"GameResponse", "StartGameRequest", "GameSummary"})
     void writesTheNullableTimeControlAsAReferenceOrNull(String schema) {
         // springdoc alone would write {"type": "null", "$ref": ...}, which OpenAPI 3.1 reads as "both at once".
         client.get().uri("/v3/api-docs")
