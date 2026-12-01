@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import type { TimeControl } from '../api/game'
 import { TIME_CONTROLS, timeControlLabel } from '../chess/timeControls'
 import StartGameButton from '../components/StartGameButton'
 
@@ -12,14 +11,9 @@ const NO_LIMIT = ''
  * page.
  */
 function StartPage() {
-  const [timeControl, setTimeControl] = useState<TimeControl | undefined>(undefined)
-
-  // An <option> carries only a string, so the select works with the index into TIME_CONTROLS and turns it back.
-  const selected = timeControl === undefined ? NO_LIMIT : String(TIME_CONTROLS.indexOf(timeControl))
-
-  function handleChange(value: string) {
-    setTimeControl(value === NO_LIMIT ? undefined : TIME_CONTROLS[Number(value)])
-  }
+  // The select's value: an <option> carries only a string, so it is NO_LIMIT or an index into TIME_CONTROLS.
+  const [selected, setSelected] = useState(NO_LIMIT)
+  const timeControl = selected === NO_LIMIT ? undefined : TIME_CONTROLS[Number(selected)]
 
   return (
     <section>
@@ -31,7 +25,7 @@ function StartPage() {
         {/* The select comes first, so the button's error appears below both. */}
         <label>
           Time control{' '}
-          <select value={selected} onChange={(e) => handleChange(e.target.value)}>
+          <select value={selected} onChange={(e) => setSelected(e.target.value)}>
             <option value={NO_LIMIT}>No limit</option>
             {TIME_CONTROLS.map((tc, index) => (
               <option key={index} value={index}>
