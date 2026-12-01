@@ -109,4 +109,13 @@ describe('a finished game', () => {
     await waitFor(() => expect(getGame).toHaveBeenLastCalledWith(newGame.id))
     expect(screen.queryByText(/Checkmate/)).not.toBeInTheDocument()
   })
+
+  it('starts the new game with the same time control', async () => {
+    const { user } = await openGame(GAME_TIMEOUT)
+    vi.mocked(startGame).mockReturnValue(new Promise(() => {}))
+
+    await user.click(screen.getByRole('button', { name: 'New game' }))
+
+    expect(startGame).toHaveBeenCalledExactlyOnceWith('FRIEND', { minutes: 3, incrementSeconds: 2 })
+  })
 })
