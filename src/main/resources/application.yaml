@@ -32,6 +32,11 @@ spring:
     mapper:
       # A number sent as text, such as {"incrementSeconds": "2"}, is refused instead of converted.
       allow-coercion-of-scalars: false
+  session:
+    jdbc:
+      # Flyway creates Spring Session's tables (V8), like every other table (ADR 0005). Spring Session's own job deletes
+      # expired sessions, every minute by default.
+      initialize-schema: never
   mvc:
     # Errors as RFC 9457 problem details, e.g. a malformed id (ADR 0010).
     problemdetails:
@@ -50,13 +55,18 @@ server:
         naming: rfc-7239
   servlet:
     session:
-      # The login session's cookie (ADR 0019). JavaScript can't read it, and another site's links and forms don't send
-      # it along, except plain links that navigate to us. From #200 on, Spring Session writes it and marks it Secure by
-      # itself when the request came over HTTPS, which the Forwarded header above tells Spring on AWS. Until then
-      # Tomcat writes it, and Tomcat doesn't see that header, so on AWS it lacks Secure (to check in #202).
+      # A login session ends after this long without a request (ADR 0019). Spring Session uses it for the rows it keeps
+      # in Postgres, and the cookie below lives as long, so closing the browser doesn't log out.
+      timeout: ${SESSION_TIMEOUT:30d}
+      # The login session's cookie (ADR 0019), written by Spring Session (named SESSION). JavaScript can't read it, and
+      # another site's links and forms don't send it along, except plain links that navigate to us. Spring Session marks
+      # it Secure by itself when the request came over HTTPS, which the Forwarded header above tells Spring on AWS.
+      # The browser keeps it for max-age from the login: Spring Session writes it only when the session starts or gets a
+      # new id, so everyone is logged out after that long at the latest.
       cookie:
         http-only: true
         same-site: lax
+        max-age: ${SESSION_TIMEOUT:30d}
 
 # Actuator: expose only health over HTTP. Other endpoints (env, beans, ...) can leak internals.
 management:

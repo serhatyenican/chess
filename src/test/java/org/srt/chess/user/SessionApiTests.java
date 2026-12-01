@@ -29,7 +29,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 @Import(TestcontainersConfiguration.class)
 class SessionApiTests {
 
-    private static final String SESSION_COOKIE = "JSESSIONID";
+    private static final String SESSION_COOKIE = "SESSION";
 
     @Autowired
     RestTestClient anonymousClient;
