@@ -4,7 +4,7 @@ An online chess web app where two players play each other from different devices
 (desktop or mobile browser). A learning project focused on modern development
 practices and AI-assisted workflows.
 
-> Status: v2, two players via a shared link, is released. Next: v3, timed games.
+> Status: v2, two players via a shared link, is released. v3, timed games, is in progress.
 > See the GitHub milestones for the roadmap.
 
 ## What v1 can do
@@ -32,6 +32,18 @@ Two people play each other from their own devices.
 - **Offer draw** asks the opponent, who can accept or decline it, or simply move, which declines it too. The offerer
   can withdraw it until then.
 - A test session runs on AWS (see "Run on AWS" below).
+
+## What v3 adds
+
+A friend game can be played against the clock.
+
+- Next to **Play a friend**, a time control: **No limit** (the default), 3 + 2, 5 + 0, 10 + 0, 10 + 5 or 30 + 0.
+  "3 + 2" means 3 minutes for each side, plus 2 seconds added after each of its moves. Solo games have no clock.
+- White's first move starts Black's clock; from then on, each move stops the mover's clock and starts the
+  opponent's. Players and watchers see both clocks count down.
+- A player whose time runs out loses, also when nobody has the game open: the server ends the game, and everyone
+  watching sees it at once.
+- **New game** after a timed game starts one with the same time control.
 
 ## Tech stack
 

@@ -41,7 +41,7 @@ describe('a finished game', () => {
     ['a left game', GAME_LEFT, 'This game was left.'],
     ['a resignation', GAME_RESIGNED, 'White resigned. Black wins.'],
     ['an agreed draw', GAME_DRAW_AGREED, 'Draw agreed.'],
-    ['a timeout', GAME_TIMEOUT, 'White wins on time.'],
+    ['a timeout', GAME_TIMEOUT, 'Black ran out of time. White wins.'],
   ])('shows the result of %s instead of the turn', async (_case, game, result) => {
     await openGame(game)
 
