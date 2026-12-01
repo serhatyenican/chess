@@ -11,7 +11,6 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.bean.override.convention.TestBean;
@@ -85,8 +84,16 @@ class GameTimeoutApiTests {
     StompTestClient watcher;
 
     UUID id;
-    String white;
-    String black;
+
+    /**
+     * The creator, who plays White: {@link #client}.
+     */
+    RestTestClient white;
+
+    /**
+     * The friend who joined, and plays Black: {@link #opponent}.
+     */
+    RestTestClient black;
 
     @BeforeEach
     void startATimedGameAfterWhitesFirstMove() {
@@ -95,10 +102,10 @@ class GameTimeoutApiTests {
         opponent = LoggedInClient.opponentFor(anonymousClient).client();
         CLOCK.set(START);
         given(colorRandom.nextBoolean()).willReturn(true);
-        GameResponse started = startTimedGame();
-        id = started.id();
-        white = started.playerToken();
-        black = join(id);
+        white = client;
+        black = opponent;
+        id = startTimedGame().id();
+        join(id);
         move(white, "e2e4").expectStatus().isCreated();
     }
 
@@ -149,8 +156,7 @@ class GameTimeoutApiTests {
         // Black's time has run out, so White wins on time, not Black by White's resignation.
         CLOCK.advance(BLACKS_TIME.plusSeconds(1));
 
-        client.patch().uri("/api/games/{id}", id)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + white)
+        white.patch().uri("/api/games/{id}", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"RESIGNED\"}")
                 .exchange()
@@ -163,8 +169,7 @@ class GameTimeoutApiTests {
 
     @Test
     void refusesTimeoutAsAStatusChange() {
-        client.patch().uri("/api/games/{id}", id)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + white)
+        white.patch().uri("/api/games/{id}", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"TIMEOUT\"}")
                 .exchange()
@@ -189,7 +194,7 @@ class GameTimeoutApiTests {
         CLOCK.advance(Duration.ofSeconds(90));
         GameResponse later = startTimedGame();
         join(later.id());
-        move(later.id(), later.playerToken(), "e2e4").expectStatus().isCreated();
+        move(later.id(), white, "e2e4").expectStatus().isCreated();
         CLOCK.set(START.plus(BLACKS_TIME));
 
         job.endGamesOutOfTime();
@@ -226,24 +231,18 @@ class GameTimeoutApiTests {
         return game;
     }
 
-    private String join(UUID game) {
-        GameResponse joined = opponent.post().uri("/api/games/{id}/players", game)
+    private void join(UUID game) {
+        black.post().uri("/api/games/{id}/players", game)
                 .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
-        assertThat(joined).isNotNull();
-        return joined.playerToken();
+                .expectStatus().isCreated();
     }
 
-    private RestTestClient.ResponseSpec move(String token, String move) {
-        return move(id, token, move);
+    private RestTestClient.ResponseSpec move(RestTestClient caller, String move) {
+        return move(id, caller, move);
     }
 
-    private RestTestClient.ResponseSpec move(UUID game, String token, String move) {
-        return client.post().uri("/api/games/{id}/moves", game)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+    private RestTestClient.ResponseSpec move(UUID game, RestTestClient caller, String move) {
+        return caller.post().uri("/api/games/{id}/moves", game)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"move\": \"" + move + "\"}")
                 .exchange();

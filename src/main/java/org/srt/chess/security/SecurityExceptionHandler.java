@@ -21,8 +21,8 @@ class SecurityExceptionHandler {
 
     /**
      * The problem type of a request without login, or one whose session has ended (RFC 9457). The frontend checks it
-     * to tell an ended login from other 401 answers, such as a game request without a player token (ADR 0015), so it
-     * stays fixed even if the title's wording changes. A relative URI; nothing is served there.
+     * to tell an ended login from other 401 answers, such as a wrong password at login, so it stays fixed even if the
+     * title's wording changes. A relative URI; nothing is served there.
      */
     static final URI NOT_LOGGED_IN = URI.create("/problems/not-logged-in");
 

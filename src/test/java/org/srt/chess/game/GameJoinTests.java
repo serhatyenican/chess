@@ -6,7 +6,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.srt.chess.engine.Color;
 import org.srt.chess.user.User;
 
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,16 +25,15 @@ class GameJoinTests {
     @EnumSource(Color.class)
     void givesTheJoinerTheColorTheCreatorLeftFree(Color creatorColor) {
         Game game = Game.startFriendGame();
-        game.addPlayer(creator, creatorColor, "creator-hash");
+        game.addPlayer(creator, creatorColor);
 
-        Color joinerColor = game.join(joiner, "joiner-hash");
+        Color joinerColor = game.join(joiner);
 
         assertThat(joinerColor).isEqualTo(creatorColor.opposite());
         assertThat(game.waitingForOpponent()).isFalse();
         assertThat(game.players())
-                .extracting(Player::user, Player::color, Player::tokenHash)
-                .containsExactlyInAnyOrder(tuple(creator, creatorColor, "creator-hash"),
-                        tuple(joiner, joinerColor, "joiner-hash"));
+                .extracting(Player::user, Player::color)
+                .containsExactlyInAnyOrder(tuple(creator, creatorColor), tuple(joiner, joinerColor));
         assertThat(game.playerOf(creatorColor)).contains(creator);
         assertThat(game.playerOf(joinerColor)).contains(joiner);
     }
@@ -43,7 +41,7 @@ class GameJoinTests {
     @Test
     void leavesTheSecondSeatFreeUntilSomeoneJoins() {
         Game game = Game.startFriendGame();
-        game.addPlayer(creator, Color.WHITE, "creator-hash");
+        game.addPlayer(creator, Color.WHITE);
 
         assertThat(game.playerOf(Color.WHITE)).contains(creator);
         assertThat(game.playerOf(Color.BLACK)).isEmpty();
@@ -54,8 +52,8 @@ class GameJoinTests {
         Game game = Game.start(creator);
 
         assertThat(game.players())
-                .extracting(Player::user, Player::color, Player::tokenHash)
-                .containsExactly(tuple(creator, null, null));
+                .extracting(Player::user, Player::color)
+                .containsExactly(tuple(creator, null));
         assertThat(game.playerOf(Color.WHITE)).contains(creator);
         assertThat(game.playerOf(Color.BLACK)).contains(creator);
         assertThat(game.waitingForOpponent()).isFalse();
@@ -65,7 +63,7 @@ class GameJoinTests {
     void rejectsJoiningASoloGame() {
         Game game = Game.start(creator);
 
-        assertThatThrownBy(() -> game.join(joiner, "hash"))
+        assertThatThrownBy(() -> game.join(joiner))
                 .isInstanceOf(JoinNotAllowedException.class)
                 .hasMessageEndingWith("is a solo game");
         assertThat(game.players()).hasSize(1);
@@ -74,9 +72,9 @@ class GameJoinTests {
     @Test
     void rejectsTheCreatorJoiningTheirOwnGame() {
         Game game = Game.startFriendGame();
-        game.addPlayer(creator, Color.WHITE, "creator-hash");
+        game.addPlayer(creator, Color.WHITE);
 
-        assertThatThrownBy(() -> game.join(creator, "second-hash"))
+        assertThatThrownBy(() -> game.join(creator))
                 .isInstanceOf(JoinNotAllowedException.class)
                 .hasMessageEndingWith("already has you as a player");
         assertThat(game.players()).hasSize(1);
@@ -86,10 +84,10 @@ class GameJoinTests {
     @Test
     void rejectsAThirdPlayer() {
         Game game = Game.startFriendGame();
-        game.addPlayer(creator, Color.WHITE, "creator-hash");
-        game.join(joiner, "joiner-hash");
+        game.addPlayer(creator, Color.WHITE);
+        game.join(joiner);
 
-        assertThatThrownBy(() -> game.join(user("third"), "third-hash"))
+        assertThatThrownBy(() -> game.join(user("third")))
                 .isInstanceOf(JoinNotAllowedException.class)
                 .hasMessageEndingWith("already has two players");
         assertThat(game.players()).hasSize(2);
@@ -97,12 +95,11 @@ class GameJoinTests {
 
     @Test
     void rejectsJoiningAGameThatHasEnded() {
-        PlayerToken creatorToken = PlayerToken.generate();
         Game game = Game.startFriendGame();
-        game.addPlayer(creator, Color.WHITE, creatorToken.hash());
-        game.leave(Optional.of(creatorToken));
+        game.addPlayer(creator, Color.WHITE);
+        game.leave(creator.id());
 
-        assertThatThrownBy(() -> game.join(joiner, "joiner-hash")).isInstanceOf(GameOverException.class);
+        assertThatThrownBy(() -> game.join(joiner)).isInstanceOf(GameOverException.class);
         assertThat(game.players()).hasSize(1);
     }
 }

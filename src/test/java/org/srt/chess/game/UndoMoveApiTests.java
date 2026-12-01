@@ -158,6 +158,20 @@ class UndoMoveApiTests {
     }
 
     @Test
+    void refusesSomeoneWhoIsNotTheOwner() {
+        UUID id = startSoloGame();
+        play(id, "e2e4");
+
+        LoggedInClient.watcherFor(anonymousClient).client()
+                .delete().uri("/api/games/{id}/moves/{ply}", id, 1)
+                .exchange()
+                .expectStatus().isForbidden()
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Not a player");
+        assertThat(storedPlies(id)).containsExactly(1);
+    }
+
+    @Test
     void answersAnUnknownGameWithNotFound() {
         UUID id = UUID.randomUUID();
 

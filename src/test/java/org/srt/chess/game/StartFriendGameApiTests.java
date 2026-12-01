@@ -9,13 +9,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.random.RandomGenerator;
 
@@ -24,7 +23,7 @@ import static org.mockito.BDDMockito.given;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 /**
- * Starts friend games through {@code POST /api/games} over real HTTP, against a Testcontainers Postgres (ADR 0015).
+ * Starts friend games through {@code POST /api/games} over real HTTP, against a Testcontainers Postgres (ADR 0020).
  * <p>
  * The random source for the creator's color is a mock, so the tests choose the color instead of relying on luck.
  */
@@ -64,19 +63,20 @@ class StartFriendGameApiTests {
         assertThat(game.waitingForOpponent()).isTrue();
         assertThat(game.legalMoves()).as("no moves until both players have joined").isEmpty();
         assertThat(game.yourColor()).isEqualTo(Color.WHITE);
-        assertThat(game.playerToken()).matches("[A-Za-z0-9_-]{43}");
+        assertThat(game.youPlay()).isTrue();
         assertThat(game.whitePlayer()).isEqualTo(username);
         assertThat(game.blackPlayer()).as("free until someone joins").isNull();
     }
 
     @Test
-    void asksNotToStoreTheAnswerWithTheToken() {
+    void asksNotToStoreTheAnswer() {
+        // Each answer is for the logged-in user; Spring Security marks every answer like this.
         client.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"mode\": \"FRIEND\"}")
                 .exchange()
                 .expectStatus().isCreated()
-                .expectHeader().cacheControl(CacheControl.noStore());
+                .expectHeader().valueMatches(HttpHeaders.CACHE_CONTROL, ".*no-store.*");
     }
 
     @Test
@@ -88,38 +88,35 @@ class StartFriendGameApiTests {
     }
 
     @Test
-    void storesOnlyTheHashOfTheToken() {
+    void storesTheCreatorAsTheFirstPlayer() {
         given(colorRandom.nextBoolean()).willReturn(false);
 
         GameResponse game = startFriendGame();
 
-        record StoredPlayer(String color, String tokenHash) {
+        record StoredPlayer(String color, String username) {
         }
-        assertThat(jdbcClient.sql("select color, token_hash from players where game_id = ?")
+        assertThat(jdbcClient.sql("select p.color, u.username from players p join users u on u.id = p.user_id "
+                        + "where p.game_id = ?")
                 .param(game.id())
                 .query(StoredPlayer.class)
                 .list())
-                .containsExactly(new StoredPlayer("BLACK", new PlayerToken(game.playerToken()).hash()));
+                .containsExactly(new StoredPlayer("BLACK", username));
     }
 
     @Test
-    void neverShowsTheTokenWhenTheGameIsOpenedAgain() {
+    void showsTheCreatorTheirColorWhenTheGameIsOpenedAgain() {
+        given(colorRandom.nextBoolean()).willReturn(true);
         GameResponse game = startFriendGame();
 
-        byte[] body = client.get().uri("/api/games/{id}", game.id())
+        client.get().uri("/api/games/{id}", game.id())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.mode").isEqualTo("FRIEND")
                 .jsonPath("$.waitingForOpponent").isEqualTo(true)
                 .jsonPath("$.legalMoves.length()").isEqualTo(0)
-                .jsonPath("$.yourColor").isEmpty()
-                .jsonPath("$.playerToken").isEmpty()
-                .returnResult()
-                .getResponseBody();
-
-        assertThat(body).isNotNull();
-        assertThat(new String(body, StandardCharsets.UTF_8)).doesNotContain(game.playerToken());
+                .jsonPath("$.yourColor").isEqualTo("WHITE")
+                .jsonPath("$.youPlay").isEqualTo(true);
     }
 
     private GameResponse startFriendGame() {

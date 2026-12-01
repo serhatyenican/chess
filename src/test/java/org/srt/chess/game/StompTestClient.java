@@ -83,7 +83,8 @@ final class StompTestClient implements AutoCloseable {
     }
 
     /**
-     * Connects as a logged-in user without a player token, as a watcher.
+     * Connects as a logged-in user. Whether the connection is a player of a game, or only watches, follows from that
+     * user (ADR 0020).
      *
      * @param cookieHeader the session and CSRF cookies of a logged-in user ({@code LoggedInClient.cookieHeader()}):
      *                     the handshake is an ordinary HTTP request and needs login (ADR 0019)
@@ -91,17 +92,6 @@ final class StompTestClient implements AutoCloseable {
     static StompTestClient connect(int port, String cookieHeader, SimpMessagingTemplate messagingTemplate,
             JsonMapper jsonMapper) throws Exception {
         return new StompTestClient(port, handshakeHeaders(cookieHeader), new StompHeaders(), messagingTemplate,
-                jsonMapper);
-    }
-
-    /**
-     * Connects as a logged-in user with a player token in the {@code CONNECT} frame, as a player's browser does.
-     */
-    static StompTestClient connectWithToken(int port, String cookieHeader, String token,
-            SimpMessagingTemplate messagingTemplate, JsonMapper jsonMapper) throws Exception {
-        StompHeaders connectHeaders = new StompHeaders();
-        connectHeaders.add(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-        return new StompTestClient(port, handshakeHeaders(cookieHeader), connectHeaders, messagingTemplate,
                 jsonMapper);
     }
 

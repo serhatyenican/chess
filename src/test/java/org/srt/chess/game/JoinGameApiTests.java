@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -74,7 +73,7 @@ class JoinGameApiTests {
         GameResponse game = opponent.post().uri("/api/games/{id}/players", started.id())
                 .exchange()
                 .expectStatus().isCreated()
-                .expectHeader().cacheControl(CacheControl.noStore())
+                .expectHeader().valueMatches(HttpHeaders.CACHE_CONTROL, ".*no-store.*")
                 .expectHeader().doesNotExist("Location")
                 .expectBody(GameResponse.class)
                 .returnResult()
@@ -82,12 +81,11 @@ class JoinGameApiTests {
 
         assertThat(game).isNotNull();
         assertThat(game.yourColor()).isEqualTo(Color.BLACK);
-        assertThat(game.playerToken()).matches("[A-Za-z0-9_-]{43}").isNotEqualTo(started.playerToken());
+        assertThat(game.youPlay()).isTrue();
         assertThat(game.waitingForOpponent()).isFalse();
         assertThat(game.legalMoves()).as("white can move now").hasSize(20);
         assertThat(game.whitePlayer()).isEqualTo(creatorName);
         assertThat(game.blackPlayer()).isEqualTo(opponentName);
-        assertThat(storedHash(game.id(), Color.BLACK)).isEqualTo(new PlayerToken(game.playerToken()).hash());
         assertThat(jdbcClient.sql("select u.username from players p join users u on u.id = p.user_id "
                         + "where p.game_id = ? and p.color = 'BLACK'")
                 .param(game.id()).query(String.class).single()).isEqualTo(opponentName);
@@ -105,8 +103,8 @@ class JoinGameApiTests {
                 .expectBody()
                 .jsonPath("$.waitingForOpponent").isEqualTo(false)
                 .jsonPath("$.legalMoves.length()").isEqualTo(20)
-                .jsonPath("$.yourColor").isEmpty()
-                .jsonPath("$.playerToken").isEmpty()
+                .jsonPath("$.yourColor").isEqualTo("WHITE")
+                .jsonPath("$.youPlay").isEqualTo(true)
                 .jsonPath("$.whitePlayer").isEqualTo(creatorName)
                 .jsonPath("$.blackPlayer").isEqualTo(opponentName);
     }
@@ -147,10 +145,8 @@ class JoinGameApiTests {
 
     @Test
     void rejectsJoiningAGameThatHasEnded() {
-        GameResponse started = start("{\"mode\": \"FRIEND\"}");
-        UUID id = started.id();
+        UUID id = start("{\"mode\": \"FRIEND\"}").id();
         client.patch().uri("/api/games/{id}", id)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + started.playerToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"LEFT\"}")
                 .exchange()
@@ -215,13 +211,6 @@ class JoinGameApiTests {
                 .expectBody()
                 .jsonPath("$.title").isEqualTo(title)
                 .jsonPath("$.detail").isEqualTo(detail);
-    }
-
-    private String storedHash(UUID id, Color color) {
-        return jdbcClient.sql("select token_hash from players where game_id = ? and color = ?")
-                .params(id, color.name())
-                .query(String.class)
-                .single();
     }
 
     private static int result(Future<Integer> future) {

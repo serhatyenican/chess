@@ -9,12 +9,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
 
@@ -24,8 +22,8 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 
 /**
  * Plays friend games over real HTTP, against a Testcontainers Postgres: only the player of the side to move may move,
- * only a player may resign, and the answers say who the caller is (ADR 0015, ADR 0017). The creator's color is mocked
- * to white.
+ * only a player may resign, and the answers say who the caller is (ADR 0017, ADR 0020). Each player is a logged-in
+ * account; the creator's color is mocked to white.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -35,35 +33,36 @@ class FriendGameApiTests {
     @Autowired
     RestTestClient anonymousClient;
 
-    RestTestClient client;
-
-    /**
-     * The other player of a friend game: one account can't take both seats (ADR 0020).
-     */
-    RestTestClient opponent;
-
     @MockitoBean
     RandomGenerator colorRandom;
 
+    /**
+     * The creator, who plays White.
+     */
+    RestTestClient white;
+
+    /**
+     * The friend who joined, and plays Black.
+     */
+    RestTestClient black;
+
+    /**
+     * Logged in, but not a player of the game.
+     */
+    RestTestClient watcher;
+
     UUID id;
-    String white;
-    String black;
 
     @BeforeEach
     void startAGameWithBothPlayers() {
-        client = LoggedInClient.sharedFor(anonymousClient).client();
-        opponent = LoggedInClient.opponentFor(anonymousClient).client();
+        white = LoggedInClient.sharedFor(anonymousClient).client();
+        black = LoggedInClient.opponentFor(anonymousClient).client();
+        watcher = LoggedInClient.watcherFor(anonymousClient).client();
         given(colorRandom.nextBoolean()).willReturn(true);
-        GameResponse started = start();
-        id = started.id();
-        white = started.playerToken();
-        black = opponent.post().uri("/api/games/{id}/players", id)
+        id = start().id();
+        black.post().uri("/api/games/{id}/players", id)
                 .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody()
-                .playerToken();
+                .expectStatus().isCreated();
     }
 
     @Test
@@ -75,7 +74,7 @@ class FriendGameApiTests {
                 .getResponseBody();
         assertThat(afterWhite).isNotNull();
         assertThat(afterWhite.yourColor()).isEqualTo(Color.WHITE);
-        assertThat(afterWhite.playerToken()).isNull();
+        assertThat(afterWhite.youPlay()).isTrue();
         assertThat(afterWhite.sideToMove()).isEqualTo(Color.BLACK);
 
         move(black, "e7e5").expectStatus().isCreated();
@@ -92,37 +91,17 @@ class FriendGameApiTests {
     }
 
     @Test
-    void rejectsAMoveWithoutATokenWithUnauthorized() {
-        expectNotAPlayer(client.post().uri("/api/games/{id}/moves", id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"move\": \"e2e4\"}")
-                .exchange());
-    }
+    void rejectsAMoveBySomeoneWhoIsNotAPlayerWithForbidden() {
+        expectNotAPlayer(move(watcher, "e2e4"));
 
-    @Test
-    void rejectsAMoveWithAnUnknownTokenWithUnauthorized() {
-        String unknown = PlayerToken.generate().value();
-
-        String body = expectNotAPlayer(move(unknown, "e2e4"));
-
-        assertThat(body).doesNotContain(unknown);
-    }
-
-    @Test
-    void rejectsAMoveWithAnotherGamesTokenWithUnauthorized() {
-        String otherGames = start().playerToken();
-
-        String body = expectNotAPlayer(move(otherGames, "e2e4"));
-
-        assertThat(body).doesNotContain(otherGames);
+        assertThat(get(white).lastMove()).isNull();
     }
 
     @Test
     void rejectsAMoveWhileWaitingForTheOpponent() {
         GameResponse waiting = start();
 
-        client.post().uri("/api/games/{id}/moves", waiting.id())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiting.playerToken())
+        white.post().uri("/api/games/{id}/moves", waiting.id())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"move\": \"e2e4\"}")
                 .exchange()
@@ -135,9 +114,10 @@ class FriendGameApiTests {
     void showsEachPlayerTheirColorAndAnyoneElseNone() {
         assertThat(get(white).yourColor()).isEqualTo(Color.WHITE);
         assertThat(get(black).yourColor()).isEqualTo(Color.BLACK);
-        assertThat(get(null).yourColor()).isNull();
-        assertThat(get(start().playerToken()).yourColor()).as("another game's token").isNull();
-        assertThat(get(white).playerToken()).isNull();
+        assertThat(get(watcher).yourColor()).isNull();
+        assertThat(get(white).youPlay()).isTrue();
+        assertThat(get(black).youPlay()).isTrue();
+        assertThat(get(watcher).youPlay()).isFalse();
     }
 
     @Test
@@ -153,18 +133,17 @@ class FriendGameApiTests {
         assertThat(resigned.winner()).isEqualTo(Color.WHITE);
         assertThat(resigned.legalMoves()).isEmpty();
         assertThat(resigned.yourColor()).isEqualTo(Color.BLACK);
-        GameResponse watched = get(null);
+        GameResponse watched = get(watcher);
         assertThat(watched.status()).isEqualTo(GameStatus.RESIGNED);
         assertThat(watched.winner()).isEqualTo(Color.WHITE);
         assertThat(watched.version()).isEqualTo(resigned.version());
     }
 
     @Test
-    void rejectsResigningWithoutAPlayersToken() {
-        expectNotAPlayer(changeStatus(null, "RESIGNED"));
-        expectNotAPlayer(changeStatus(PlayerToken.generate().value(), "RESIGNED"));
+    void rejectsResigningBySomeoneWhoIsNotAPlayer() {
+        expectNotAPlayer(changeStatus(watcher, "RESIGNED"));
 
-        assertThat(get(null).status()).isEqualTo(GameStatus.IN_PROGRESS);
+        assertThat(get(watcher).status()).isEqualTo(GameStatus.IN_PROGRESS);
     }
 
     @Test
@@ -176,15 +155,14 @@ class FriendGameApiTests {
                 .expectBody()
                 .jsonPath("$.title").isEqualTo("Game over")
                 .jsonPath("$.detail").isEqualTo("Game " + id + " has already ended: RESIGNED");
-        assertThat(get(null).winner()).isEqualTo(Color.BLACK);
+        assertThat(get(watcher).winner()).isEqualTo(Color.BLACK);
     }
 
     @Test
     void rejectsResigningWhileWaitingForTheOpponent() {
         GameResponse waiting = start();
 
-        client.patch().uri("/api/games/{id}", waiting.id())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiting.playerToken())
+        white.patch().uri("/api/games/{id}", waiting.id())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"RESIGNED\"}")
                 .exchange()
@@ -202,37 +180,40 @@ class FriendGameApiTests {
                 .jsonPath("$.title").isEqualTo("Status change not allowed")
                 .jsonPath("$.detail").isEqualTo("Resign instead: a game between two players ends with a winner");
 
-        assertThat(get(null).status()).isEqualTo(GameStatus.IN_PROGRESS);
+        assertThat(get(watcher).status()).isEqualTo(GameStatus.IN_PROGRESS);
     }
 
     @Test
-    void asksForAPlayersTokenBeforeRefusingToLeave() {
-        expectNotAPlayer(changeStatus(null, "LEFT"));
-        expectNotAPlayer(changeStatus(PlayerToken.generate().value(), "LEFT"));
+    void checksWhoTheCallerIsBeforeRefusingToLeave() {
+        expectNotAPlayer(changeStatus(watcher, "LEFT"));
     }
 
     @Test
-    void ignoresTheTokenInASoloGame() {
-        GameResponse solo = client.post().uri("/api/games")
+    void letsOnlyTheOwnerMoveInASoloGame() {
+        UUID solo = white.post().uri("/api/games")
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(GameResponse.class)
                 .returnResult()
-                .getResponseBody();
-        assertThat(solo).isNotNull();
+                .getResponseBody()
+                .id();
 
-        client.post().uri("/api/games/{id}/moves", solo.id())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + white)
+        expectNotAPlayer(watcher.post().uri("/api/games/{id}/moves", solo)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"move\": \"e2e4\"}")
+                .exchange());
+        white.post().uri("/api/games/{id}/moves", solo)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"move\": \"e2e4\"}")
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
-                .jsonPath("$.yourColor").isEmpty();
+                .jsonPath("$.yourColor").isEmpty()
+                .jsonPath("$.youPlay").isEqualTo(true);
     }
 
     private GameResponse start() {
-        GameResponse game = client.post().uri("/api/games")
+        GameResponse game = white.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"mode\": \"FRIEND\"}")
                 .exchange()
@@ -244,30 +225,23 @@ class FriendGameApiTests {
         return game;
     }
 
-    private RestTestClient.ResponseSpec move(String token, String move) {
-        return client.post().uri("/api/games/{id}/moves", id)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+    private RestTestClient.ResponseSpec move(RestTestClient caller, String move) {
+        return caller.post().uri("/api/games/{id}/moves", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"move\": \"" + move + "\"}")
                 .exchange();
     }
 
-    private RestTestClient.ResponseSpec changeStatus(String token, String status) {
-        var request = client.patch().uri("/api/games/{id}", id);
-        if (token != null) {
-            request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-        }
-        return request.contentType(MediaType.APPLICATION_JSON)
+    private RestTestClient.ResponseSpec changeStatus(RestTestClient caller, String status) {
+        return caller.patch().uri("/api/games/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"" + status + "\"}")
                 .exchange();
     }
 
-    private GameResponse get(String token) {
-        var request = client.get().uri("/api/games/{id}", id);
-        if (token != null) {
-            request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-        }
-        GameResponse game = request.exchange()
+    private GameResponse get(RestTestClient caller) {
+        GameResponse game = caller.get().uri("/api/games/{id}", id)
+                .exchange()
                 .expectStatus().isOk()
                 .expectBody(GameResponse.class)
                 .returnResult()
@@ -277,18 +251,13 @@ class FriendGameApiTests {
     }
 
     /**
-     * Checks the 401 answer and returns its body, so a test can check that it doesn't echo the token.
+     * Checks the 403 for a logged-in user who isn't a player: not a 401, which would end their login in the browser
+     * (ADR 0020).
      */
-    private String expectNotAPlayer(RestTestClient.ResponseSpec response) {
-        byte[] body = response
-                .expectStatus().isUnauthorized()
-                .expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+    private static void expectNotAPlayer(RestTestClient.ResponseSpec response) {
+        response.expectStatus().isForbidden()
                 .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .expectBody()
-                .jsonPath("$.title").isEqualTo("Not a player")
-                .returnResult()
-                .getResponseBody();
-        assertThat(body).isNotNull();
-        return new String(body, StandardCharsets.UTF_8);
+                .jsonPath("$.title").isEqualTo("Not a player");
     }
 }

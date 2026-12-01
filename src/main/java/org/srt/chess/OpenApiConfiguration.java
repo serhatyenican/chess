@@ -33,8 +33,8 @@ class OpenApiConfiguration {
      * Documents the 401 that every operation but the open ones can answer, because login is checked by Spring
      * Security before any controller, where springdoc can't see it.
      * <p>
-     * Some operations already document a 401 for a missing player token (ADR 0015); their description is extended
-     * instead, since an answer can only have one description per status.
+     * An operation that already documents a 401 of its own, such as logging out, gets its description extended instead,
+     * since an answer can only have one description per status.
      */
     @Bean
     OpenApiCustomizer notLoggedInResponses() {

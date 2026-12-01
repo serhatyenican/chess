@@ -11,7 +11,6 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.bean.override.convention.TestBean;
@@ -77,8 +76,16 @@ class GameClockApiTests {
     StompTestClient watcher;
 
     UUID id;
-    String white;
-    String black;
+
+    /**
+     * The creator, who plays White: {@link #client}.
+     */
+    RestTestClient white;
+
+    /**
+     * The friend who joined, and plays Black: {@link #opponent}.
+     */
+    RestTestClient black;
 
     @BeforeEach
     void startATimedGameWithBothPlayers() {
@@ -87,17 +94,13 @@ class GameClockApiTests {
         opponent = LoggedInClient.opponentFor(anonymousClient).client();
         CLOCK.set(START);
         given(colorRandom.nextBoolean()).willReturn(true);
-        GameResponse started = post("/api/games", null,
-                "{\"mode\": \"FRIEND\", \"timeControl\": {\"minutes\": 3, \"incrementSeconds\": 2}}");
-        id = started.id();
-        white = started.playerToken();
-        black = opponent.post().uri("/api/games/{id}/players", id)
+        white = client;
+        black = opponent;
+        id = post("/api/games", white,
+                "{\"mode\": \"FRIEND\", \"timeControl\": {\"minutes\": 3, \"incrementSeconds\": 2}}").id();
+        black.post().uri("/api/games/{id}/players", id)
                 .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody()
-                .playerToken();
+                .expectStatus().isCreated();
     }
 
     @AfterEach
@@ -215,18 +218,12 @@ class GameClockApiTests {
     @Test
     void leavesGamesWithoutATimeLimitWithoutClocks() {
         given(colorRandom.nextBoolean()).willReturn(true);
-        GameResponse untimed = post("/api/games", null, "{\"mode\": \"FRIEND\"}");
-        String joined = opponent.post().uri("/api/games/{id}/players", untimed.id())
+        GameResponse untimed = post("/api/games", white, "{\"mode\": \"FRIEND\"}");
+        black.post().uri("/api/games/{id}/players", untimed.id())
                 .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody()
-                .playerToken();
-        assertThat(joined).isNotNull();
+                .expectStatus().isCreated();
 
-        GameResponse moved = client.post().uri("/api/games/{id}/moves", untimed.id())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + untimed.playerToken())
+        GameResponse moved = white.post().uri("/api/games/{id}/moves", untimed.id())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"move\": \"e2e4\"}")
                 .exchange()
@@ -242,13 +239,12 @@ class GameClockApiTests {
         assertThat(moved.runningClock()).isNull();
     }
 
-    private GameResponse move(String token, String move) {
-        return post("/api/games/{id}/moves", token, "{\"move\": \"" + move + "\"}");
+    private GameResponse move(RestTestClient caller, String move) {
+        return post("/api/games/{id}/moves", caller, "{\"move\": \"" + move + "\"}");
     }
 
-    private GameResponse changeStatus(String token, String status) {
-        GameResponse game = client.patch().uri("/api/games/{id}", id)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+    private GameResponse changeStatus(RestTestClient caller, String status) {
+        GameResponse game = caller.patch().uri("/api/games/{id}", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"" + status + "\"}")
                 .exchange()
@@ -272,13 +268,10 @@ class GameClockApiTests {
     }
 
     /**
-     * Sends a {@code POST} that answers 201 with the game, with the token and JSON body if given.
+     * Sends a {@code POST} as this caller that answers 201 with the game, with the JSON body if given.
      */
-    private GameResponse post(String uri, String token, String body) {
-        var request = client.post().uri(uri, id);
-        if (token != null) {
-            request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-        }
+    private GameResponse post(String uri, RestTestClient caller, String body) {
+        var request = caller.post().uri(uri, id);
         if (body != null) {
             request.contentType(MediaType.APPLICATION_JSON).body(body);
         }

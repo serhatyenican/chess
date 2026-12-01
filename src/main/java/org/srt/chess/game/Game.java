@@ -95,7 +95,7 @@ public class Game {
      */
     public static Game start(User owner) {
         Game game = new Game(UUID.randomUUID(), GameMode.SOLO, Fen.STARTING_POSITION);
-        game.players.add(new Player(game, owner, null, null));
+        game.players.add(new Player(game, owner, null));
         return game;
     }
 
@@ -122,24 +122,24 @@ public class Game {
      * position, adds the move to the history, and sets the status and winner from the new position. Either all of
      * this happens or, if an exception is thrown, nothing changes.
      * <p>
-     * In a friend game only the player of the side to move may move. A solo game ignores the token, as in v1. The
-     * checks run in this order, so the caller learns the most useful reason first: who they are, then whether the
-     * game can take a move at all, then whose turn it is, then the move itself.
+     * Only a player may move: in a solo game its owner, who plays both sides, and in a friend game the player of the
+     * side to move (ADR 0020). The checks run in this order, so the caller learns the most useful reason first: who
+     * they are, then whether the game can take a move at all, then whose turn it is, then the move itself.
      * <p>
      * In a timed game the move hands the running clock to the opponent, or stops the clocks if it ends the game
      * (ADR 0018).
      *
-     * @param token the caller's player token, if the request carried one
-     * @param now   the moment the move is played, for the clocks
-     * @throws NotAPlayerException         if this is a friend game and the token is not one of its players'
+     * @param userId the id of the logged-in user who moves
+     * @param now    the moment the move is played, for the clocks
+     * @throws NotAPlayerException         if the user is not one of the game's players
      * @throws GameOverException           if the game has already ended
      * @throws WaitingForOpponentException if this is a friend game that still waits for its second player
-     * @throws NotYourTurnException        if the token is the player's of the side not to move
+     * @throws NotYourTurnException        if the user is the player of the side not to move
      * @throws IllegalMoveException        if the move is not legal in the current position, e.g. a promotion without
      *                                     the piece
      */
-    void play(Move move, Optional<PlayerToken> token, Instant now) {
-        Optional<Color> player = requirePlayer(token);
+    void play(Move move, UUID userId, Instant now) {
+        Player player = requirePlayer(userId);
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
         }
@@ -147,7 +147,7 @@ public class Game {
             throw new WaitingForOpponentException(id);
         }
         Position position = Fen.parse(fen);
-        if (player.isPresent() && player.get() != position.sideToMove()) {
+        if (!player.plays(position.sideToMove())) {
             throw new NotYourTurnException(id, position.sideToMove());
         }
         if (!position.legalMoves().contains(move)) {
@@ -176,17 +176,17 @@ public class Game {
     /**
      * Ends the game because a player left it. There is no winner, and the game is kept, so its link still shows it.
      * <p>
-     * Anyone may leave a solo game, which ignores the token. In a friend game a player may only leave while it still
+     * Only a player may leave: the owner of a solo game at any time, and a player of a friend game only while it still
      * waits for the second one, when there is nobody to win. Once both are there, the game must end with a winner, so
      * leaving is refused with a hint to resign instead (ADR 0017). So no clock ever runs when a game is left.
      *
-     * @param token the caller's player token, if the request carried one
-     * @throws NotAPlayerException             if this is a friend game and the token is not one of its players'
+     * @param userId the id of the logged-in user who leaves
+     * @throws NotAPlayerException             if the user is not one of the game's players
      * @throws GameOverException               if the game has already ended
      * @throws StatusChangeNotAllowedException if this is a friend game with both players
      */
-    void leave(Optional<PlayerToken> token) {
-        requirePlayer(token);
+    void leave(UUID userId) {
+        requirePlayer(userId);
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
         }
@@ -203,14 +203,19 @@ public class Game {
      * position, where every game starts. A game that ended in checkmate or stalemate goes on again; one that was left
      * stays left.
      *
-     * @param ply the number of the move, 1 for White's first move
+     * Only the owner may take back moves.
+     *
+     * @param ply    the number of the move, 1 for White's first move
+     * @param userId the id of the logged-in user who takes the move back
      * @throws UndoNotAllowedException if this is a friend game, the game was left, or the move is not the last one
+     * @throws NotAPlayerException     if the user is not the game's owner
      * @throws MoveNotFoundException   if the game has no move with this number
      */
-    void undo(int ply) {
+    void undo(int ply, UUID userId) {
         if (mode == GameMode.FRIEND) {
             throw UndoNotAllowedException.friendGame(id);
         }
+        requirePlayer(userId);
         if (status == GameStatus.LEFT) {
             throw UndoNotAllowedException.left(id);
         }
@@ -236,19 +241,19 @@ public class Game {
      * as for a move: whether resigning applies to this kind of game at all, who the caller is, then whether the game
      * can still end. The clocks stop.
      *
-     * @param token the caller's player token, if the request carried one
-     * @param now   the moment of resigning, for the clocks
+     * @param userId the id of the logged-in user who resigns
+     * @param now    the moment of resigning, for the clocks
      * @throws StatusChangeNotAllowedException if this is a solo game, which has no opponent to win
-     * @throws NotAPlayerException             if the token is not one of the game's players'
+     * @throws NotAPlayerException             if the user is not one of the game's players
      * @throws GameOverException               if the game has already ended
      * @throws WaitingForOpponentException     if the game still waits for its second player
      */
-    void resign(Optional<PlayerToken> token, Instant now) {
+    void resign(UUID userId, Instant now) {
         if (mode == GameMode.SOLO) {
             throw new StatusChangeNotAllowedException(
                     "Only a player of a friend game can resign: a solo game has no opponent to win");
         }
-        Color player = requirePlayer(token).orElseThrow();
+        Color player = requirePlayer(userId).color();
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
         }
@@ -265,17 +270,17 @@ public class Game {
      * Offers the opponent a draw (ADR 0017). The offer stays open until the opponent accepts or declines it, makes a
      * move instead, or the offerer withdraws it. There is at most one open offer.
      *
-     * @param token the caller's player token, if the request carried one
+     * @param userId the id of the logged-in user who offers
      * @throws DrawOfferException          if this is a solo game, or an offer is already open, from either player
-     * @throws NotAPlayerException         if the token is not one of the game's players'
+     * @throws NotAPlayerException         if the user is not one of the game's players
      * @throws GameOverException           if the game has already ended
      * @throws WaitingForOpponentException if the game still waits for its second player
      */
-    void offerDraw(Optional<PlayerToken> token) {
+    void offerDraw(UUID userId) {
         if (mode == GameMode.SOLO) {
             throw DrawOfferException.soloGame(id);
         }
-        Color player = requirePlayer(token).orElseThrow();
+        Color player = requirePlayer(userId).color();
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
         }
@@ -295,16 +300,16 @@ public class Game {
      * Removes the open draw offer: the offerer withdraws it, or the other player declines it. Both are the same
      * change, so either player may make it (ADR 0017).
      *
-     * @param token the caller's player token, if the request carried one
+     * @param userId the id of the logged-in user who withdraws or declines
      * @throws DrawOfferException  if this is a solo game, or there is no open offer
-     * @throws NotAPlayerException if the token is not one of the game's players'
+     * @throws NotAPlayerException if the user is not one of the game's players
      * @throws GameOverException   if the game has already ended
      */
-    void cancelDrawOffer(Optional<PlayerToken> token) {
+    void cancelDrawOffer(UUID userId) {
         if (mode == GameMode.SOLO) {
             throw DrawOfferException.soloGame(id);
         }
-        requirePlayer(token);
+        requirePlayer(userId);
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
         }
@@ -318,19 +323,19 @@ public class Game {
      * Ends the game in a draw that both players agreed on: the caller accepts the opponent's open offer. There is no
      * winner (ADR 0017). The clocks stop.
      *
-     * @param token the caller's player token, if the request carried one
-     * @param now   the moment of accepting, for the clocks
+     * @param userId the id of the logged-in user who accepts
+     * @param now    the moment of accepting, for the clocks
      * @throws StatusChangeNotAllowedException if this is a solo game, which has no draw offers
-     * @throws NotAPlayerException             if the token is not one of the game's players'
+     * @throws NotAPlayerException             if the user is not one of the game's players
      * @throws GameOverException               if the game has already ended
      * @throws DrawOfferException              if there is no open offer, or only the caller's own
      */
-    void acceptDraw(Optional<PlayerToken> token, Instant now) {
+    void acceptDraw(UUID userId, Instant now) {
         if (mode == GameMode.SOLO) {
             throw new StatusChangeNotAllowedException(
                     "Only a player of a friend game can agree to a draw: a solo game has no opponent");
         }
-        Color player = requirePlayer(token).orElseThrow();
+        Color player = requirePlayer(userId).color();
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
         }
@@ -383,26 +388,31 @@ public class Game {
     }
 
     /**
-     * Returns the color of the player this token belongs to, or nothing if it isn't one of this game's players'. The
-     * token is compared by its hash, the only form in which it is stored.
+     * Returns the color this user plays in this game: nothing if they aren't one of its players, and nothing for the
+     * owner of a solo game, who plays both sides.
      */
-    Optional<Color> colorOf(PlayerToken token) {
-        String hash = token.hash();
+    Optional<Color> colorOf(UUID userId) {
+        return playerOf(userId).map(Player::color);
+    }
+
+    /**
+     * Returns whether this user is one of the game's players: its owner, or a player of a friend game.
+     */
+    boolean isPlayer(UUID userId) {
+        return playerOf(userId).isPresent();
+    }
+
+    private Optional<Player> playerOf(UUID userId) {
         return players.stream()
-                .filter(player -> hash.equals(player.tokenHash()))
-                .map(Player::color)
+                .filter(player -> player.user().id().equals(userId))
                 .findFirst();
     }
 
     /**
-     * In a friend game, returns the color of the player this token belongs to, and refuses everyone else. In a solo
-     * game anyone may act, so it returns nothing without looking at the token.
+     * Returns this user's player in the game, and refuses everyone else (ADR 0020).
      */
-    private Optional<Color> requirePlayer(Optional<PlayerToken> token) {
-        if (mode == GameMode.SOLO) {
-            return Optional.empty();
-        }
-        return Optional.of(token.flatMap(this::colorOf).orElseThrow(() -> new NotAPlayerException(id)));
+    private Player requirePlayer(UUID userId) {
+        return playerOf(userId).orElseThrow(() -> new NotAPlayerException(id));
     }
 
     /**
@@ -413,13 +423,12 @@ public class Game {
      * sets {@code updatedAt}: the row changes, and saving it raises the version like a move does. That makes a Join
      * racing a Leave fail the version check (ADR 0011), and the answer carries the new version (ADR 0016).
      *
-     * @param user      the account that joins
-     * @param tokenHash the hash of the new player's token
+     * @param user the account that joins
      * @throws JoinNotAllowedException if this is a solo game, it already has both players, or the user is its first
      *                                 player: one account can't take both seats (ADR 0020)
      * @throws GameOverException       if the game has ended
      */
-    Color join(User user, String tokenHash) {
+    Color join(User user) {
         if (mode != GameMode.FRIEND) {
             throw JoinNotAllowedException.soloGame(id);
         }
@@ -435,14 +444,14 @@ public class Game {
             throw JoinNotAllowedException.ownGame(id);
         }
         Color color = first.color().opposite();
-        addPlayer(user, color, tokenHash);
+        addPlayer(user, color);
         updatedAt = Instant.now();
         return color;
     }
 
     /**
      * Adds a move to the game's history, numbered with the next ply. It only records the move, without checking it
-     * or changing the position: {@link #play(Move, Optional, Instant)} is the way to play one. Tests use it to set up
+     * or changing the position: {@link #play(Move, UUID, Instant)} is the way to play one. Tests use it to set up
      * a history.
      * <p>
      * Adding a move alone doesn't increase {@code version}: the link to the game is stored in the {@code moves}
@@ -453,15 +462,15 @@ public class Game {
     }
 
     /**
-     * Adds this account as the player of the given color, with the hash of their token. Like {@link #addMove(Move)},
+     * Adds this account as the player of the given color. Like {@link #addMove(Move)},
      * it only records the player, without checking the mode or whether the color is free; the database rejects a
      * second player of the same color, and a second seat for the same user.
      * <p>
      * Like adding a move, adding a player alone doesn't increase {@code version}: the new row goes into the
-     * {@code players} table, and the game's own row doesn't change. {@link #join(User, String)} takes care of that.
+     * {@code players} table, and the game's own row doesn't change. {@link #join(User)} takes care of that.
      */
-    void addPlayer(User user, Color color, String tokenHash) {
-        players.add(new Player(this, user, color, tokenHash));
+    void addPlayer(User user, Color color) {
+        players.add(new Player(this, user, color));
     }
 
     public UUID id() {
@@ -471,7 +480,7 @@ public class Game {
     /**
      * Returns the version that optimistic locking checks. It goes up with every saved change: a move changes the FEN,
      * ending the game changes the status, a draw offer changes {@code drawOfferedBy}, and joining sets
-     * {@code updatedAt} (see {@link #join(User, String)}). Browsers use it to put updates in order (ADR 0016).
+     * {@code updatedAt} (see {@link #join(User)}). Browsers use it to put updates in order (ADR 0016).
      * <p>
      * {@code null} until the game is saved for the first time. Spring Data reads it through this method to tell a new
      * game from a stored one, so it must not fail then.

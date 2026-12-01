@@ -66,8 +66,8 @@ class GameApiTests {
         assertThat(game.waitingForOpponent()).isFalse();
         assertThat(game.winner()).isNull();
         assertThat(game.legalMoves()).hasSize(20).contains("e2e4", "g1f3");
-        assertThat(game.yourColor()).isNull();
-        assertThat(game.playerToken()).isNull();
+        assertThat(game.yourColor()).as("the owner plays both sides").isNull();
+        assertThat(game.youPlay()).isTrue();
         assertThat(game.whitePlayer()).as("the owner plays both sides").isEqualTo(username);
         assertThat(game.blackPlayer()).isEqualTo(username);
     }
@@ -86,7 +86,7 @@ class GameApiTests {
 
         assertThat(game).isNotNull();
         assertThat(game.mode()).isEqualTo(GameMode.SOLO);
-        assertThat(game.playerToken()).isNull();
+        assertThat(game.youPlay()).isTrue();
     }
 
     @ParameterizedTest
@@ -136,7 +136,7 @@ class GameApiTests {
                           "winner": null,
                           "drawOfferedBy": null,
                           "yourColor": null,
-                          "playerToken": null
+                          "youPlay": true
                         }
                         """)
                 .jsonPath("$.id").isNotEmpty()

@@ -11,7 +11,6 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -102,7 +101,7 @@ class GameBroadcastTests {
         join();
         game.next(GameResponse.class);
 
-        GameResponse moved = move(started.playerToken(), "e2e4");
+        GameResponse moved = move("e2e4");
 
         GameResponse pushed = game.next(GameResponse.class);
         assertThat(pushed.fen()).isEqualTo(moved.fen());
@@ -114,7 +113,6 @@ class GameBroadcastTests {
     @Test
     void sendsTheGameWhenAPlayerLeaves() throws Exception {
         client.patch().uri("/api/games/{id}", started.id())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + started.playerToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"LEFT\"}")
                 .exchange()
@@ -129,7 +127,6 @@ class GameBroadcastTests {
         game.next(GameResponse.class);
 
         GameResponse resigned = client.patch().uri("/api/games/{id}", started.id())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + started.playerToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"RESIGNED\"}")
                 .exchange()
@@ -149,9 +146,9 @@ class GameBroadcastTests {
         GameResponse joined = join();
         game.next(GameResponse.class);
 
-        drawOffer(HttpMethod.POST, started.playerToken()).expectStatus().isCreated();
+        drawOffer(HttpMethod.POST, client).expectStatus().isCreated();
         GameResponse offered = game.next(GameResponse.class);
-        drawOffer(HttpMethod.DELETE, joined.playerToken()).expectStatus().isOk();
+        drawOffer(HttpMethod.DELETE, opponent).expectStatus().isOk();
         GameResponse declined = game.next(GameResponse.class);
 
         assertThat(offered.drawOfferedBy()).isEqualTo(Color.WHITE);
@@ -161,17 +158,15 @@ class GameBroadcastTests {
     }
 
     @Test
-    void neverSendsATokenOrTheCallersColor() throws Exception {
-        GameResponse joined = join();
-        move(started.playerToken(), "e2e4");
+    void neverSendsWhoTheCallerIs() throws Exception {
+        join();
+        move("e2e4");
 
+        // The joiner and the mover each got their own color in their answer, but a push goes to everyone.
         for (int i = 0; i < 2; i++) {
-            String json = game.next();
-            assertThat(json)
-                    .doesNotContain(started.playerToken())
-                    .doesNotContain(joined.playerToken())
+            assertThat(game.next())
                     .contains("\"yourColor\":null")
-                    .contains("\"playerToken\":null");
+                    .contains("\"youPlay\":false");
         }
     }
 
@@ -181,12 +176,11 @@ class GameBroadcastTests {
         game.next(GameResponse.class);
 
         client.post().uri("/api/games/{id}/moves", started.id())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + started.playerToken())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"move\": \"e2e5\"}")
                 .exchange()
                 .expectStatus().isEqualTo(422);
-        GameResponse moved = move(started.playerToken(), "e2e4");
+        GameResponse moved = move("e2e4");
 
         // Messages to one subscriber arrive in order, so if the rejected move had sent anything, it would come first.
         assertThat(game.next(GameResponse.class).version()).isEqualTo(moved.version());
@@ -209,7 +203,7 @@ class GameBroadcastTests {
     @Test
     void givesEveryAnswerAboutAChangeTheVersionThatWasSaved() throws Exception {
         GameResponse joined = join();
-        GameResponse moved = move(started.playerToken(), "e2e4");
+        GameResponse moved = move("e2e4");
 
         assertThat(joined.version()).isGreaterThan(started.version());
         assertThat(moved.version()).isGreaterThan(joined.version());
@@ -228,9 +222,8 @@ class GameBroadcastTests {
                 user.cookieHeader(), messagingTemplate, jsonMapper)).hasMessageContaining("403");
     }
 
-    private RestTestClient.ResponseSpec drawOffer(HttpMethod method, String token) {
-        return client.method(method).uri("/api/games/{id}/draw-offer", started.id())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+    private RestTestClient.ResponseSpec drawOffer(HttpMethod method, RestTestClient caller) {
+        return caller.method(method).uri("/api/games/{id}/draw-offer", started.id())
                 .exchange();
     }
 
@@ -254,9 +247,11 @@ class GameBroadcastTests {
                 .getResponseBody();
     }
 
-    private GameResponse move(String token, String move) {
+    /**
+     * Plays a move as the creator, who plays White.
+     */
+    private GameResponse move(String move) {
         return client.post().uri("/api/games/{id}/moves", started.id())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"move\": \"" + move + "\"}")
                 .exchange()

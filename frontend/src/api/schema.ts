@@ -63,7 +63,7 @@ export interface paths {
         put?: never;
         /**
          * Start a game
-         * @description Without a body, starts a solo game. With `{"mode": "FRIEND"}`, the caller becomes the first player and gets `yourColor` and `playerToken`. A friend game may have a `timeControl`; without one it has no time limit.
+         * @description Without a body, starts a solo game. With `{"mode": "FRIEND"}`, the caller becomes the first player and gets `yourColor`. A friend game may have a `timeControl`; without one it has no time limit.
          */
         post: operations["start"];
         delete?: never;
@@ -83,7 +83,7 @@ export interface paths {
         put?: never;
         /**
          * Join a friend game
-         * @description Makes the caller the second player. The answer carries `yourColor` and `playerToken`, which can't be read again.
+         * @description Makes the caller the second player. The answer carries their `yourColor`. The creator can't join their own game.
          */
         post: operations["join"];
         delete?: never;
@@ -103,7 +103,7 @@ export interface paths {
         put?: never;
         /**
          * Play a move
-         * @description In a friend game, needs the token of the player to move.
+         * @description Only the owner of a solo game, or the player to move in a friend game, may move.
          */
         post: operations["play"];
         delete?: never;
@@ -123,12 +123,12 @@ export interface paths {
         put?: never;
         /**
          * Offer a draw
-         * @description The offer stays open until the opponent accepts it with `PATCH {"status": "DRAW_AGREED"}`, declines it, or plays a move, or until the caller withdraws it. Needs the token of either player.
+         * @description The offer stays open until the opponent accepts it with `PATCH {"status": "DRAW_AGREED"}`, declines it, or plays a move, or until the caller withdraws it. Only a player of the game may.
          */
         post: operations["offerDraw"];
         /**
          * Withdraw or decline a draw offer
-         * @description The offerer withdraws the open offer, the other player declines it. Needs the token of either player.
+         * @description The offerer withdraws the open offer, the other player declines it. Only a player of the game may.
          */
         delete: operations["cancelDrawOffer"];
         options?: never;
@@ -145,7 +145,7 @@ export interface paths {
         };
         /**
          * Get a game
-         * @description With a player's token, `yourColor` is that player's color.
+         * @description `youPlay` says whether the caller is a player of the game, `yourColor` which side they play in a friend game.
          */
         get: operations["get_1"];
         put?: never;
@@ -155,7 +155,7 @@ export interface paths {
         head?: never;
         /**
          * Leave, resign or agree to a draw
-         * @description `{"status": "LEFT"}` leaves a solo game, or a friend game that still waits for its second player, without a winner. `{"status": "RESIGNED"}` resigns a friend game with both players: the other player wins. `{"status": "DRAW_AGREED"}` accepts the opponent's open draw offer. In a friend game, needs the token of either player.
+         * @description `{"status": "LEFT"}` leaves a solo game, or a friend game that still waits for its second player, without a winner. `{"status": "RESIGNED"}` resigns a friend game with both players: the other player wins. `{"status": "DRAW_AGREED"}` accepts the opponent's open draw offer. Only a player of the game may.
          */
         patch: operations["changeStatus"];
         trace?: never;
@@ -172,7 +172,7 @@ export interface paths {
         post?: never;
         /**
          * Take back the last move of a solo game
-         * @description The move is named by its number (1 for White's first move) and must be the last one, so a repeated request takes back only one move. A solo game that ended in checkmate or stalemate goes on again.
+         * @description The move is named by its number (1 for White's first move) and must be the last one, so a repeated request takes back only one move. A solo game that ended in checkmate or stalemate goes on again. Only the game's owner may.
          */
         delete: operations["undo"];
         options?: never;
@@ -320,12 +320,12 @@ export interface components {
             /** @description The moves the side to move can play, in UCI notation such as "e7e8q", so the board needs no copy of the rules; empty while the game waits for the opponent and once it has ended */
             legalMoves: string[];
             /**
-             * @description The color of the player whose token came with the request; null in a solo game and for anyone without a token for this game
+             * @description The color the logged-in user plays in this friend game; null in a solo game, whose owner plays both sides, for anyone who isn't a player, and in every pushed update
              * @enum {string|null}
              */
             yourColor: "WHITE" | "BLACK" | null;
-            /** @description The new player's secret token, only in the answer that made the caller a player, otherwise null. Send it as "Authorization: Bearer <token>"; it can't be read again */
-            playerToken: string | null;
+            /** @description Whether the logged-in user is a player of this game: its owner, or a player of a friend game. False for anyone who watches, and in every pushed update, which goes to everyone; keep the value from the last REST answer */
+            youPlay: boolean;
         };
         PlayMoveRequest: {
             move: string;
@@ -645,18 +645,16 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Not logged in, or a friend game, and no token of one of its players */
+            /** @description Not logged in */
             401: {
                 headers: {
-                    /** @description Bearer */
-                    "WWW-Authenticate"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description A friend game, and it is the other player's turn */
+            /** @description The caller is not one of the game's players, or it is the other player's turn */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -723,11 +721,18 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Not logged in, or no token of one of the game's players */
+            /** @description Not logged in */
             401: {
                 headers: {
-                    /** @description Bearer */
-                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The caller is not one of the game's players */
+            403: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -783,11 +788,18 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Not logged in, or no token of one of the game's players */
+            /** @description Not logged in */
             401: {
                 headers: {
-                    /** @description Bearer */
-                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The caller is not one of the game's players */
+            403: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -896,11 +908,18 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Not logged in, or a friend game, and no token of one of its players */
+            /** @description Not logged in */
             401: {
                 headers: {
-                    /** @description Bearer */
-                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The caller is not one of the game's players */
+            403: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -968,6 +987,15 @@ export interface operations {
             };
             /** @description Not logged in */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The caller is not the game's owner */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

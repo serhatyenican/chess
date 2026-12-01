@@ -19,7 +19,8 @@ import java.util.stream.Collectors;
  * {@link #sharedFor} signs up one user per Spring test context and hands it to every test of that context: each sign-up
  * costs about 100 ms of bcrypt on purpose, and most tests only need <em>a</em> logged-in user. {@link #opponentFor}
  * is a second one, the same way, for the other player of a friend game: one account can't take both seats (ADR 0020).
- * Tests that log out, or need more users, take a fresh one with {@link #signUp}.
+ * {@link #watcherFor} is a third, who plays none of the games and only watches. Tests that log out, or need more
+ * users, take a fresh one with {@link #signUp}.
  *
  * @param client       sends the session cookie, the {@code XSRF-TOKEN} cookie and the {@code X-XSRF-TOKEN} header
  * @param username     the user's name
@@ -40,6 +41,9 @@ public record LoggedInClient(RestTestClient client, String username, String cook
     private static final Map<RestTestClient, LoggedInClient> OPPONENTS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
+    private static final Map<RestTestClient, LoggedInClient> WATCHERS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
     /**
      * Returns this test context's logged-in user, signing it up on first use.
      */
@@ -53,6 +57,14 @@ public record LoggedInClient(RestTestClient client, String username, String cook
      */
     public static LoggedInClient opponentFor(RestTestClient anonymousClient) {
         return OPPONENTS.computeIfAbsent(anonymousClient, LoggedInClient::signUp);
+    }
+
+    /**
+     * Returns this test context's third logged-in user, who joins no game and only watches, signing it up on first
+     * use.
+     */
+    public static LoggedInClient watcherFor(RestTestClient anonymousClient) {
+        return WATCHERS.computeIfAbsent(anonymousClient, LoggedInClient::signUp);
     }
 
     /**

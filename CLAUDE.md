@@ -47,7 +47,7 @@ See `docs/adr/` for the reasoning behind each choice.
 - The server is the authority on chess rules and validates every move.
 - REST endpoints handle the game lifecycle and moves; from v2, WebSockets push moves to the opponent.
 - Live updates (ADR 0016): STOMP at `/api/ws` with the simple broker. After each change commits, the whole game goes to
-  `/topic/games/{id}` (without `yourColor` and `playerToken`); browsers order updates by the game's `version` and
+  `/topic/games/{id}` (as a watcher sees it: `yourColor` null, `youPlay` false); browsers order updates by the game's `version` and
   catch up with `GET` after every (re)connect. Moves stay on REST. Presence goes to `/topic/games/{id}/presence`.
 - Game clocks (ADR 0018, from v3): only friend games can be timed, from a fixed list (no limit, 3+2, 5+0, 10+0, 10+5,
   30+0). The clock state lives on the `games` row (time left at the start of the turn, `turn_started_at`,
@@ -75,7 +75,7 @@ See `docs/adr/` for the reasoning behind each choice.
   `npm run test:watch`.
 - Every API request goes through `send` in `src/api/http.ts`, which adds the CSRF header and treats a "Not logged in"
   answer (problem type `/problems/not-logged-in`) as an ended login, so the app shows the login page. Other 401s,
-  such as a missing player token, leave the login alone. Who is logged in comes from `useLogin()` (`src/login/`); `RequireLogin`
+  such as a wrong password at login, leave the login alone. Who is logged in comes from `useLogin()` (`src/login/`); `RequireLogin`
   guards every route except `/login` and `/signup`. Tests render the app with `renderAt(url)`, logged in as
   `TEST_USER` unless they pass `{ loggedIn: null }` or `'ask'`.
 - Tests sit next to the code they test as `*.test.ts(x)`; shared test setup is in `src/test/setup.ts`.
@@ -138,7 +138,7 @@ v5 bot (#68), v6 mobile (#71).
   security setup needs.
 - API tests over real HTTP log in with `LoggedInClient` (test sources): `sharedFor(anonymousClient)` gives the test
   context's one user, whose client sends the session cookie and CSRF token; `opponentFor` a second one, for the other
-  player of a friend game; `signUp` gives a fresh user, for tests that log out or need more users. Unit and repository
+  player of a friend game; `watcherFor` a third, who plays none of the games; `signUp` gives a fresh user, for tests that log out or need more users. Unit and repository
   tests make accounts with `TestUsers.user(name)`; repository tests store them first. The STOMP test client takes its `cookieHeader()` for the handshake.
 - Scheduled jobs (`@Scheduled`) don't run in tests (`chess.scheduling.enabled: false` in
   `src/test/resources/config/application.yaml`); tests call the job's method directly. Tests that depend on time

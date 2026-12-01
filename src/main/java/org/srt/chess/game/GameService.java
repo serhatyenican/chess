@@ -60,7 +60,7 @@ class GameService {
 
     /**
      * Starts a game of this mode in the starting position and saves it. The caller becomes its first player: the
-     * owner of a solo game, or a friend game's player with a random color, whose answer carries their token.
+     * owner of a solo game, or a friend game's player with a random color.
      *
      * @param userId      the logged-in user who starts the game
      * @param timeControl the time control of a friend game, or {@code null} for no time limit
@@ -78,7 +78,7 @@ class GameService {
         if (timeControl != null) {
             throw InvalidTimeControlException.soloGame();
         }
-        return GameResponse.of(gameRepository.save(Game.start(owner)), now());
+        return GameResponse.forCaller(gameRepository.save(Game.start(owner)), owner.id(), now());
     }
 
     private GameResponse startFriendGame(User creator, TimeControl timeControl) {
@@ -86,14 +86,13 @@ class GameService {
             throw InvalidTimeControlException.notAllowed(timeControl);
         }
         Color color = colorRandom.nextBoolean() ? Color.WHITE : Color.BLACK;
-        PlayerToken token = PlayerToken.generate();
         Game game = timeControl == null ? Game.startFriendGame() : Game.startFriendGame(timeControl);
-        game.addPlayer(creator, color, token.hash());
-        return GameResponse.forNewPlayer(gameRepository.save(game), color, token, now());
+        game.addPlayer(creator, color);
+        return GameResponse.forCaller(gameRepository.save(game), creator.id(), now());
     }
 
     /**
-     * Makes the caller the second player of the friend game with this id. The answer carries their color and token.
+     * Makes the caller the second player of the friend game with this id. The answer carries their color.
      *
      * @param userId the logged-in user who joins
      * @throws GameNotFoundException   if there is no such game
@@ -104,49 +103,48 @@ class GameService {
     GameResponse join(UUID userId, UUID id) {
         Instant now = now();
         Game game = find(id);
-        PlayerToken token = PlayerToken.generate();
-        Color color = game.join(user(userId), token.hash());
-        return GameResponse.forNewPlayer(saveChanged(game, now), color, token, now);
+        game.join(user(userId));
+        return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
 
     /**
-     * Returns the game with this id, with the caller's color if the token belongs to one of its players.
+     * Returns the game with this id, saying whether and which side the logged-in user plays.
      *
      * @throws GameNotFoundException if there is none
      */
     @Transactional(readOnly = true)
-    GameResponse get(UUID id, Optional<PlayerToken> token) {
-        return GameResponse.forCaller(find(id), token, now());
+    GameResponse get(UUID userId, UUID id) {
+        return GameResponse.forCaller(find(id), userId, now());
     }
 
     /**
-     * Returns the color of the player this token belongs to in the game with this id. Returns nothing for a solo
-     * game, an unknown game, and a token that isn't one of the game's players'.
+     * Returns the color this user plays in the friend game with this id. Returns nothing for a solo game, an unknown
+     * game, and a user who isn't one of the game's players.
      */
     @Transactional(readOnly = true)
-    Optional<Color> colorOf(UUID id, PlayerToken token) {
-        return gameRepository.findById(id).flatMap(game -> game.colorOf(token));
+    Optional<Color> colorOf(UUID userId, UUID id) {
+        return gameRepository.findById(id).flatMap(game -> game.colorOf(userId));
     }
 
     /**
      * Plays a move in the game with this id and stores it. The game is flushed here, so a conflict with another
      * request fails inside this method rather than at commit, after the method has returned.
      *
-     * @param text  the move in UCI notation, e.g. {@code "e7e8q"}
-     * @param token the caller's player token, if the request carried one; only friend games look at it
+     * @param userId the logged-in user who moves
+     * @param text   the move in UCI notation, e.g. {@code "e7e8q"}
      * @throws GameNotFoundException       if there is no such game
      * @throws InvalidMoveException        if the text is not a move
-     * @throws NotAPlayerException         if it is a friend game and the token is not one of its players'
+     * @throws NotAPlayerException         if the user is not one of the game's players
      * @throws GameOverException           if the game has already ended, or the mover's time has run out, which ends it
      * @throws WaitingForOpponentException if it is a friend game that still waits for its second player
      * @throws NotYourTurnException        if it is the other player's turn
      * @throws IllegalMoveException        if the move is not legal in the game's position
      */
-    GameResponse play(UUID id, String text, Optional<PlayerToken> token) {
+    GameResponse play(UUID userId, UUID id, String text) {
         Instant now = now();
         Game game = findInTime(id, now);
-        game.play(readMove(text), token, now);
-        return GameResponse.forCaller(saveChanged(game, now), token, now);
+        game.play(readMove(text), userId, now);
+        return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
 
     /**
@@ -161,23 +159,23 @@ class GameService {
      *                                         {@code DRAW_AGREED}, if a player leaves a friend game with both
      *                                         players, or if someone resigns or agrees to a draw in a solo game
      * @throws GameNotFoundException           if there is no such game
-     * @throws NotAPlayerException             if it is a friend game and the token is not one of its players'
+     * @throws NotAPlayerException             if the user is not one of the game's players
      * @throws GameOverException               if the game has already ended, or the running clock has reached zero,
      *                                         which ends it on time
      * @throws WaitingForOpponentException     if a player resigns a friend game that still waits for its second player
      * @throws DrawOfferException              if a player agrees to a draw without an open offer from the opponent
      */
-    GameResponse changeStatus(UUID id, GameStatus requested, Optional<PlayerToken> token) {
+    GameResponse changeStatus(UUID userId, UUID id, GameStatus requested) {
         Instant now = now();
         Consumer<Game> change = switch (requested) {
-            case LEFT -> game -> game.leave(token);
-            case RESIGNED -> game -> game.resign(token, now);
-            case DRAW_AGREED -> game -> game.acceptDraw(token, now);
+            case LEFT -> game -> game.leave(userId);
+            case RESIGNED -> game -> game.resign(userId, now);
+            case DRAW_AGREED -> game -> game.acceptDraw(userId, now);
             case IN_PROGRESS, CHECKMATE, STALEMATE, TIMEOUT -> throw new StatusChangeNotAllowedException(requested);
         };
         Game game = findInTime(id, now);
         change.accept(game);
-        return GameResponse.forCaller(saveChanged(game, now), token, now);
+        return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
 
     /**
@@ -185,16 +183,16 @@ class GameService {
      *
      * @throws GameNotFoundException       if there is no such game
      * @throws DrawOfferException          if it is a solo game, or an offer is already open
-     * @throws NotAPlayerException         if the token is not one of the game's players'
+     * @throws NotAPlayerException         if the user is not one of the game's players
      * @throws GameOverException           if the game has already ended, or the running clock has reached zero, which
      *                                     ends it on time
      * @throws WaitingForOpponentException if it still waits for its second player
      */
-    GameResponse offerDraw(UUID id, Optional<PlayerToken> token) {
+    GameResponse offerDraw(UUID userId, UUID id) {
         Instant now = now();
         Game game = findInTime(id, now);
-        game.offerDraw(token);
-        return GameResponse.forCaller(saveChanged(game, now), token, now);
+        game.offerDraw(userId);
+        return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
 
     /**
@@ -203,31 +201,32 @@ class GameService {
      *
      * @throws GameNotFoundException if there is no such game
      * @throws DrawOfferException    if it is a solo game, or there is no open offer
-     * @throws NotAPlayerException   if the token is not one of the game's players'
+     * @throws NotAPlayerException   if the user is not one of the game's players
      * @throws GameOverException     if the game has already ended, or the running clock has reached zero, which ends
      *                               it on time
      */
-    GameResponse cancelDrawOffer(UUID id, Optional<PlayerToken> token) {
+    GameResponse cancelDrawOffer(UUID userId, UUID id) {
         Instant now = now();
         Game game = findInTime(id, now);
-        game.cancelDrawOffer(token);
-        return GameResponse.forCaller(saveChanged(game, now), token, now);
+        game.cancelDrawOffer(userId);
+        return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
 
     /**
-     * Takes back the last move of the solo game with this id (#176). A solo game's owner has no token, so there is
-     * nothing to check until the server decides by login (#205), and there is no clock.
+     * Takes back the last move of the solo game with this id (#176). Only its owner may; a solo game has no clock.
      *
-     * @param ply the number of the move to take back, which must be the last one
+     * @param userId the logged-in user who takes the move back
+     * @param ply    the number of the move to take back, which must be the last one
      * @throws GameNotFoundException   if there is no such game
      * @throws UndoNotAllowedException if it is a friend game, it was left, or the move is not the last one
+     * @throws NotAPlayerException     if the user is not the game's owner
      * @throws MoveNotFoundException   if the game has no move with this number
      */
-    GameResponse undo(UUID id, int ply) {
+    GameResponse undo(UUID userId, UUID id, int ply) {
         Instant now = now();
         Game game = find(id);
-        game.undo(ply);
-        return GameResponse.of(saveChanged(game, now), now);
+        game.undo(ply, userId);
+        return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
 
     /**
@@ -266,8 +265,8 @@ class GameService {
      * for two players per game; if many late requests ever arrived at once and used up the pool, the check would move
      * in front of the transaction, for example into a facade without {@code @Transactional}.
      * <p>
-     * The time is checked before the caller's token, so even a request without one learns that the time has run out,
-     * as the job would tell everyone within a second anyway.
+     * The time is checked before who the caller is, so even someone who isn't a player learns that the time has run
+     * out, as the job would tell everyone within a second anyway.
      */
     private Game findInTime(UUID id, Instant now) {
         Game game = find(id);
