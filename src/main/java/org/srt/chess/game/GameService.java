@@ -2,6 +2,8 @@ package org.srt.chess.game;
 
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Move;
+import org.srt.chess.user.User;
+import org.srt.chess.user.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,9 +46,12 @@ class GameService {
 
     private final GameTimeouts gameTimeouts;
 
+    private final UserRepository userRepository;
+
     GameService(GameRepository gameRepository, RandomGenerator colorRandom, ApplicationEventPublisher eventPublisher,
-            Clock clock, GameTimeouts gameTimeouts) {
+            Clock clock, GameTimeouts gameTimeouts, UserRepository userRepository) {
         this.gameRepository = gameRepository;
+        this.userRepository = userRepository;
         this.colorRandom = colorRandom;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
@@ -54,49 +59,53 @@ class GameService {
     }
 
     /**
-     * Starts a game of this mode in the starting position and saves it. In a friend game the caller becomes its
-     * first player, with a random color, and the answer carries their token.
+     * Starts a game of this mode in the starting position and saves it. The caller becomes its first player: the
+     * owner of a solo game, or a friend game's player with a random color, whose answer carries their token.
      *
+     * @param userId      the logged-in user who starts the game
      * @param timeControl the time control of a friend game, or {@code null} for no time limit
      * @throws InvalidTimeControlException if the time control is not one of the allowed ones, or the game is solo
      */
-    GameResponse start(GameMode mode, TimeControl timeControl) {
+    GameResponse start(UUID userId, GameMode mode, TimeControl timeControl) {
+        User user = user(userId);
         return switch (mode) {
-            case SOLO -> startSoloGame(timeControl);
-            case FRIEND -> startFriendGame(timeControl);
+            case SOLO -> startSoloGame(user, timeControl);
+            case FRIEND -> startFriendGame(user, timeControl);
         };
     }
 
-    private GameResponse startSoloGame(TimeControl timeControl) {
+    private GameResponse startSoloGame(User owner, TimeControl timeControl) {
         if (timeControl != null) {
             throw InvalidTimeControlException.soloGame();
         }
-        return GameResponse.of(gameRepository.save(Game.start()), now());
+        return GameResponse.of(gameRepository.save(Game.start(owner)), now());
     }
 
-    private GameResponse startFriendGame(TimeControl timeControl) {
+    private GameResponse startFriendGame(User creator, TimeControl timeControl) {
         if (timeControl != null && !timeControl.isAllowed()) {
             throw InvalidTimeControlException.notAllowed(timeControl);
         }
         Color color = colorRandom.nextBoolean() ? Color.WHITE : Color.BLACK;
         PlayerToken token = PlayerToken.generate();
         Game game = timeControl == null ? Game.startFriendGame() : Game.startFriendGame(timeControl);
-        game.addPlayer(color, token.hash());
+        game.addPlayer(creator, color, token.hash());
         return GameResponse.forNewPlayer(gameRepository.save(game), color, token, now());
     }
 
     /**
      * Makes the caller the second player of the friend game with this id. The answer carries their color and token.
      *
+     * @param userId the logged-in user who joins
      * @throws GameNotFoundException   if there is no such game
-     * @throws JoinNotAllowedException if it is a solo game, or it already has both players
+     * @throws JoinNotAllowedException if it is a solo game, it already has both players, or the user is its first
+     *                                 player
      * @throws GameOverException       if the game has ended
      */
-    GameResponse join(UUID id) {
+    GameResponse join(UUID userId, UUID id) {
         Instant now = now();
         Game game = find(id);
         PlayerToken token = PlayerToken.generate();
-        Color color = game.join(token.hash());
+        Color color = game.join(user(userId), token.hash());
         return GameResponse.forNewPlayer(saveChanged(game, now), color, token, now);
     }
 
@@ -206,8 +215,8 @@ class GameService {
     }
 
     /**
-     * Takes back the last move of the solo game with this id (#176). Solo games have no players, so there is no token
-     * to check, and no clock.
+     * Takes back the last move of the solo game with this id (#176). A solo game's owner has no token, so there is
+     * nothing to check until the server decides by login (#205), and there is no clock.
      *
      * @param ply the number of the move to take back, which must be the last one
      * @throws GameNotFoundException   if there is no such game
@@ -229,6 +238,14 @@ class GameService {
         Game saved = gameRepository.saveAndFlush(game);
         eventPublisher.publishEvent(GameChanged.of(saved, now));
         return saved;
+    }
+
+    /**
+     * Returns the logged-in user as a reference, without loading the row: a new player only needs its id. Its
+     * username is loaded when an answer reads it, in the same transaction.
+     */
+    private User user(UUID userId) {
+        return userRepository.getReferenceById(userId);
     }
 
     private Instant now() {

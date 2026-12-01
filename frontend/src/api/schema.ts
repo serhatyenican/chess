@@ -284,6 +284,10 @@ export interface components {
             mode: "SOLO" | "FRIEND";
             /** @description Whether a friend game still waits for its second player; no moves can be played until it has joined. Always false for a solo game */
             waitingForOpponent: boolean;
+            /** @description The username of the player who plays White: in a solo game its owner, who plays both sides; in a friend game null while that seat is free */
+            whitePlayer: string | null;
+            /** @description The username of the player who plays Black: in a solo game its owner, who plays both sides; in a friend game null while that seat is free */
+            blackPlayer: string | null;
             /**
              * @description The winner of a checkmate, a resignation or a timeout (the other side ran out of time), otherwise null
              * @enum {string|null}
@@ -597,7 +601,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description A solo game, a game that already has both players or has ended, or another request changed it first */
+            /** @description A solo game, a game that already has both players or has ended, the caller's own game, or another request changed it first */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -3,9 +3,10 @@ package org.srt.chess.game;
 import java.util.UUID;
 
 /**
- * Thrown when someone tries to join a game that has no free seat: a solo game, or a friend game that already has both
- * players. {@link GameExceptionHandler} turns it into a 409. Joining a game that has ended is a
- * {@link GameOverException} instead.
+ * Thrown when someone tries to join a game that has no free seat for them: a solo game, a friend game that already has
+ * both players, or their own friend game, since one account can't take both seats (ADR 0020).
+ * {@link GameExceptionHandler} turns it into a 409. Joining a game that has ended is a {@link GameOverException}
+ * instead.
  */
 class JoinNotAllowedException extends TitledException {
 
@@ -19,5 +20,9 @@ class JoinNotAllowedException extends TitledException {
 
     static JoinNotAllowedException full(UUID id) {
         return new JoinNotAllowedException(id, "already has two players");
+    }
+
+    static JoinNotAllowedException ownGame(UUID id) {
+        return new JoinNotAllowedException(id, "already has you as a player");
     }
 }

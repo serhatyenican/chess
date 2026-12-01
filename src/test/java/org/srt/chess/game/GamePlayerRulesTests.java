@@ -6,18 +6,26 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
+import org.srt.chess.user.User;
 
 import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.srt.chess.user.TestUsers.user;
 
 /**
  * Who may move, leave and resign in a friend game, and that solo games ignore tokens (ADR 0015, ADR 0017). Without a
  * database.
  */
 class GamePlayerRulesTests {
+
+    private final User owner = user("owner");
+
+    private final User whiteUser = user("white");
+
+    private final User blackUser = user("black");
 
     private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
@@ -67,7 +75,7 @@ class GamePlayerRulesTests {
     @Test
     void rejectsAMoveWhileWaitingForTheOpponentEvenOnTheCreatorsTurn() {
         Game game = Game.startFriendGame();
-        game.addPlayer(Color.WHITE, white.hash());
+        game.addPlayer(whiteUser, Color.WHITE, white.hash());
 
         assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.of(white), NOW))
                 .isInstanceOf(WaitingForOpponentException.class);
@@ -77,7 +85,7 @@ class GamePlayerRulesTests {
     @Test
     void saysWaitingRatherThanNotYourTurnToABlackCreator() {
         Game game = Game.startFriendGame();
-        game.addPlayer(Color.BLACK, black.hash());
+        game.addPlayer(blackUser, Color.BLACK, black.hash());
 
         assertThatThrownBy(() -> game.play(Move.of("e7e5"), Optional.of(black), NOW))
                 .isInstanceOf(WaitingForOpponentException.class);
@@ -115,7 +123,7 @@ class GamePlayerRulesTests {
     @Test
     void letsTheCreatorLeaveWhileWaiting() {
         Game game = Game.startFriendGame();
-        game.addPlayer(Color.WHITE, white.hash());
+        game.addPlayer(whiteUser, Color.WHITE, white.hash());
 
         game.leave(Optional.of(white));
 
@@ -133,7 +141,7 @@ class GamePlayerRulesTests {
 
     @Test
     void ignoresTokensInASoloGame() {
-        Game game = Game.start();
+        Game game = Game.start(owner);
 
         game.play(Move.of("e2e4"), Optional.empty(), NOW);
         game.play(Move.of("e7e5"), Optional.of(stranger), NOW);
@@ -189,7 +197,7 @@ class GamePlayerRulesTests {
     @Test
     void rejectsResigningWhileWaitingForTheOpponent() {
         Game game = Game.startFriendGame();
-        game.addPlayer(Color.WHITE, white.hash());
+        game.addPlayer(whiteUser, Color.WHITE, white.hash());
 
         assertThatThrownBy(() -> game.resign(Optional.of(white), NOW)).isInstanceOf(WaitingForOpponentException.class);
         assertUnchanged(game);
@@ -197,7 +205,7 @@ class GamePlayerRulesTests {
 
     @Test
     void rejectsResigningASoloGameWhateverTheToken() {
-        Game game = Game.start();
+        Game game = Game.start(owner);
 
         assertThatThrownBy(() -> game.resign(Optional.empty(), NOW))
                 .isInstanceOf(StatusChangeNotAllowedException.class)
@@ -220,8 +228,8 @@ class GamePlayerRulesTests {
 
     private Game friendGameWithBothPlayers() {
         Game game = Game.startFriendGame();
-        game.addPlayer(Color.WHITE, white.hash());
-        game.join(black.hash());
+        game.addPlayer(whiteUser, Color.WHITE, white.hash());
+        game.join(blackUser, black.hash());
         return game;
     }
 

@@ -17,6 +17,7 @@ import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.GameResult;
 import org.srt.chess.engine.Move;
 import org.srt.chess.engine.Position;
+import org.srt.chess.user.User;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,8 +28,8 @@ import java.util.UUID;
 /**
  * A stored game: its current position as FEN, its status and winner, and the moves played so far (ADR 0011).
  * <p>
- * Its mode says who plays it: a solo game has no players, a friend game has up to two, one per color (ADR 0015). A
- * friend game may have a time control, and then has clocks (ADR 0018).
+ * Its mode says who plays it: a solo game has one player, its owner, who plays both sides; a friend game has up to
+ * two, one per color (ADR 0020). A friend game may have a time control, and then has clocks (ADR 0018).
  * <p>
  * The id is a random UUID set when the game is created, so it is known before saving and the game's link can't be
  * guessed (ADR 0010). {@code version} is for optimistic locking: saving a game that another request changed in the
@@ -90,10 +91,12 @@ public class Game {
     }
 
     /**
-     * Returns a new, not yet saved solo game in the starting position.
+     * Returns a new, not yet saved solo game in the starting position, with its owner as its only player.
      */
-    public static Game start() {
-        return new Game(UUID.randomUUID(), GameMode.SOLO, Fen.STARTING_POSITION);
+    public static Game start(User owner) {
+        Game game = new Game(UUID.randomUUID(), GameMode.SOLO, Fen.STARTING_POSITION);
+        game.players.add(new Player(game, owner, null, null));
+        return game;
     }
 
     /**
@@ -386,7 +389,7 @@ public class Game {
     Optional<Color> colorOf(PlayerToken token) {
         String hash = token.hash();
         return players.stream()
-                .filter(player -> player.tokenHash().equals(hash))
+                .filter(player -> hash.equals(player.tokenHash()))
                 .map(Player::color)
                 .findFirst();
     }
@@ -410,11 +413,13 @@ public class Game {
      * sets {@code updatedAt}: the row changes, and saving it raises the version like a move does. That makes a Join
      * racing a Leave fail the version check (ADR 0011), and the answer carries the new version (ADR 0016).
      *
+     * @param user      the account that joins
      * @param tokenHash the hash of the new player's token
-     * @throws JoinNotAllowedException if this is a solo game, or it already has both players
+     * @throws JoinNotAllowedException if this is a solo game, it already has both players, or the user is its first
+     *                                 player: one account can't take both seats (ADR 0020)
      * @throws GameOverException       if the game has ended
      */
-    Color join(String tokenHash) {
+    Color join(User user, String tokenHash) {
         if (mode != GameMode.FRIEND) {
             throw JoinNotAllowedException.soloGame(id);
         }
@@ -425,8 +430,12 @@ public class Game {
             throw JoinNotAllowedException.full(id);
         }
         // A friend game gets its first player when it is started, so a waiting game has exactly one.
-        Color color = players.getFirst().color().opposite();
-        addPlayer(color, tokenHash);
+        Player first = players.getFirst();
+        if (first.user().id().equals(user.id())) {
+            throw JoinNotAllowedException.ownGame(id);
+        }
+        Color color = first.color().opposite();
+        addPlayer(user, color, tokenHash);
         updatedAt = Instant.now();
         return color;
     }
@@ -444,15 +453,15 @@ public class Game {
     }
 
     /**
-     * Adds a player of the given color, identified by the hash of their token. Like {@link #addMove(Move)}, it only
-     * records the player, without checking the mode or whether the color is free; the database rejects a second
-     * player of the same color.
+     * Adds this account as the player of the given color, with the hash of their token. Like {@link #addMove(Move)},
+     * it only records the player, without checking the mode or whether the color is free; the database rejects a
+     * second player of the same color, and a second seat for the same user.
      * <p>
      * Like adding a move, adding a player alone doesn't increase {@code version}: the new row goes into the
-     * {@code players} table, and the game's own row doesn't change. {@link #join(String)} takes care of that.
+     * {@code players} table, and the game's own row doesn't change. {@link #join(User, String)} takes care of that.
      */
-    void addPlayer(Color color, String tokenHash) {
-        players.add(new Player(this, color, tokenHash));
+    void addPlayer(User user, Color color, String tokenHash) {
+        players.add(new Player(this, user, color, tokenHash));
     }
 
     public UUID id() {
@@ -462,7 +471,7 @@ public class Game {
     /**
      * Returns the version that optimistic locking checks. It goes up with every saved change: a move changes the FEN,
      * ending the game changes the status, a draw offer changes {@code drawOfferedBy}, and joining sets
-     * {@code updatedAt} (see {@link #join(String)}). Browsers use it to put updates in order (ADR 0016).
+     * {@code updatedAt} (see {@link #join(User, String)}). Browsers use it to put updates in order (ADR 0016).
      * <p>
      * {@code null} until the game is saved for the first time. Spring Data reads it through this method to tell a new
      * game from a stored one, so it must not fail then.
@@ -527,7 +536,18 @@ public class Game {
     }
 
     /**
-     * Returns the players who have joined, as an unmodifiable list. A solo game has none.
+     * Returns the account that plays this color: in a solo game the owner, who plays both; in a friend game the
+     * player of this color, or nothing while that seat is free.
+     */
+    public Optional<User> playerOf(Color color) {
+        return players.stream()
+                .filter(player -> player.plays(color))
+                .map(Player::user)
+                .findFirst();
+    }
+
+    /**
+     * Returns the players who have joined, as an unmodifiable list. A solo game has one, its owner.
      */
     public List<Player> players() {
         return List.copyOf(players);

@@ -2,7 +2,10 @@ package org.srt.chess.game;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.srt.chess.security.SecurityConfiguration;
+import org.srt.chess.user.WithAuthenticatedUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -10,7 +13,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -30,11 +32,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
  * <p>
  * {@code @WebMvcTest} starts only the web layer: the controller and the exception handler, without a database. It
  * doesn't load our security setup by itself, hence the import. The requests come from a made-up logged-in user
- * ({@code @WithMockUser}) and carry a CSRF token; the accounts, which the security setup needs, are a mock.
+ * ({@code @WithAuthenticatedUser}) and carry a CSRF token; the accounts, which the security setup needs, are a mock.
  */
 @WebMvcTest(GameController.class)
 @Import(SecurityConfiguration.class)
-@WithMockUser
+@WithAuthenticatedUser
 class GameErrorMappingTests {
 
     private static final UUID ID = UUID.randomUUID();
@@ -67,9 +69,10 @@ class GameErrorMappingTests {
         assertThat(playMove()).hasStatus(409);
     }
 
-    @Test
-    void answersTwoJoinsRacingEachOtherWithConflict() {
-        given(gameService.join(any())).willThrow(violationOf(GameExceptionHandler.ONE_PLAYER_PER_COLOR));
+    @ParameterizedTest
+    @ValueSource(strings = {GameExceptionHandler.ONE_PLAYER_PER_COLOR, GameExceptionHandler.ONE_SEAT_PER_USER})
+    void answersTwoJoinsRacingEachOtherWithConflict(String constraint) {
+        given(gameService.join(any(), any())).willThrow(violationOf(constraint));
 
         assertThat(mvc.post().uri("/api/games/{id}/players", ID).with(csrf()))
                 .hasStatus(409)

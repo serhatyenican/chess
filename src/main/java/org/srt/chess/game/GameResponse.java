@@ -5,6 +5,7 @@ import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
 import org.srt.chess.engine.Position;
+import org.srt.chess.user.User;
 
 import java.time.Instant;
 import java.util.List;
@@ -53,6 +54,16 @@ public record GameResponse(
         @Schema(requiredMode = REQUIRED, description = "Whether a friend game still waits for its second player; "
                 + "no moves can be played until it has joined. Always false for a solo game")
         boolean waitingForOpponent,
+
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The username of the player who plays "
+                + "White: in a solo game its owner, who plays both sides; in a friend game null while that seat is "
+                + "free")
+        String whitePlayer,
+
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The username of the player who plays "
+                + "Black: in a solo game its owner, who plays both sides; in a friend game null while that seat is "
+                + "free")
+        String blackPlayer,
 
         @Schema(requiredMode = REQUIRED, nullable = true, description = "The winner of a checkmate, a "
                 + "resignation or a timeout (the other side ran out of time), otherwise null")
@@ -137,6 +148,8 @@ public record GameResponse(
                 game.status(),
                 game.mode(),
                 game.waitingForOpponent(),
+                game.playerOf(Color.WHITE).map(User::username).orElse(null),
+                game.playerOf(Color.BLACK).map(User::username).orElse(null),
                 game.winner().orElse(null),
                 game.drawOfferedBy().orElse(null),
                 clock.map(GameClock::timeControl).orElse(null),

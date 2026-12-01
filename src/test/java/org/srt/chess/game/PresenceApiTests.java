@@ -54,6 +54,11 @@ class PresenceApiTests {
 
     RestTestClient client;
 
+    /**
+     * The other player of a friend game: one account can't take both seats (ADR 0020).
+     */
+    RestTestClient opponent;
+
     LoggedInClient user;
 
     @Autowired
@@ -77,6 +82,7 @@ class PresenceApiTests {
     void startAFriendGameAndWatchItsPresence() throws Exception {
         user = LoggedInClient.sharedFor(anonymousClient);
         client = user.client();
+        opponent = LoggedInClient.opponentFor(anonymousClient).client();
         given(colorRandom.nextBoolean()).willReturn(true);
         GameResponse started = client.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -212,7 +218,7 @@ class PresenceApiTests {
     }
 
     private String join() {
-        return client.post().uri("/api/games/{id}/players", id)
+        return opponent.post().uri("/api/games/{id}/players", id)
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(GameResponse.class)

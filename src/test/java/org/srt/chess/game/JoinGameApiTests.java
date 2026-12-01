@@ -22,7 +22,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.random.RandomGenerator;
-import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
@@ -30,7 +29,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 
 /**
  * Joins friend games through {@code POST /api/games/{id}/players} over real HTTP, against a Testcontainers Postgres
- * (ADR 0015). The creator's color is mocked to white, so the joiner always plays black.
+ * (ADR 0015, 0020). The creator's color is mocked to white, so the joiner always plays black.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -42,9 +41,23 @@ class JoinGameApiTests {
 
     RestTestClient client;
 
+    /**
+     * The other player of a friend game: one account can't take both seats (ADR 0020).
+     */
+    RestTestClient opponent;
+
+    String creatorName;
+
+    String opponentName;
+
     @BeforeEach
     void logIn() {
-        client = LoggedInClient.sharedFor(anonymousClient).client();
+        LoggedInClient creator = LoggedInClient.sharedFor(anonymousClient);
+        LoggedInClient joiner = LoggedInClient.opponentFor(anonymousClient);
+        client = creator.client();
+        opponent = joiner.client();
+        creatorName = creator.username();
+        opponentName = joiner.username();
     }
 
     @Autowired
@@ -58,7 +71,7 @@ class JoinGameApiTests {
         given(colorRandom.nextBoolean()).willReturn(true);
         GameResponse started = start("{\"mode\": \"FRIEND\"}");
 
-        GameResponse game = client.post().uri("/api/games/{id}/players", started.id())
+        GameResponse game = opponent.post().uri("/api/games/{id}/players", started.id())
                 .exchange()
                 .expectStatus().isCreated()
                 .expectHeader().cacheControl(CacheControl.noStore())
@@ -72,11 +85,17 @@ class JoinGameApiTests {
         assertThat(game.playerToken()).matches("[A-Za-z0-9_-]{43}").isNotEqualTo(started.playerToken());
         assertThat(game.waitingForOpponent()).isFalse();
         assertThat(game.legalMoves()).as("white can move now").hasSize(20);
+        assertThat(game.whitePlayer()).isEqualTo(creatorName);
+        assertThat(game.blackPlayer()).isEqualTo(opponentName);
         assertThat(storedHash(game.id(), Color.BLACK)).isEqualTo(new PlayerToken(game.playerToken()).hash());
+        assertThat(jdbcClient.sql("select u.username from players p join users u on u.id = p.user_id "
+                        + "where p.game_id = ? and p.color = 'BLACK'")
+                .param(game.id()).query(String.class).single()).isEqualTo(opponentName);
     }
 
     @Test
     void showsTheGameWithBothPlayersWhenItIsOpenedAgain() {
+        given(colorRandom.nextBoolean()).willReturn(true);
         UUID id = start("{\"mode\": \"FRIEND\"}").id();
         join(id).expectStatus().isCreated();
 
@@ -87,7 +106,28 @@ class JoinGameApiTests {
                 .jsonPath("$.waitingForOpponent").isEqualTo(false)
                 .jsonPath("$.legalMoves.length()").isEqualTo(20)
                 .jsonPath("$.yourColor").isEmpty()
-                .jsonPath("$.playerToken").isEmpty();
+                .jsonPath("$.playerToken").isEmpty()
+                .jsonPath("$.whitePlayer").isEqualTo(creatorName)
+                .jsonPath("$.blackPlayer").isEqualTo(opponentName);
+    }
+
+    @Test
+    void rejectsTheCreatorJoiningTheirOwnGame() {
+        given(colorRandom.nextBoolean()).willReturn(true);
+        UUID id = start("{\"mode\": \"FRIEND\"}").id();
+
+        client.post().uri("/api/games/{id}/players", id)
+                .exchange()
+                .expectStatus().isEqualTo(409)
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Cannot join")
+                .jsonPath("$.detail").isEqualTo("Game " + id + " already has you as a player");
+        client.get().uri("/api/games/{id}", id)
+                .exchange()
+                .expectBody()
+                .jsonPath("$.waitingForOpponent").isEqualTo(true)
+                .jsonPath("$.blackPlayer").isEmpty();
     }
 
     @Test
@@ -127,6 +167,7 @@ class JoinGameApiTests {
     @Test
     void letsOnlyOneOfTwoJoinsAtTheSameMomentIn() throws Exception {
         UUID id = start("{\"mode\": \"FRIEND\"}").id();
+        List<RestTestClient> joiners = List.of(opponent, LoggedInClient.signUp(anonymousClient).client());
         CountDownLatch go = new CountDownLatch(1);
 
         // Both requests wait at the latch, so they are sent as close together as possible. Whether they really
@@ -134,10 +175,11 @@ class JoinGameApiTests {
         // full game if they don't.
         List<Integer> statuses;
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<Future<Integer>> joins = IntStream.range(0, 2)
-                    .mapToObj(i -> executor.submit(() -> {
+            List<Future<Integer>> joins = joiners.stream()
+                    .map(joiner -> executor.submit(() -> {
                         go.await();
-                        return join(id).returnResult(String.class).getStatus().value();
+                        return joiner.post().uri("/api/games/{id}/players", id).exchange()
+                                .returnResult(String.class).getStatus().value();
                     }))
                     .toList();
             go.countDown();
@@ -163,7 +205,7 @@ class JoinGameApiTests {
     }
 
     private RestTestClient.ResponseSpec join(UUID id) {
-        return client.post().uri("/api/games/{id}/players", id).exchange();
+        return opponent.post().uri("/api/games/{id}/players", id).exchange();
     }
 
     private void expectConflict(UUID id, String title, String detail) {

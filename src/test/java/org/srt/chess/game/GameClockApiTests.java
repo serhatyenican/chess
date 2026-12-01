@@ -58,6 +58,11 @@ class GameClockApiTests {
 
     RestTestClient client;
 
+    /**
+     * The other player of a friend game: one account can't take both seats (ADR 0020).
+     */
+    RestTestClient opponent;
+
     LoggedInClient user;
 
     @Autowired
@@ -79,13 +84,20 @@ class GameClockApiTests {
     void startATimedGameWithBothPlayers() {
         user = LoggedInClient.sharedFor(anonymousClient);
         client = user.client();
+        opponent = LoggedInClient.opponentFor(anonymousClient).client();
         CLOCK.set(START);
         given(colorRandom.nextBoolean()).willReturn(true);
         GameResponse started = post("/api/games", null,
                 "{\"mode\": \"FRIEND\", \"timeControl\": {\"minutes\": 3, \"incrementSeconds\": 2}}");
         id = started.id();
         white = started.playerToken();
-        black = post("/api/games/{id}/players", null, null).playerToken();
+        black = opponent.post().uri("/api/games/{id}/players", id)
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody(GameResponse.class)
+                .returnResult()
+                .getResponseBody()
+                .playerToken();
     }
 
     @AfterEach
@@ -204,7 +216,7 @@ class GameClockApiTests {
     void leavesGamesWithoutATimeLimitWithoutClocks() {
         given(colorRandom.nextBoolean()).willReturn(true);
         GameResponse untimed = post("/api/games", null, "{\"mode\": \"FRIEND\"}");
-        String joined = client.post().uri("/api/games/{id}/players", untimed.id())
+        String joined = opponent.post().uri("/api/games/{id}/players", untimed.id())
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(GameResponse.class)
