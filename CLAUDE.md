@@ -27,14 +27,14 @@ See `docs/adr/` for the reasoning behind each choice.
 
 ## Key decisions
 - Game types, in build order: solo (v1), two players via a shared link (v2), against a bot (v5).
-- No user accounts until v3: games are joined through a shareable link.
+- No user accounts before v4: games are joined through a shareable link.
 - Accounts and login (ADR 0019, from v4): sign up and log in with a username (3–20 letters, digits or `_`, not
   case-sensitive) and a password (8+ characters, at most 72 bytes, bcrypt). JSON endpoints, no HTML form login:
   `POST /api/users` signs up and logs in, `POST|GET|DELETE /api/session` logs in, says who you are, logs out.
-  The browser holds an `HttpOnly` session cookie (`SameSite=Lax`, `Secure` over HTTPS, 30 days); the session is a row
-  in Postgres, so deploys log nobody out. CSRF: the `XSRF-TOKEN` cookie is copied by our `fetch` code into an
-  `X-XSRF-TOKEN` header on `POST`/`PATCH`/`DELETE` and into STOMP's `CONNECT`. Everything needs login (REST, STOMP,
-  watching) except signing up, logging in, `GET /api/session`, the health check and the OpenAPI spec; a missing login
+  The browser holds an `HttpOnly` session cookie (`SameSite=Lax`, `Secure` over HTTPS); the session is a row in
+  Postgres, so deploys log nobody out, and it ends after 30 idle days or 30 days after login at the latest. CSRF: the
+  `XSRF-TOKEN` cookie is copied by our `fetch` code into an `X-XSRF-TOKEN` header on `POST`/`PATCH`/`DELETE`; the
+  STOMP handshake needs login. Everything needs login (REST, STOMP, watching) except signing up, logging in, `GET /api/session`, the health check and the OpenAPI spec; a missing login
   answers 401 as a `ProblemDetail`, never a redirect. Not in v4: login attempt limits, password change, account
   deletion. Player tokens (ADR 0015) stay until v4 · M2, when a seat belongs to an account.
 - Players without accounts (ADR 0015): in a two-player game each player holds a secret token, returned once when
@@ -99,8 +99,12 @@ Version 3 ([#69 v3 · Timed games](https://github.com/serhatyenican/chess/issues
 a time control; both sides see the clocks count down, and a player whose time runs out loses, even if nobody is online.
 Solo games can take back moves, and the board highlights the last move. Milestones: v3 · M1 Clocks on the server,
 v3 · M2 Clocks in the browser, v3 · M3 Board improvements.
+Version 4 ([#70 v4 · Accounts and friends](https://github.com/serhatyenican/chess/issues/70)): players sign up and log
+in with a username and password, and nothing works without login. Their seat in a game belongs to their account (player
+tokens and the old games go), the start page lists their games, and they can add friends and invite them to a game.
+Milestones: v4 · M1 Sign up and log in, v4 · M2 Your account is your seat, v4 · M3 My games, v4 · M4 Friends.
 Later versions (not detailed yet, each has a version issue that is planned when its turn comes), in build order:
-v4 accounts and friends (#70), v5 bot (#68), v6 mobile (#71).
+v5 bot (#68), v6 mobile (#71).
 
 ## Working conventions
 - Small, focused changes with tests.
