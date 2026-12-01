@@ -99,6 +99,22 @@ class GameRepositoryTests {
     }
 
     @Test
+    void loadsAResignedGameWithItsWinner() {
+        PlayerToken white = PlayerToken.generate();
+        Game game = Game.startFriendGame();
+        game.addPlayer(Color.WHITE, white.hash());
+        game.addPlayer(Color.BLACK, "black-hash");
+        game.resign(Optional.of(white));
+        gameRepository.saveAndFlush(game);
+        entityManager.clear();
+
+        Game loaded = gameRepository.findById(game.id()).orElseThrow();
+
+        assertThat(loaded.status()).isEqualTo(GameStatus.RESIGNED);
+        assertThat(loaded.winner()).contains(Color.BLACK);
+    }
+
+    @Test
     void loadsASavedFriendGameWithItsPlayers() {
         Game game = Game.startFriendGame();
         game.addPlayer(Color.WHITE, "white-hash");
@@ -286,10 +302,11 @@ class GameRepositoryTests {
     @CsvSource(nullValues = "none", value = {
             "DRAW,        none,  games_status_known",
             "CHECKMATE,   GREEN, games_winner_known",
-            "CHECKMATE,   none,  games_winner_only_on_checkmate",
-            "IN_PROGRESS, WHITE, games_winner_only_on_checkmate",
-            "STALEMATE,   BLACK, games_winner_only_on_checkmate",
-            "LEFT,        WHITE, games_winner_only_on_checkmate",
+            "CHECKMATE,   none,  games_winner_when_won",
+            "RESIGNED,    none,  games_winner_when_won",
+            "IN_PROGRESS, WHITE, games_winner_when_won",
+            "STALEMATE,   BLACK, games_winner_when_won",
+            "LEFT,        WHITE, games_winner_when_won",
     })
     void rejectsAnInvalidStatusAndWinner(String status, String winner, String constraint) {
         Game game = gameRepository.saveAndFlush(Game.start());

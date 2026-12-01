@@ -47,7 +47,7 @@ class GameExceptionHandler {
     }
 
     /**
-     * A well-formed request that the rules don't allow: an illegal move, or a status other than {@code LEFT}.
+     * A well-formed request that the rules don't allow: an illegal move, or a status change they don't allow.
      */
     @ExceptionHandler({IllegalMoveException.class, StatusChangeNotAllowedException.class})
     ProblemDetail unprocessable(TitledException exception) {

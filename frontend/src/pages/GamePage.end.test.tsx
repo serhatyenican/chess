@@ -4,7 +4,7 @@ import type { Game } from '../api/game'
 import { getGame, playMove, startGame } from '../api/games'
 import { CHECK_STYLE, SELECTED_STYLE } from '../components/boardStyles'
 import { hasMark, square } from '../test/board'
-import { GAME_CHECKMATE, GAME_LEFT, GAME_STALEMATE, NEW_GAME } from '../test/games'
+import { GAME_CHECKMATE, GAME_LEFT, GAME_RESIGNED, GAME_STALEMATE, NEW_GAME } from '../test/games'
 import { renderAt } from '../test/renderAt'
 
 // How a finished game is shown: the result instead of the turn, a locked board, and "New game".
@@ -31,6 +31,7 @@ describe('a finished game', () => {
     ['a checkmate', GAME_CHECKMATE, 'Checkmate. Black wins.'],
     ['a stalemate', GAME_STALEMATE, "Stalemate. It's a draw."],
     ['a left game', GAME_LEFT, 'This game was left.'],
+    ['a resignation', GAME_RESIGNED, 'White resigned. Black wins.'],
   ])('shows the result of %s instead of the turn', async (_case, game, result) => {
     await openGame(game)
 
@@ -43,6 +44,12 @@ describe('a finished game', () => {
     await openGame({ ...GAME_CHECKMATE, winner: 'WHITE' })
 
     expect(screen.getByText('Checkmate. White wins.')).toBeInTheDocument()
+  })
+
+  it('names who resigned and who won', async () => {
+    await openGame({ ...GAME_RESIGNED, winner: 'WHITE' })
+
+    expect(screen.getByText('Black resigned. White wins.')).toBeInTheDocument()
   })
 
   it('keeps the mated king highlighted', async () => {

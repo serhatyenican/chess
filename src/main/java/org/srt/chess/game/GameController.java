@@ -175,21 +175,32 @@ class GameController {
     /**
      * Changes the game's status, and answers 200 with the updated game.
      * <p>
-     * Although {@code PATCH} looks like a generic update, only one change is allowed: leaving a game in progress with
-     * {@code {"status": "LEFT"}} (ADR 0010). The game then has no winner and no legal moves, and its link still
-     * shows it. In a friend game, either player may leave. The errors are checked in this order, first the request,
-     * then who the caller is, then the game:
+     * Although {@code PATCH} looks like a generic update, only two changes of a game in progress are allowed (ADR 0010,
+     * ADR 0017):
+     * <ul>
+     *   <li>{@code {"status": "LEFT"}} ends the game without a winner. Anyone may leave a solo game; in a friend game,
+     *   either player may leave while it still waits for the second one.</li>
+     *   <li>{@code {"status": "RESIGNED"}} ends a friend game with both players: the caller resigns and the other
+     *   player wins.</li>
+     * </ul>
+     * The game then has no legal moves, and its link still shows it. The errors are checked in this order, first the
+     * request, then who the caller is, then the game:
      * <ul>
      *   <li>400: a missing or unknown status, or any other field in the body</li>
      *   <li>422: any other status, such as {@code CHECKMATE}, since the other endings come from playing moves</li>
      *   <li>404: no game with this id</li>
+     *   <li>422: resigning a solo game, which has no opponent</li>
      *   <li>401: a friend game, and no token of one of its players</li>
      *   <li>409: the game has already ended</li>
+     *   <li>422: leaving a friend game with both players, which must be resigned instead</li>
+     *   <li>409: resigning a friend game that still waits for its second player</li>
      * </ul>
      */
-    @Operation(summary = "Leave a game", description = "Only `{\"status\": \"LEFT\"}` is allowed. In a friend game, "
-            + "needs the token of either player.", security = @SecurityRequirement(name = PLAYER_TOKEN))
-    @ApiResponse(responseCode = "200", description = "The game, now ended with status LEFT")
+    @Operation(summary = "Leave or resign a game", description = "`{\"status\": \"LEFT\"}` leaves a solo game, or "
+            + "a friend game that still waits for its second player, without a winner. `{\"status\": \"RESIGNED\"}` "
+            + "resigns a friend game with both players: the other player wins. In a friend game, needs the token of "
+            + "either player.", security = @SecurityRequirement(name = PLAYER_TOKEN))
+    @ApiResponse(responseCode = "200", description = "The game, now ended with status LEFT or RESIGNED")
     @ApiResponse(responseCode = "400", description = "A missing or unknown status, or another field in the body",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "A friend game, and no token of one of its players",
@@ -198,9 +209,11 @@ class GameController {
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "409", description = "The game has already ended, or another request changed it first",
+    @ApiResponse(responseCode = "409", description = "The game has already ended, resigning a game that still waits for "
+            + "its second player, or another request changed it first",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "422", description = "A status other than LEFT", content = @Content(
+    @ApiResponse(responseCode = "422", description = "A status other than LEFT and RESIGNED, resigning a solo game, or "
+            + "leaving a friend game with both players", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PatchMapping("/{id}")
     GameResponse changeStatus(@PathVariable UUID id, @Valid @RequestBody ChangeGameRequest request,

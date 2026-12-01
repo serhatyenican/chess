@@ -67,7 +67,7 @@ class GameErrorMappingTests {
 
     @Test
     void leavesAnyOtherConstraintViolationAnInternalError() {
-        DataIntegrityViolationException violation = violationOf("games_winner_only_on_checkmate");
+        DataIntegrityViolationException violation = violationOf("games_winner_when_won");
         given(gameService.play(any(), anyString(), any())).willThrow(violation);
 
         // Without a servlet container, an unhandled exception reaches the test, wrapped by the dispatcher servlet,

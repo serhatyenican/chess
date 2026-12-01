@@ -1,6 +1,8 @@
 package org.srt.chess.game;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
@@ -11,7 +13,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Who may move and leave in a friend game, and that solo games ignore tokens (ADR 0015). Without a database.
+ * Who may move, leave and resign in a friend game, and that solo games ignore tokens (ADR 0015, ADR 0017). Without a
+ * database.
  */
 class GamePlayerRulesTests {
 
@@ -80,7 +83,7 @@ class GamePlayerRulesTests {
     @Test
     void checksTheTokenBeforeWhetherTheGameHasEnded() {
         Game game = friendGameWithBothPlayers();
-        game.leave(Optional.of(white));
+        game.resign(Optional.of(white));
 
         assertThatThrownBy(() -> game.play(Move.of("e2e4"), Optional.empty()))
                 .isInstanceOf(NotAPlayerException.class);
@@ -89,12 +92,21 @@ class GamePlayerRulesTests {
     }
 
     @Test
-    void letsEitherPlayerLeave() {
+    void rejectsLeavingAGameWithBothPlayersAndSaysToResign() {
         Game game = friendGameWithBothPlayers();
 
-        game.leave(Optional.of(black));
+        assertThatThrownBy(() -> game.leave(Optional.of(black)))
+                .isInstanceOf(StatusChangeNotAllowedException.class)
+                .hasMessage("Resign instead: a game between two players ends with a winner");
+        assertUnchanged(game);
+    }
 
-        assertThat(game.status()).isEqualTo(GameStatus.LEFT);
+    @Test
+    void checksWhetherTheGameHasEndedBeforeRefusingToLeave() {
+        Game game = friendGameWithBothPlayers();
+        game.resign(Optional.of(white));
+
+        assertThatThrownBy(() -> game.leave(Optional.of(black))).isInstanceOf(GameOverException.class);
     }
 
     @Test
@@ -126,6 +138,70 @@ class GamePlayerRulesTests {
 
         assertThat(game.moves()).hasSize(2);
         assertThat(game.status()).isEqualTo(GameStatus.LEFT);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Color.class)
+    void letsEitherPlayerResignAndTheOtherWin(Color resigning) {
+        Game game = friendGameWithBothPlayers();
+
+        game.resign(Optional.of(resigning == Color.WHITE ? white : black));
+
+        assertThat(game.status()).isEqualTo(GameStatus.RESIGNED);
+        assertThat(game.winner()).contains(resigning.opposite());
+    }
+
+    @Test
+    void letsAPlayerResignOnTheOpponentsTurn() {
+        Game game = friendGameWithBothPlayers();
+
+        // White is to move, yet Black may resign: resigning is not a move, and leaves the position as it is.
+        game.resign(Optional.of(black));
+
+        assertThat(game.winner()).contains(Color.WHITE);
+        assertThat(game.fen()).isEqualTo(Fen.STARTING_POSITION);
+    }
+
+    @Test
+    void rejectsResigningWithoutAPlayersToken() {
+        Game game = friendGameWithBothPlayers();
+
+        assertThatThrownBy(() -> game.resign(Optional.empty())).isInstanceOf(NotAPlayerException.class);
+        assertThatThrownBy(() -> game.resign(Optional.of(stranger))).isInstanceOf(NotAPlayerException.class);
+        assertUnchanged(game);
+        assertThat(game.winner()).isEmpty();
+    }
+
+    @Test
+    void rejectsResigningTwice() {
+        Game game = friendGameWithBothPlayers();
+        game.resign(Optional.of(white));
+
+        assertThatThrownBy(() -> game.resign(Optional.of(black)))
+                .isInstanceOf(GameOverException.class)
+                .hasMessage("Game " + game.id() + " has already ended: RESIGNED");
+        assertThat(game.winner()).contains(Color.BLACK);
+    }
+
+    @Test
+    void rejectsResigningWhileWaitingForTheOpponent() {
+        Game game = Game.startFriendGame();
+        game.addPlayer(Color.WHITE, white.hash());
+
+        assertThatThrownBy(() -> game.resign(Optional.of(white))).isInstanceOf(WaitingForOpponentException.class);
+        assertUnchanged(game);
+    }
+
+    @Test
+    void rejectsResigningASoloGameWhateverTheToken() {
+        Game game = Game.start();
+
+        assertThatThrownBy(() -> game.resign(Optional.empty()))
+                .isInstanceOf(StatusChangeNotAllowedException.class)
+                .hasMessage("Only a player of a friend game can resign: a solo game has no opponent to win");
+        assertThatThrownBy(() -> game.resign(Optional.of(stranger)))
+                .isInstanceOf(StatusChangeNotAllowedException.class);
+        assertUnchanged(game);
     }
 
     @Test

@@ -82,8 +82,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Leave a game
-         * @description Only `{"status": "LEFT"}` is allowed. In a friend game, needs the token of either player.
+         * Leave or resign a game
+         * @description `{"status": "LEFT"}` leaves a solo game, or a friend game that still waits for its second player, without a winner. `{"status": "RESIGNED"}` resigns a friend game with both players: the other player wins. In a friend game, needs the token of either player.
          */
         patch: operations["changeStatus"];
         trace?: never;
@@ -124,7 +124,7 @@ export interface components {
              * @description Whether the game goes on, and if not, how it ended
              * @enum {string}
              */
-            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT";
+            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT" | "RESIGNED";
             /**
              * @description Who plays the game: one person moving both sides, or two players on their own devices
              * @enum {string}
@@ -133,7 +133,7 @@ export interface components {
             /** @description Whether a friend game still waits for its second player; no moves can be played until it has joined. Always false for a solo game */
             waitingForOpponent: boolean;
             /**
-             * @description The winner of a checkmate, otherwise null
+             * @description The winner of a checkmate or a resignation, otherwise null
              * @enum {string|null}
              */
             winner: "WHITE" | "BLACK" | null;
@@ -165,7 +165,7 @@ export interface components {
         };
         ChangeGameRequest: {
             /** @enum {string} */
-            status: "LEFT";
+            status: "LEFT" | "RESIGNED";
         };
     };
     responses: never;
@@ -397,7 +397,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The game, now ended with status LEFT */
+            /** @description The game, now ended with status LEFT or RESIGNED */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -435,7 +435,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The game has already ended, or another request changed it first */
+            /** @description The game has already ended, resigning a game that still waits for its second player, or another request changed it first */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -444,7 +444,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description A status other than LEFT */
+            /** @description A status other than LEFT and RESIGNED, resigning a solo game, or leaving a friend game with both players */
             422: {
                 headers: {
                     [name: string]: unknown;

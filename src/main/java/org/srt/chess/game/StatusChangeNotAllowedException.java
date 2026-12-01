@@ -1,12 +1,22 @@
 package org.srt.chess.game;
 
 /**
- * Thrown when a request asks for a status other than {@link GameStatus#LEFT}. The other endings come from playing
- * moves, so a client can't set them. {@link GameExceptionHandler} turns it into a 422.
+ * Thrown when a request asks for a status change the rules don't allow: a status a client can never set, such as
+ * {@code CHECKMATE}, which only comes from playing moves, or an allowed status in a game where it doesn't apply, such
+ * as resigning a solo game. {@link GameExceptionHandler} turns it into a 422.
  */
 class StatusChangeNotAllowedException extends TitledException {
 
+    private static final String TITLE = "Status change not allowed";
+
     StatusChangeNotAllowedException(GameStatus requested) {
-        super("Status change not allowed", "The status can only be changed to LEFT, not to " + requested);
+        this("The status can only be changed to LEFT or RESIGNED, not to " + requested);
+    }
+
+    /**
+     * For an allowed status that doesn't apply to this game; the detail says why, and what to do instead.
+     */
+    StatusChangeNotAllowedException(String detail) {
+        super(TITLE, detail);
     }
 }

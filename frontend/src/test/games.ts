@@ -83,6 +83,16 @@ export const GAME_STALEMATE: Game = {
 /** A game that was left right at the start, as the API answers it. */
 export const GAME_LEFT: Game = { ...NEW_GAME, version: 1, status: 'LEFT', legalMoves: [] }
 
+/** A friend game in which White resigned, so Black won, as someone watching it sees it. */
+export const GAME_RESIGNED: Game = {
+  ...NEW_GAME,
+  version: 3,
+  mode: 'FRIEND',
+  status: 'RESIGNED',
+  winner: 'BLACK',
+  legalMoves: [],
+}
+
 /** After 1. e4 d5 2. exd5, as the API answered it: White has taken a pawn. */
 export const GAME_AFTER_CAPTURE: Game = {
   ...NEW_GAME,
