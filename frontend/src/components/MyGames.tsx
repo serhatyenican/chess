@@ -3,16 +3,18 @@ import { Link } from 'react-router'
 import { ApiError } from '../api/ApiError'
 import type { GameSummary } from '../api/game'
 import { listGames } from '../api/games'
+import { gameLine } from '../chess/gameLines'
 
 type State =
   | { kind: 'loading' }
-  | { kind: 'loaded'; games: GameSummary[] }
+  // `loadedAt` is when the list arrived: the lines show a game's year only if it isn't this one.
+  | { kind: 'loaded'; games: GameSummary[]; loadedAt: Date }
   | { kind: 'failed'; message: string }
 
 /**
  * The logged-in user's games (#208), from `GET /api/games`: ongoing first, then the one that changed last first, as the
- * server sorts them. One line per game, a link to its page. Only the first page for now (20 games); the server also
- * says whether more follow.
+ * server sorts them. One line per game, a link to its page, with ongoing games in bold (#223). Only the first page
+ * for now (20 games); the server also says whether more follow.
  */
 function MyGames() {
   const [state, setState] = useState<State>({ kind: 'loading' })
@@ -23,7 +25,7 @@ function MyGames() {
     let ignore = false
     listGames()
       .then((list) => {
-        if (!ignore) setState({ kind: 'loaded', games: list.games })
+        if (!ignore) setState({ kind: 'loaded', games: list.games, loadedAt: new Date() })
       })
       .catch((e: unknown) => {
         if (!ignore) setState({ kind: 'failed', message: failureMessage(e) })
@@ -53,25 +55,18 @@ function MyGamesContent({ state }: { state: State }) {
       }
       return (
         <ul>
-          {state.games.map((game) => (
-            <li key={game.id}>
-              {/* A real link, so a game can also be opened in a new tab. */}
-              <Link to={`/games/${game.id}`}>
-                {opponentLabel(game)} · {game.status === 'IN_PROGRESS' ? 'In progress' : 'Ended'}
-              </Link>
-            </li>
-          ))}
+          {state.games.map((game) => {
+            const line = gameLine(game, state.loadedAt)
+            return (
+              <li key={game.id}>
+                {/* A real link, so a game can also be opened in a new tab. */}
+                <Link to={`/games/${game.id}`}>{game.status === 'IN_PROGRESS' ? <strong>{line}</strong> : line}</Link>
+              </li>
+            )
+          })}
         </ul>
       )
   }
-}
-
-/** Who the game is against: "Solo", "vs alice", or a friend game that still waits for its second player. */
-function opponentLabel(game: GameSummary): string {
-  if (game.mode === 'SOLO') {
-    return 'Solo'
-  }
-  return game.opponent === null ? 'Waiting for a friend' : `vs ${game.opponent}`
 }
 
 function failureMessage(e: unknown): string {
