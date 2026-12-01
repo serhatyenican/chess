@@ -37,6 +37,11 @@ class FriendGameApiTests {
 
     RestTestClient client;
 
+    /**
+     * The other player of a friend game: one account can't take both seats (ADR 0020).
+     */
+    RestTestClient opponent;
+
     @MockitoBean
     RandomGenerator colorRandom;
 
@@ -47,11 +52,12 @@ class FriendGameApiTests {
     @BeforeEach
     void startAGameWithBothPlayers() {
         client = LoggedInClient.sharedFor(anonymousClient).client();
+        opponent = LoggedInClient.opponentFor(anonymousClient).client();
         given(colorRandom.nextBoolean()).willReturn(true);
         GameResponse started = start();
         id = started.id();
         white = started.playerToken();
-        black = client.post().uri("/api/games/{id}/players", id)
+        black = opponent.post().uri("/api/games/{id}/players", id)
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(GameResponse.class)

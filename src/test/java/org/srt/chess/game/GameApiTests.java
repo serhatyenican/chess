@@ -35,9 +35,13 @@ class GameApiTests {
 
     RestTestClient client;
 
+    String username;
+
     @BeforeEach
     void logIn() {
-        client = LoggedInClient.sharedFor(anonymousClient).client();
+        LoggedInClient user = LoggedInClient.sharedFor(anonymousClient);
+        client = user.client();
+        username = user.username();
     }
 
     @Test
@@ -64,6 +68,8 @@ class GameApiTests {
         assertThat(game.legalMoves()).hasSize(20).contains("e2e4", "g1f3");
         assertThat(game.yourColor()).isNull();
         assertThat(game.playerToken()).isNull();
+        assertThat(game.whitePlayer()).as("the owner plays both sides").isEqualTo(username);
+        assertThat(game.blackPlayer()).isEqualTo(username);
     }
 
     @ParameterizedTest

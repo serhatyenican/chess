@@ -6,7 +6,10 @@ import type { Game } from '../api/game'
 
 const ID = '41052abf-657d-4047-8741-e41cc9c17a9a'
 
-/** A game that has just started. */
+// The players of the friend games below: TEST_USER (renderAt.tsx) plays White against a friend (ADR 0020).
+const FRIEND_PLAYERS = { whitePlayer: 'serhat', blackPlayer: 'friend' }
+
+/** A solo game that has just started; TEST_USER owns it and plays both sides. */
 export const NEW_GAME: Game = {
   id: ID,
   version: 0,
@@ -16,6 +19,8 @@ export const NEW_GAME: Game = {
   status: 'IN_PROGRESS',
   mode: 'SOLO',
   waitingForOpponent: false,
+  whitePlayer: 'serhat',
+  blackPlayer: 'serhat',
   winner: null,
   drawOfferedBy: null,
   timeControl: null,
@@ -33,6 +38,7 @@ export const FRIEND_GAME_WAITING: Game = {
   ...NEW_GAME,
   mode: 'FRIEND',
   waitingForOpponent: true,
+  blackPlayer: null,
   legalMoves: [],
   yourColor: 'WHITE',
 }
@@ -93,11 +99,19 @@ export const GAME_STALEMATE: Game = {
 export const GAME_LEFT: Game = { ...NEW_GAME, version: 1, status: 'LEFT', legalMoves: [] }
 
 /** A friend game whose players agreed to a draw, as someone watching it sees it. */
-export const GAME_DRAW_AGREED: Game = { ...NEW_GAME, version: 4, mode: 'FRIEND', status: 'DRAW_AGREED', legalMoves: [] }
+export const GAME_DRAW_AGREED: Game = {
+  ...NEW_GAME,
+  ...FRIEND_PLAYERS,
+  version: 4,
+  mode: 'FRIEND',
+  status: 'DRAW_AGREED',
+  legalMoves: [],
+}
 
 /** A friend game in which White resigned, so Black won, as someone watching it sees it. */
 export const GAME_RESIGNED: Game = {
   ...NEW_GAME,
+  ...FRIEND_PLAYERS,
   version: 3,
   mode: 'FRIEND',
   status: 'RESIGNED',
@@ -108,6 +122,7 @@ export const GAME_RESIGNED: Game = {
 /** A timed friend game that Black lost on time after 1. e4: Black's clock reached zero, and White wins. */
 export const GAME_TIMEOUT: Game = {
   ...NEW_GAME,
+  ...FRIEND_PLAYERS,
   version: 3,
   fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
   lastMove: 'e2e4',

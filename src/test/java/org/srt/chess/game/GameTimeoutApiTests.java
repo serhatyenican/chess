@@ -63,6 +63,11 @@ class GameTimeoutApiTests {
 
     RestTestClient client;
 
+    /**
+     * The other player of a friend game: one account can't take both seats (ADR 0020).
+     */
+    RestTestClient opponent;
+
     LoggedInClient user;
 
     @Autowired
@@ -87,6 +92,7 @@ class GameTimeoutApiTests {
     void startATimedGameAfterWhitesFirstMove() {
         user = LoggedInClient.sharedFor(anonymousClient);
         client = user.client();
+        opponent = LoggedInClient.opponentFor(anonymousClient).client();
         CLOCK.set(START);
         given(colorRandom.nextBoolean()).willReturn(true);
         GameResponse started = startTimedGame();
@@ -221,7 +227,7 @@ class GameTimeoutApiTests {
     }
 
     private String join(UUID game) {
-        GameResponse joined = client.post().uri("/api/games/{id}/players", game)
+        GameResponse joined = opponent.post().uri("/api/games/{id}/players", game)
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(GameResponse.class)

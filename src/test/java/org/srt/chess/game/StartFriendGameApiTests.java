@@ -38,9 +38,13 @@ class StartFriendGameApiTests {
 
     RestTestClient client;
 
+    String username;
+
     @BeforeEach
     void logIn() {
-        client = LoggedInClient.sharedFor(anonymousClient).client();
+        LoggedInClient user = LoggedInClient.sharedFor(anonymousClient);
+        client = user.client();
+        username = user.username();
     }
 
     @Autowired
@@ -61,6 +65,8 @@ class StartFriendGameApiTests {
         assertThat(game.legalMoves()).as("no moves until both players have joined").isEmpty();
         assertThat(game.yourColor()).isEqualTo(Color.WHITE);
         assertThat(game.playerToken()).matches("[A-Za-z0-9_-]{43}");
+        assertThat(game.whitePlayer()).isEqualTo(username);
+        assertThat(game.blackPlayer()).as("free until someone joins").isNull();
     }
 
     @Test

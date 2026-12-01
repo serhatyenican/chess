@@ -133,11 +133,13 @@ v5 bot (#68), v6 mobile (#71).
   catches our own mistakes; no hardening against exotic input.
 - Tests that need the database use Testcontainers (`@Import(TestcontainersConfiguration.class)`); engine tests are plain JUnit.
 - Web layer tests (`@WebMvcTest`) add `@Import(SecurityConfiguration.class)`; without it they get Spring Security's
-  default setup instead of ours. They log in with `@WithMockUser`, send `.with(csrf())` on changes, and mock
-  `UserDetailsService`, which the security setup needs.
+  default setup instead of ours. They log in with `@WithAuthenticatedUser` (test sources; `@WithMockUser` would hand
+  controllers no `AuthenticatedUser`), send `.with(csrf())` on changes, and mock `UserDetailsService`, which the
+  security setup needs.
 - API tests over real HTTP log in with `LoggedInClient` (test sources): `sharedFor(anonymousClient)` gives the test
-  context's one user, whose client sends the session cookie and CSRF token; `signUp` gives a fresh user, for tests that
-  log out or need two users. The STOMP test client takes its `cookieHeader()` for the handshake.
+  context's one user, whose client sends the session cookie and CSRF token; `opponentFor` a second one, for the other
+  player of a friend game; `signUp` gives a fresh user, for tests that log out or need more users. Unit and repository
+  tests make accounts with `TestUsers.user(name)`; repository tests store them first. The STOMP test client takes its `cookieHeader()` for the handshake.
 - Scheduled jobs (`@Scheduled`) don't run in tests (`chess.scheduling.enabled: false` in
   `src/test/resources/config/application.yaml`); tests call the job's method directly. Tests that depend on time
   replace the `Clock` bean with `MutableClock` via `@TestBean`.

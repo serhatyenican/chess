@@ -3,16 +3,24 @@ package org.srt.chess.game;
 import org.junit.jupiter.api.Test;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Move;
+import org.srt.chess.user.User;
 
 import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.srt.chess.user.TestUsers.user;
 
 /**
  * Ending a game when the running clock reaches zero (ADR 0018). Without a database.
  */
 class GameEndOnTimeTests {
+
+    private final User owner = user("owner");
+
+    private final User whiteUser = user("white");
+
+    private final User blackUser = user("black");
 
     private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
@@ -115,8 +123,8 @@ class GameEndOnTimeTests {
     }
 
     private Game friendGameWithBothPlayers(Game game) {
-        game.addPlayer(Color.WHITE, white.hash());
-        game.addPlayer(Color.BLACK, black.hash());
+        game.addPlayer(whiteUser, Color.WHITE, white.hash());
+        game.addPlayer(blackUser, Color.BLACK, black.hash());
         return game;
     }
 }

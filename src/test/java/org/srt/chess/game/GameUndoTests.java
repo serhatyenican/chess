@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
+import org.srt.chess.user.User;
 
 import java.time.Instant;
 import java.util.List;
@@ -11,11 +12,18 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.srt.chess.user.TestUsers.user;
 
 /**
  * Taking back moves in a solo game (#176). Without a database.
  */
 class GameUndoTests {
+
+    private final User owner = user("owner");
+
+    private final User whiteUser = user("white");
+
+    private final User blackUser = user("black");
 
     private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
@@ -71,15 +79,15 @@ class GameUndoTests {
 
         assertThatThrownBy(() -> game.undo(2)).isInstanceOf(MoveNotFoundException.class);
         assertThatThrownBy(() -> game.undo(0)).isInstanceOf(MoveNotFoundException.class);
-        assertThatThrownBy(() -> Game.start().undo(1)).isInstanceOf(MoveNotFoundException.class);
+        assertThatThrownBy(() -> Game.start(owner).undo(1)).isInstanceOf(MoveNotFoundException.class);
     }
 
     @Test
     void refusesAFriendGame() {
         PlayerToken white = PlayerToken.generate();
         Game game = Game.startFriendGame();
-        game.addPlayer(Color.WHITE, white.hash());
-        game.addPlayer(Color.BLACK, PlayerToken.generate().hash());
+        game.addPlayer(whiteUser, Color.WHITE, white.hash());
+        game.addPlayer(blackUser, Color.BLACK, PlayerToken.generate().hash());
         game.play(Move.of("e2e4"), Optional.of(white), NOW);
 
         assertThatThrownBy(() -> game.undo(1))
@@ -98,8 +106,8 @@ class GameUndoTests {
         assertThat(game.status()).isEqualTo(GameStatus.LEFT);
     }
 
-    private static Game soloGameAfter(String... moves) {
-        Game game = Game.start();
+    private Game soloGameAfter(String... moves) {
+        Game game = Game.start(owner);
         List.of(moves).forEach(move -> game.play(Move.of(move), Optional.empty(), NOW));
         return game;
     }

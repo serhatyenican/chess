@@ -3,18 +3,26 @@ package org.srt.chess.game;
 import org.junit.jupiter.api.Test;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Move;
+import org.srt.chess.user.User;
 
 import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.srt.chess.user.TestUsers.user;
 
 /**
  * Offering, withdrawing, declining and accepting a draw, and how moves and endings answer an open offer (ADR 0017).
  * Without a database.
  */
 class GameDrawOfferTests {
+
+    private final User owner = user("owner");
+
+    private final User whiteUser = user("white");
+
+    private final User blackUser = user("black");
 
     private static final Instant NOW = Instant.parse("2026-12-01T12:00:00Z");
 
@@ -62,7 +70,7 @@ class GameDrawOfferTests {
     @Test
     void rejectsAnOfferWhileWaitingForTheOpponent() {
         Game waiting = Game.startFriendGame();
-        waiting.addPlayer(Color.WHITE, white.hash());
+        waiting.addPlayer(whiteUser, Color.WHITE, white.hash());
 
         assertThatThrownBy(() -> waiting.offerDraw(Optional.of(white))).isInstanceOf(WaitingForOpponentException.class);
         assertThat(waiting.drawOfferedBy()).isEmpty();
@@ -77,7 +85,7 @@ class GameDrawOfferTests {
 
     @Test
     void rejectsAnOfferInASoloGameWhateverTheToken() {
-        Game solo = Game.start();
+        Game solo = Game.start(owner);
 
         assertThatThrownBy(() -> solo.offerDraw(Optional.empty()))
                 .isInstanceOf(DrawOfferException.class)
@@ -160,7 +168,7 @@ class GameDrawOfferTests {
 
     @Test
     void rejectsAcceptingInASoloGame() {
-        Game solo = Game.start();
+        Game solo = Game.start(owner);
 
         assertThatThrownBy(() -> solo.acceptDraw(Optional.empty(), NOW))
                 .isInstanceOf(StatusChangeNotAllowedException.class)
@@ -222,8 +230,8 @@ class GameDrawOfferTests {
 
     private Game friendGameWithBothPlayers() {
         Game friendGame = Game.startFriendGame();
-        friendGame.addPlayer(Color.WHITE, white.hash());
-        friendGame.join(black.hash());
+        friendGame.addPlayer(whiteUser, Color.WHITE, white.hash());
+        friendGame.join(blackUser, black.hash());
         return friendGame;
     }
 }

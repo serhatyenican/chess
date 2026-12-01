@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.srt.chess.user.AuthenticatedUser;
 
 import java.net.URI;
 import java.util.Optional;
@@ -83,10 +85,11 @@ class GameController {
             + "that isn't one of the allowed ones or lacks a field, or a time control on a solo game",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping
-    ResponseEntity<GameResponse> start(@RequestBody(required = false) StartGameRequest request) {
+    ResponseEntity<GameResponse> start(@AuthenticationPrincipal AuthenticatedUser user,
+            @RequestBody(required = false) StartGameRequest request) {
         GameMode mode = Optional.ofNullable(request).map(StartGameRequest::mode).orElse(GameMode.SOLO);
         TimeControl timeControl = Optional.ofNullable(request).map(StartGameRequest::timeControl).orElse(null);
-        GameResponse game = gameService.start(mode, timeControl);
+        GameResponse game = gameService.start(user.id(), mode, timeControl);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(game.id())
@@ -125,13 +128,13 @@ class GameController {
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "A solo game, a game that already has both players or has "
-            + "ended, or another request changed it first", content = @Content(
+            + "ended, the caller's own game, or another request changed it first", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping("/{id}/players")
-    ResponseEntity<GameResponse> join(@PathVariable UUID id) {
+    ResponseEntity<GameResponse> join(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .cacheControl(CacheControl.noStore())
-                .body(gameService.join(id));
+                .body(gameService.join(user.id(), id));
     }
 
     /**

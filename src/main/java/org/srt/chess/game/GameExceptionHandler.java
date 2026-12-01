@@ -36,6 +36,12 @@ class GameExceptionHandler {
      */
     static final String ONE_PLAYER_PER_COLOR = "players_one_per_color";
 
+    /**
+     * The unique constraint on {@code (game_id, user_id)}. Two Joins of the same user racing each other, such as a
+     * double click, may fail on it instead of on the color (ADR 0020).
+     */
+    static final String ONE_SEAT_PER_USER = "players_one_seat_per_user";
+
     private static final String CHANGED_BY_ANOTHER_REQUEST =
             "The game was changed by another request. Load it again and retry.";
 
@@ -110,12 +116,14 @@ class GameExceptionHandler {
     }
 
     /**
-     * Two moves racing each other fail on the unique ply, and two Joins on the unique color. Any other constraint
-     * violation is our own bug, so it is rethrown and stays a 500 instead of looking like a harmless conflict.
+     * Two moves racing each other fail on the unique ply, and two Joins on the unique color or, for the same user, on
+     * the unique seat. Any other constraint violation is our own bug, so it is rethrown and stays a 500 instead of
+     * looking like a harmless conflict.
      */
     @ExceptionHandler
     ProblemDetail constraintViolated(DataIntegrityViolationException exception) {
-        if (!violates(exception, ONE_MOVE_PER_PLY) && !violates(exception, ONE_PLAYER_PER_COLOR)) {
+        if (Stream.of(ONE_MOVE_PER_PLY, ONE_PLAYER_PER_COLOR, ONE_SEAT_PER_USER)
+                .noneMatch(constraint -> violates(exception, constraint))) {
             throw exception;
         }
         return problem(HttpStatus.CONFLICT, "Conflict", CHANGED_BY_ANOTHER_REQUEST);
