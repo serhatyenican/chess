@@ -11,7 +11,7 @@ import { type Init, jsonBody, send } from './http'
 
 // The client for the game endpoints (ADR 0010). Components call these functions and never `fetch` itself; the
 // requests go out through http.ts, which adds the CSRF token.
-// Every function resolves to the game as the server now has it, or rejects with an ApiError. The server knows who is
+// Every function but listGames resolves to the game as the server now has it, or rejects with an ApiError. The server knows who is
 // asking from the login, so `yourColor` and `youPlay` in each answer are about the logged-in user (ADR 0020).
 
 /**
