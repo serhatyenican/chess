@@ -45,6 +45,9 @@ The v1 API:
 | `GET /api/games/{id}` | The game: position, turn, check, status, winner, moves and legal moves. |
 | `POST /api/games/{id}/moves` | Play a move, e.g. `{"move": "e7e8q"}`. |
 | `PATCH /api/games/{id}` | Leave the game: `{"status": "LEFT"}`. |
+| `PATCH /api/games/{id}` | From v2: resign, `{"status": "RESIGNED"}`, or accept a draw, `{"status": "DRAW_AGREED"}` ([ADR 0017](0017-resign-and-draw-offers.md)). |
+| `POST /api/games/{id}/draw-offer` | From v2: offer a draw ([ADR 0017](0017-resign-and-draw-offers.md)). |
+| `DELETE /api/games/{id}/draw-offer` | From v2: withdraw or decline a draw offer ([ADR 0017](0017-resign-and-draw-offers.md)). |
 
 ## Consequences
 - `PATCH` looks like a generic update but carries a business rule: only `IN_PROGRESS` to `LEFT` is allowed, and any
