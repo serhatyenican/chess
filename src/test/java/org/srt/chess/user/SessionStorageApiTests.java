@@ -71,6 +71,32 @@ class SessionStorageApiTests {
     }
 
     /**
+     * A stored login that can't be read any more, for example written by an incompatible older
+     * {@link AuthenticatedUser}, counts as logged out, so the browser can log in again.
+     */
+    @Test
+    void treatsAnUnreadableStoredLoginAsLoggedOut() {
+        LoggedInClient user = LoggedInClient.signUp(anonymousClient);
+
+        jdbcClient.sql("""
+                        UPDATE spring_session_attributes SET attribute_bytes = '\\x00'::bytea
+                        WHERE session_primary_id = (SELECT primary_id FROM spring_session WHERE principal_name = :username)
+                        """)
+                .param("username", user.username())
+                .update();
+
+        user.client().get().uri("/api/session")
+                .exchange()
+                .expectStatus().isUnauthorized();
+        // The browser still sends the broken session's cookie when it logs in again.
+        user.client().post().uri("/api/session")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("username", user.username(), "password", LoggedInClient.PASSWORD))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    /**
      * A restart, as a deploy does it: a second instance of the application, with nothing in memory from the first, on
      * the same database. The cookie from a login at the first still logs the user in at the second, so the stored
      * login, a serialized {@link AuthenticatedUser}, can be read back by an application that didn't write it.
