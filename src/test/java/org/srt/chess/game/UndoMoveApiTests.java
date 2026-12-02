@@ -125,15 +125,8 @@ class UndoMoveApiTests {
 
     @Test
     void refusesAFriendGame() {
-        GameResponse started = client.post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("mode", "FRIEND"))
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
-        assertThat(started).isNotNull();
+        GameResponse started = FriendGames.start(LoggedInClient.sharedFor(anonymousClient),
+                LoggedInClient.opponentFor(anonymousClient));
 
         undo(started.id(), 1)
                 .expectStatus().isEqualTo(409)

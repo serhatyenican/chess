@@ -10,7 +10,6 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -98,15 +97,7 @@ class PresenceApiTests {
         black = LoggedInClient.opponentFor(anonymousClient);
         watcher = LoggedInClient.watcherFor(anonymousClient);
         given(colorRandom.nextBoolean()).willReturn(true);
-        GameResponse started = client.post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"mode\": \"FRIEND\"}")
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
-        id = started.id();
+        id = FriendGames.start(white, black).id();
         presence = watch(open(StompTestClient.connect(port, watcher.cookieHeader(), messagingTemplate, jsonMapper)));
     }
 
@@ -183,14 +174,7 @@ class PresenceApiTests {
     @Test
     void neverShowsAPlayerOnlineInAnotherGame() throws Exception {
         presence.next(Presence.class);
-        UUID otherGame = client.post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"mode\": \"FRIEND\"}")
-                .exchange()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody()
-                .id();
+        UUID otherGame = FriendGames.start(white, black).id();
         StompTestClient tab = open(StompTestClient.connect(port, white.cookieHeader(), messagingTemplate, jsonMapper));
 
         tab.subscribe(GameBroadcaster.topic(otherGame));

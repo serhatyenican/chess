@@ -73,7 +73,7 @@ class GameBroadcastTests {
         client = user.client();
         opponent = LoggedInClient.opponentFor(anonymousClient).client();
         given(colorRandom.nextBoolean()).willReturn(true);
-        started = start();
+        started = FriendGames.start(user, LoggedInClient.opponentFor(anonymousClient));
         watcher = StompTestClient.connect(port, user.cookieHeader(), messagingTemplate, jsonMapper);
         game = watcher.subscribe(GameBroadcaster.topic(started.id()));
     }
@@ -225,17 +225,6 @@ class GameBroadcastTests {
     private RestTestClient.ResponseSpec drawOffer(HttpMethod method, RestTestClient caller) {
         return caller.method(method).uri("/api/games/{id}/draw-offer", started.id())
                 .exchange();
-    }
-
-    private GameResponse start() {
-        return client.post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"mode\": \"FRIEND\"}")
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
     }
 
     private GameResponse join() {

@@ -34,19 +34,22 @@ class ListGamesApiTests {
 
     RestTestClient me;
 
+    LoggedInClient myAccount;
+
     LoggedInClient friend;
 
     @BeforeEach
     void signUp() {
-        me = LoggedInClient.signUp(anonymousClient).client();
+        myAccount = LoggedInClient.signUp(anonymousClient);
+        me = myAccount.client();
         friend = LoggedInClient.signUp(anonymousClient);
     }
 
     @Test
     void listsMyGamesInProgressFirstThenTheOneThatChangedLastFirst() {
         UUID left = start(me, "{}");
-        UUID joined = start(me, "{\"mode\": \"FRIEND\", \"timeControl\": {\"minutes\": 3, \"incrementSeconds\": 2}}");
-        UUID waiting = start(me, "{\"mode\": \"FRIEND\"}");
+        UUID joined = FriendGames.start(myAccount, friend, new TimeControl(3, 2)).id();
+        UUID waiting = FriendGames.start(myAccount, friend).id();
         // Joining changes the game after the waiting one was started, and leaving changes the solo game last.
         friend.client().post().uri("/api/games/{id}/players", joined).exchange().expectStatus().isCreated();
         me.patch().uri("/api/games/{id}", left)
@@ -74,7 +77,7 @@ class ListGamesApiTests {
     void doesNotListTheGamesOfOthers() {
         UUID mine = start(me, "{}");
         start(friend.client(), "{}");
-        UUID watched = start(friend.client(), "{\"mode\": \"FRIEND\"}");
+        UUID watched = FriendGames.start(friend, myAccount).id();
         me.get().uri("/api/games/{id}", watched).exchange().expectStatus().isOk();
 
         assertThat(list(me, "/api/games").games()).extracting(GameSummary::id).containsExactly(mine);

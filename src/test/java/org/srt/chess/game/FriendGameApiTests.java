@@ -53,16 +53,19 @@ class FriendGameApiTests {
 
     UUID id;
 
+    LoggedInClient creator;
+
+    LoggedInClient joiner;
+
     @BeforeEach
     void startAGameWithBothPlayers() {
-        white = LoggedInClient.sharedFor(anonymousClient).client();
-        black = LoggedInClient.opponentFor(anonymousClient).client();
+        creator = LoggedInClient.sharedFor(anonymousClient);
+        joiner = LoggedInClient.opponentFor(anonymousClient);
+        white = creator.client();
+        black = joiner.client();
         watcher = LoggedInClient.watcherFor(anonymousClient).client();
         given(colorRandom.nextBoolean()).willReturn(true);
-        id = start().id();
-        black.post().uri("/api/games/{id}/players", id)
-                .exchange()
-                .expectStatus().isCreated();
+        id = FriendGames.startAndJoin(creator, joiner).id();
     }
 
     @Test
@@ -99,7 +102,7 @@ class FriendGameApiTests {
 
     @Test
     void rejectsAMoveWhileWaitingForTheOpponent() {
-        GameResponse waiting = start();
+        GameResponse waiting = FriendGames.start(creator, joiner);
 
         white.post().uri("/api/games/{id}/moves", waiting.id())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -160,7 +163,7 @@ class FriendGameApiTests {
 
     @Test
     void rejectsResigningWhileWaitingForTheOpponent() {
-        GameResponse waiting = start();
+        GameResponse waiting = FriendGames.start(creator, joiner);
 
         white.patch().uri("/api/games/{id}", waiting.id())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -210,19 +213,6 @@ class FriendGameApiTests {
                 .expectBody()
                 .jsonPath("$.yourColor").isEmpty()
                 .jsonPath("$.youPlay").isEqualTo(true);
-    }
-
-    private GameResponse start() {
-        GameResponse game = white.post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"mode\": \"FRIEND\"}")
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
-        assertThat(game).isNotNull();
-        return game;
     }
 
     private RestTestClient.ResponseSpec move(RestTestClient caller, String move) {

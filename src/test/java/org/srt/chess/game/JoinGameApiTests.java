@@ -49,10 +49,14 @@ class JoinGameApiTests {
 
     String opponentName;
 
+    LoggedInClient creator;
+
+    LoggedInClient joiner;
+
     @BeforeEach
     void logIn() {
-        LoggedInClient creator = LoggedInClient.sharedFor(anonymousClient);
-        LoggedInClient joiner = LoggedInClient.opponentFor(anonymousClient);
+        creator = LoggedInClient.sharedFor(anonymousClient);
+        joiner = LoggedInClient.opponentFor(anonymousClient);
         client = creator.client();
         opponent = joiner.client();
         creatorName = creator.username();
@@ -68,7 +72,7 @@ class JoinGameApiTests {
     @Test
     void makesTheJoinerTheSecondPlayerWithTheFreeColor() {
         given(colorRandom.nextBoolean()).willReturn(true);
-        GameResponse started = start("{\"mode\": \"FRIEND\"}");
+        GameResponse started = startFriendGame();
 
         GameResponse game = opponent.post().uri("/api/games/{id}/players", started.id())
                 .exchange()
@@ -94,7 +98,7 @@ class JoinGameApiTests {
     @Test
     void showsTheGameWithBothPlayersWhenItIsOpenedAgain() {
         given(colorRandom.nextBoolean()).willReturn(true);
-        UUID id = start("{\"mode\": \"FRIEND\"}").id();
+        UUID id = startFriendGame().id();
         join(id).expectStatus().isCreated();
 
         client.get().uri("/api/games/{id}", id)
@@ -112,7 +116,7 @@ class JoinGameApiTests {
     @Test
     void rejectsTheCreatorJoiningTheirOwnGame() {
         given(colorRandom.nextBoolean()).willReturn(true);
-        UUID id = start("{\"mode\": \"FRIEND\"}").id();
+        UUID id = startFriendGame().id();
 
         client.post().uri("/api/games/{id}/players", id)
                 .exchange()
@@ -130,7 +134,7 @@ class JoinGameApiTests {
 
     @Test
     void rejectsAThirdPlayer() {
-        UUID id = start("{\"mode\": \"FRIEND\"}").id();
+        UUID id = startFriendGame().id();
         join(id).expectStatus().isCreated();
 
         expectConflict(id, "Cannot join", "Game " + id + " already has two players");
@@ -145,7 +149,7 @@ class JoinGameApiTests {
 
     @Test
     void rejectsJoiningAGameThatHasEnded() {
-        UUID id = start("{\"mode\": \"FRIEND\"}").id();
+        UUID id = startFriendGame().id();
         client.patch().uri("/api/games/{id}", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\": \"LEFT\"}")
@@ -162,7 +166,7 @@ class JoinGameApiTests {
 
     @Test
     void letsOnlyOneOfTwoJoinsAtTheSameMomentIn() throws Exception {
-        UUID id = start("{\"mode\": \"FRIEND\"}").id();
+        UUID id = startFriendGame().id();
         List<RestTestClient> joiners = List.of(opponent, LoggedInClient.signUp(anonymousClient).client());
         CountDownLatch go = new CountDownLatch(1);
 
@@ -185,6 +189,10 @@ class JoinGameApiTests {
         assertThat(statuses).containsExactlyInAnyOrder(201, 409);
         assertThat(jdbcClient.sql("select count(*) from players where game_id = ?").param(id).query(Long.class)
                 .single()).isEqualTo(2);
+    }
+
+    private GameResponse startFriendGame() {
+        return FriendGames.start(creator, joiner);
     }
 
     private GameResponse start(String body) {

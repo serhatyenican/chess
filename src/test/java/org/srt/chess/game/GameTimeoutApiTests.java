@@ -104,8 +104,7 @@ class GameTimeoutApiTests {
         given(colorRandom.nextBoolean()).willReturn(true);
         white = client;
         black = opponent;
-        id = startTimedGame().id();
-        join(id);
+        id = startTimedGameWithBothPlayers().id();
         move(white, "e2e4").expectStatus().isCreated();
     }
 
@@ -192,8 +191,7 @@ class GameTimeoutApiTests {
     void jobLeavesGamesThatStillHaveTime() {
         // A second game whose clock starts 90 s later, so it is due only at START + 270 s.
         CLOCK.advance(Duration.ofSeconds(90));
-        GameResponse later = startTimedGame();
-        join(later.id());
+        GameResponse later = startTimedGameWithBothPlayers();
         move(later.id(), white, "e2e4").expectStatus().isCreated();
         CLOCK.set(START.plus(BLACKS_TIME));
 
@@ -218,23 +216,11 @@ class GameTimeoutApiTests {
         assertThat(pushed.version()).isEqualTo(get(id).version());
     }
 
-    private GameResponse startTimedGame() {
-        GameResponse game = client.post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"mode\": \"FRIEND\", \"timeControl\": {\"minutes\": 3, \"incrementSeconds\": 2}}")
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
-        assertThat(game).isNotNull();
-        return game;
-    }
-
-    private void join(UUID game) {
-        black.post().uri("/api/games/{id}/players", game)
-                .exchange()
-                .expectStatus().isCreated();
+    /**
+     * Starts a 3+2 game as {@link #white}, and lets {@link #black} join it.
+     */
+    private GameResponse startTimedGameWithBothPlayers() {
+        return FriendGames.startAndJoin(user, LoggedInClient.opponentFor(anonymousClient), new TimeControl(3, 2));
     }
 
     private RestTestClient.ResponseSpec move(RestTestClient caller, String move) {
