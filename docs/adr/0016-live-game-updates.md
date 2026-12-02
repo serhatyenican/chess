@@ -1,6 +1,7 @@
 # 0016. Push live game updates over STOMP
 
-- Status: Accepted
+- Status: Accepted; presence by token replaced by [0020](0020-players-are-accounts.md), watchers removed by
+  [0021](0021-game-invites.md)
 - Date: 2026-11-30
 
 ## Context
