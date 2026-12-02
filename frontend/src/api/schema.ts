@@ -655,7 +655,7 @@ export interface operations {
                     "application/json": components["schemas"]["GameResponse"];
                 };
             };
-            /** @description An unknown mode, another field in the body, a time control that isn't one of the allowed ones or lacks a field, or a time control or an opponent on a solo game */
+            /** @description An unknown mode, another field in the body, a time control that isn't one of the allowed ones or lacks a field, an opponent that can't be a username, or a time control or an opponent on a solo game */
             400: {
                 headers: {
                     [name: string]: unknown;
