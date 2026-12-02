@@ -40,10 +40,18 @@ See `docs/adr/` for the reasoning behind each choice.
 - Players are accounts (ADR 0020, from v4 · M2; replaces the player tokens of ADR 0015): a `players` row is
   (game, color, user). A solo game has one player, its owner, with no color, who moves both sides; a friend game has
   one per color, and one user can't take both seats (joining your own game answers 409). Who may change a game is
-  decided by the logged-in user; a logged-in user who may not gets 403 ("Not a player", "Not your turn"). Every
-  logged-in user with the link who isn't a player watches. `GameResponse` has `yourColor` (null for a watcher and in
+  decided by the logged-in user; a logged-in user who may not gets 403 ("Not a player", "Not your turn"). Until #238
+  every logged-in user with the link who isn't a player watches (ADR 0021 removes watchers). `GameResponse` has `yourColor` (null for a watcher and in
   a solo game), `youPlay` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
   connection. The migration to accounts deleted all games stored before v4.
+- Game invites (ADR 0021, v4 · M4, being built): no friends list. A friend game is started for one opponent,
+  `opponent` (a username) in `POST /api/games`, stored as `games.invited_user_id`; only that user may join (403 "Not
+  invited"). `opponent` is optional until the browser sends it (#211, #227), then required (#237). The invited user
+  finds the waiting game in `GET /api/invites` and joins it, or declines with `PATCH` status `DECLINED`; the creator
+  cancels by leaving (`LEFT`). `GET /api/opponents` lists recent opponents, read from `players`. No push, no
+  notifications, no expiry; anyone may invite anyone. No watchers (#238 REST, #239 STOMP, #240 browser): a game is
+  visible only to its players and, while it waits, the invited user; everyone else gets 403. "Friend game" and
+  `mode: FRIEND` stay in code and API and mean "a game against another person"; the start page says "Invite a player".
 - The server is the authority on chess rules and validates every move.
 - REST endpoints handle the game lifecycle and moves; from v2, WebSockets push moves to the opponent.
 - Live updates (ADR 0016): STOMP at `/api/ws` with the simple broker. After each change commits, the whole game goes to
@@ -80,6 +88,9 @@ See `docs/adr/` for the reasoning behind each choice.
   `TEST_USER` unless they pass `{ loggedIn: null }` or `'ask'`.
 - Tests sit next to the code they test as `*.test.ts(x)`; shared test setup is in `src/test/setup.ts`.
   Import `describe`/`it`/`expect` from `vitest` (no globals).
+- Keep frontend tests light: test what is sent to the API and what the user can do, finding elements by role or
+  label, not layout, CSS or exact wording. The view will be redesigned later on the same API, and these tests should
+  survive that.
 - API types are generated from the backend's OpenAPI spec into `src/api/schema.ts` (committed, never edited by hand);
   `src/api/game.ts` gives them the names the code uses. After changing an API record or its annotations, run
   `npm run api:types` with Spring running, and commit the result together with the backend change.
@@ -108,10 +119,12 @@ Version 3 ([#69 v3 · Timed games](https://github.com/serhatyenican/chess/issues
 a time control; both sides see the clocks count down, and a player whose time runs out loses, even if nobody is online.
 Solo games can take back moves, and the board highlights the last move. Milestones: v3 · M1 Clocks on the server,
 v3 · M2 Clocks in the browser, v3 · M3 Board improvements.
-Version 4 ([#70 v4 · Accounts and friends](https://github.com/serhatyenican/chess/issues/70)): players sign up and log
+Version 4 ([#70 v4 · Accounts and invites](https://github.com/serhatyenican/chess/issues/70)): players sign up and log
 in with a username and password, and nothing works without login. Their seat in a game belongs to their account (player
-tokens and the old games go), the start page lists their games, and they can add friends and invite them to a game.
-Milestones: v4 · M1 Sign up and log in, v4 · M2 Your account is your seat, v4 · M3 My games, v4 · M4 Friends.
+tokens and the old games go), the start page lists their games, and they invite someone to a game by username or from
+the people they played, instead of sharing a link; the invited user joins or declines on the start page. Only a game's
+players see it. Milestones: v4 · M1 Sign up and log in, v4 · M2 Your account is your seat, v4 · M3 My games,
+v4 · M4 Invites.
 Later versions (not detailed yet, each has a version issue that is planned when its turn comes), in build order:
 v5 bot (#68), v6 mobile (#71).
 
