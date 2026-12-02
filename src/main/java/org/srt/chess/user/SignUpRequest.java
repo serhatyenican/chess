@@ -21,7 +21,7 @@ record SignUpRequest(
         @Schema(requiredMode = REQUIRED, pattern = "^[A-Za-z0-9_]{3,20}$", example = "serhat",
                 description = "3–20 letters, digits or _. Shown to others as typed; not case-sensitive, so `Serhat` "
                         + "and `serhat` are the same account")
-        @NotNull @Pattern(regexp = "[A-Za-z0-9_]{3,20}")
+        @NotNull @Pattern(regexp = User.USERNAME_PATTERN)
         String username,
 
         @Schema(requiredMode = REQUIRED, minLength = 8, format = "password",
