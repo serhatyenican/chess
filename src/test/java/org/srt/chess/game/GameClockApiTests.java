@@ -96,11 +96,7 @@ class GameClockApiTests {
         given(colorRandom.nextBoolean()).willReturn(true);
         white = client;
         black = opponent;
-        id = post("/api/games", white,
-                "{\"mode\": \"FRIEND\", \"timeControl\": {\"minutes\": 3, \"incrementSeconds\": 2}}").id();
-        black.post().uri("/api/games/{id}/players", id)
-                .exchange()
-                .expectStatus().isCreated();
+        id = FriendGames.startAndJoin(user, LoggedInClient.opponentFor(anonymousClient), new TimeControl(3, 2)).id();
     }
 
     @AfterEach
@@ -218,10 +214,7 @@ class GameClockApiTests {
     @Test
     void leavesGamesWithoutATimeLimitWithoutClocks() {
         given(colorRandom.nextBoolean()).willReturn(true);
-        GameResponse untimed = post("/api/games", white, "{\"mode\": \"FRIEND\"}");
-        black.post().uri("/api/games/{id}/players", untimed.id())
-                .exchange()
-                .expectStatus().isCreated();
+        GameResponse untimed = FriendGames.startAndJoin(user, LoggedInClient.opponentFor(anonymousClient));
 
         GameResponse moved = white.post().uri("/api/games/{id}/moves", untimed.id())
                 .contentType(MediaType.APPLICATION_JSON)

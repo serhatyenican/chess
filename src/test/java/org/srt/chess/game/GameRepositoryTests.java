@@ -77,7 +77,7 @@ class GameRepositoryTests {
 
     @Test
     void newFriendGameIsInProgressWithoutPlayers() {
-        Game game = Game.startFriendGame();
+        Game game = TestGames.friendGameWithoutPlayers(black);
 
         assertThat(game.id()).isNotNull();
         assertThat(game.status()).isEqualTo(GameStatus.IN_PROGRESS);
@@ -125,9 +125,7 @@ class GameRepositoryTests {
 
     @Test
     void loadsAResignedGameWithItsWinner() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
-        game.addPlayer(black, Color.BLACK);
+        Game game = TestGames.friendGame(white, black);
         game.resign(white.id(), NOW);
         gameRepository.saveAndFlush(game);
         entityManager.clear();
@@ -140,9 +138,7 @@ class GameRepositoryTests {
 
     @Test
     void loadsASavedFriendGameWithItsPlayers() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
-        game.addPlayer(black, Color.BLACK);
+        Game game = TestGames.friendGame(white, black);
         gameRepository.saveAndFlush(game);
         entityManager.clear();
 
@@ -159,8 +155,7 @@ class GameRepositoryTests {
 
     @Test
     void rejectsASecondPlayerOfTheSameColor() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
+        Game game = TestGames.waitingFriendGame(white, Color.WHITE, black);
         gameRepository.saveAndFlush(game);
 
         // The same race as two people pressing "Join" at once: both see the color free, only one may get it.
@@ -172,8 +167,7 @@ class GameRepositoryTests {
 
     @Test
     void rejectsASecondSeatForTheSameUser() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
+        Game game = TestGames.waitingFriendGame(white, Color.WHITE, black);
         gameRepository.saveAndFlush(game);
 
         game.addPlayer(white, Color.BLACK);
@@ -194,7 +188,7 @@ class GameRepositoryTests {
 
     @Test
     void rejectsAPlayerWithoutAUser() {
-        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+        Game game = gameRepository.saveAndFlush(TestGames.friendGameWithoutPlayers(black));
 
         assertThatThrownBy(() -> execute(
                 "insert into players (game_id, color, joined_at) values (?1, 'WHITE', now())", game.id()))
@@ -204,8 +198,7 @@ class GameRepositoryTests {
 
     @Test
     void rejectsAJoinThatAnotherJoinStoredFirst() {
-        Game started = Game.startFriendGame();
-        started.addPlayer(white, Color.WHITE);
+        Game started = TestGames.waitingFriendGame(white, Color.WHITE, black);
         gameRepository.saveAndFlush(started);
         entityManager.clear();
         Game game = gameRepository.findById(started.id()).orElseThrow();
@@ -312,8 +305,7 @@ class GameRepositoryTests {
     }
 
     private Game waitingFriendGame() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
+        Game game = TestGames.waitingFriendGame(white, Color.WHITE, black);
         return gameRepository.saveAndFlush(game);
     }
 
@@ -365,9 +357,7 @@ class GameRepositoryTests {
 
     @Test
     void loadsAnOpenDrawOffer() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
-        game.addPlayer(black, Color.BLACK);
+        Game game = TestGames.friendGame(white, black);
         game.offerDraw(white.id());
         gameRepository.saveAndFlush(game);
         entityManager.clear();
@@ -379,7 +369,7 @@ class GameRepositoryTests {
 
     @Test
     void rejectsAnUnknownDrawOfferColor() {
-        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+        Game game = gameRepository.saveAndFlush(TestGames.friendGameWithoutPlayers(black));
 
         assertThatThrownBy(() -> execute("update games set draw_offered_by = 'GREEN' where id = ?1", game.id()))
                 .isInstanceOf(PersistenceException.class)
@@ -388,7 +378,7 @@ class GameRepositoryTests {
 
     @Test
     void rejectsADrawOfferInAGameThatHasEnded() {
-        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+        Game game = gameRepository.saveAndFlush(TestGames.friendGameWithoutPlayers(black));
 
         assertThatThrownBy(() -> execute(
                 "update games set status = 'LEFT', draw_offered_by = 'WHITE' where id = ?1", game.id()))
@@ -418,7 +408,7 @@ class GameRepositoryTests {
 
     @Test
     void rejectsAPlayerWithAnUnknownColor() {
-        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+        Game game = gameRepository.saveAndFlush(TestGames.friendGameWithoutPlayers(black));
 
         assertThatThrownBy(() -> execute("insert into players (game_id, user_id, color, joined_at) "
                 + "values (?1, ?2, 'GREEN', now())", game.id(), white.id()))
@@ -449,7 +439,7 @@ class GameRepositoryTests {
 
     @Test
     void loadsATimedFriendGameWithFullStoppedClocks() {
-        Game game = gameRepository.saveAndFlush(Game.startFriendGame(new TimeControl(3, 2)));
+        Game game = gameRepository.saveAndFlush(TestGames.friendGameWithoutPlayers(black, new TimeControl(3, 2)));
         entityManager.clear();
 
         GameClock clock = gameRepository.findById(game.id()).orElseThrow().clock().orElseThrow();
@@ -462,9 +452,7 @@ class GameRepositoryTests {
 
     @Test
     void loadsARunningClockWithItsDeadline() {
-        Game game = Game.startFriendGame(new TimeControl(3, 2));
-        game.addPlayer(white, Color.WHITE);
-        game.addPlayer(black, Color.BLACK);
+        Game game = TestGames.friendGame(white, black, new TimeControl(3, 2));
         game.play(Move.of("e2e4"), white.id(), NOW);
         game.play(Move.of("e7e5"), black.id(), NOW.plusSeconds(7));
         gameRepository.saveAndFlush(game);
@@ -482,7 +470,7 @@ class GameRepositoryTests {
 
     @Test
     void loadsAGameWithoutATimeLimitWithoutClocks() {
-        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+        Game game = gameRepository.saveAndFlush(TestGames.friendGameWithoutPlayers(black));
         entityManager.clear();
 
         assertThat(gameRepository.findById(game.id()).orElseThrow().clock()).isEmpty();
@@ -500,7 +488,7 @@ class GameRepositoryTests {
             "turn_started_at = now(), clock_deadline = now(), status = 'LEFT' | games_clock_running_only_in_progress",
     })
     void rejectsInconsistentClocks(String change, String constraint) {
-        Game game = gameRepository.saveAndFlush(Game.startFriendGame(new TimeControl(3, 2)));
+        Game game = gameRepository.saveAndFlush(TestGames.friendGameWithoutPlayers(black, new TimeControl(3, 2)));
 
         assertThatThrownBy(() -> execute("update games set " + change + " where id = ?1", game.id()))
                 .isInstanceOf(PersistenceException.class)
@@ -509,7 +497,7 @@ class GameRepositoryTests {
 
     @Test
     void rejectsARunningClockInAGameWithoutATimeLimit() {
-        Game game = gameRepository.saveAndFlush(Game.startFriendGame());
+        Game game = gameRepository.saveAndFlush(TestGames.friendGameWithoutPlayers(black));
 
         assertThatThrownBy(() -> execute(
                 "update games set turn_started_at = now(), clock_deadline = now() where id = ?1", game.id()))
@@ -519,7 +507,7 @@ class GameRepositoryTests {
 
     @Test
     void acceptsARunningClockInATimedGameInProgress() {
-        Game game = gameRepository.saveAndFlush(Game.startFriendGame(new TimeControl(3, 2)));
+        Game game = gameRepository.saveAndFlush(TestGames.friendGameWithoutPlayers(black, new TimeControl(3, 2)));
 
         execute("update games set turn_started_at = now(), clock_deadline = now() + interval '3 minutes' "
                 + "where id = ?1", game.id());
@@ -545,20 +533,15 @@ class GameRepositoryTests {
      * Returns a 3+2 friend game in which White played 1. e4 at this moment, so Black's clock runs out 180 s later.
      */
     private Game runningTimedGame(Instant whiteMoved) {
-        Game game = Game.startFriendGame(new TimeControl(3, 2));
-        game.addPlayer(white, Color.WHITE);
-        game.addPlayer(black, Color.BLACK);
+        Game game = TestGames.friendGame(white, black, new TimeControl(3, 2));
         game.play(Move.of("e2e4"), white.id(), whiteMoved);
         return game;
     }
 
     @Test
     void summarizesTheGamesOfAUserWithTheirOpponent() {
-        Game timed = Game.startFriendGame(new TimeControl(3, 2));
-        timed.addPlayer(white, Color.WHITE);
-        timed.addPlayer(black, Color.BLACK);
-        Game waiting = Game.startFriendGame();
-        waiting.addPlayer(white, Color.BLACK);
+        Game timed = TestGames.friendGame(white, black, new TimeControl(3, 2));
+        Game waiting = TestGames.waitingFriendGame(white, Color.BLACK, black);
         Game othersSoloGame = Game.start(owner);
         gameRepository.saveAllAndFlush(List.of(timed, waiting, othersSoloGame));
         updatedAt(timed, NOW.minusSeconds(60));
@@ -585,9 +568,7 @@ class GameRepositoryTests {
 
     @Test
     void summarizesAnEndedGameWithItsWinner() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
-        game.addPlayer(black, Color.BLACK);
+        Game game = TestGames.friendGame(white, black);
         game.resign(black.id(), NOW);
         gameRepository.saveAndFlush(game);
 

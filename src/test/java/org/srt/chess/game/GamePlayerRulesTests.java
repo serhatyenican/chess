@@ -62,8 +62,7 @@ class GamePlayerRulesTests {
 
     @Test
     void rejectsAMoveWhileWaitingForTheOpponentEvenOnTheCreatorsTurn() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
+        Game game = TestGames.waitingFriendGame(white, Color.WHITE, black);
 
         assertThatThrownBy(() -> game.play(Move.of("e2e4"), white.id(), NOW))
                 .isInstanceOf(WaitingForOpponentException.class);
@@ -72,8 +71,7 @@ class GamePlayerRulesTests {
 
     @Test
     void saysWaitingRatherThanNotYourTurnToABlackCreator() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(black, Color.BLACK);
+        Game game = TestGames.waitingFriendGame(black, Color.BLACK, white);
 
         assertThatThrownBy(() -> game.play(Move.of("e7e5"), black.id(), NOW))
                 .isInstanceOf(WaitingForOpponentException.class);
@@ -110,8 +108,7 @@ class GamePlayerRulesTests {
 
     @Test
     void letsTheCreatorLeaveWhileWaiting() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
+        Game game = TestGames.waitingFriendGame(white, Color.WHITE, black);
 
         game.leave(white.id());
 
@@ -192,8 +189,7 @@ class GamePlayerRulesTests {
 
     @Test
     void rejectsResigningWhileWaitingForTheOpponent() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
+        Game game = TestGames.waitingFriendGame(white, Color.WHITE, black);
 
         assertThatThrownBy(() -> game.resign(white.id(), NOW)).isInstanceOf(WaitingForOpponentException.class);
         assertUnchanged(game);
@@ -232,10 +228,7 @@ class GamePlayerRulesTests {
     }
 
     private Game friendGameWithBothPlayers() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
-        game.join(black);
-        return game;
+        return TestGames.friendGame(white, black);
     }
 
     private static void assertUnchanged(Game game) {

@@ -1,7 +1,6 @@
 package org.srt.chess.game;
 
 import org.junit.jupiter.api.Test;
-import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
 import org.srt.chess.user.User;
@@ -83,9 +82,7 @@ class GameUndoTests {
 
     @Test
     void refusesAFriendGame() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(white, Color.WHITE);
-        game.addPlayer(black, Color.BLACK);
+        Game game = TestGames.friendGame(white, black);
         game.play(Move.of("e2e4"), white.id(), NOW);
 
         assertThatThrownBy(() -> game.undo(1, white.id()))

@@ -66,7 +66,7 @@ class GameEndOnTimeTests {
 
     @Test
     void neverEndsAGameBeforeWhitesFirstMove() {
-        Game game = friendGameWithBothPlayers(Game.startFriendGame(new TimeControl(3, 2)));
+        Game game = TestGames.friendGame(white, black, new TimeControl(3, 2));
 
         assertThat(game.endOnTime(NOW.plusSeconds(3600))).isFalse();
 
@@ -75,7 +75,7 @@ class GameEndOnTimeTests {
 
     @Test
     void neverEndsAGameWithoutATimeLimit() {
-        Game game = friendGameWithBothPlayers(Game.startFriendGame());
+        Game game = TestGames.friendGame(white, black);
         game.play(Move.of("e2e4"), white.id(), NOW);
 
         assertThat(game.isOutOfTime(NOW.plusSeconds(3600))).isFalse();
@@ -114,14 +114,8 @@ class GameEndOnTimeTests {
     }
 
     private Game timedGameAfterWhitesFirstMove() {
-        Game game = friendGameWithBothPlayers(Game.startFriendGame(new TimeControl(3, 2)));
+        Game game = TestGames.friendGame(white, black, new TimeControl(3, 2));
         game.play(Move.of("e2e4"), white.id(), NOW);
-        return game;
-    }
-
-    private Game friendGameWithBothPlayers(Game game) {
-        game.addPlayer(white, Color.WHITE);
-        game.addPlayer(black, Color.BLACK);
         return game;
     }
 }

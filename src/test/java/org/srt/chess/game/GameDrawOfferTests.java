@@ -65,8 +65,7 @@ class GameDrawOfferTests {
 
     @Test
     void rejectsAnOfferWhileWaitingForTheOpponent() {
-        Game waiting = Game.startFriendGame();
-        waiting.addPlayer(white, Color.WHITE);
+        Game waiting = TestGames.waitingFriendGame(white, Color.WHITE, black);
 
         assertThatThrownBy(() -> waiting.offerDraw(white.id())).isInstanceOf(WaitingForOpponentException.class);
         assertThat(waiting.drawOfferedBy()).isEmpty();
@@ -223,9 +222,6 @@ class GameDrawOfferTests {
     }
 
     private Game friendGameWithBothPlayers() {
-        Game friendGame = Game.startFriendGame();
-        friendGame.addPlayer(white, Color.WHITE);
-        friendGame.join(black);
-        return friendGame;
+        return TestGames.friendGame(white, black);
     }
 }

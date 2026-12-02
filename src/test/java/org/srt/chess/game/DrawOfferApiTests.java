@@ -61,18 +61,21 @@ class DrawOfferApiTests {
      */
     RestTestClient watcher;
 
+    LoggedInClient creator;
+
+    LoggedInClient joiner;
+
     @BeforeEach
     void startAGameWithBothPlayers() {
-        client = LoggedInClient.sharedFor(anonymousClient).client();
-        opponent = LoggedInClient.opponentFor(anonymousClient).client();
+        creator = LoggedInClient.sharedFor(anonymousClient);
+        joiner = LoggedInClient.opponentFor(anonymousClient);
+        client = creator.client();
+        opponent = joiner.client();
         given(colorRandom.nextBoolean()).willReturn(true);
         white = client;
         black = opponent;
         watcher = LoggedInClient.watcherFor(anonymousClient).client();
-        id = startFriendGame().id();
-        black.post().uri("/api/games/{id}/players", id)
-                .exchange()
-                .expectStatus().isCreated();
+        id = FriendGames.startAndJoin(creator, joiner).id();
     }
 
     @Test
@@ -211,7 +214,7 @@ class DrawOfferApiTests {
 
     @Test
     void rejectsAnOfferWhileWaitingForTheOpponent() {
-        GameResponse waiting = startFriendGame();
+        GameResponse waiting = FriendGames.start(creator, joiner);
 
         white.post().uri("/api/games/{id}/draw-offer", waiting.id())
                 .exchange()
@@ -239,19 +242,6 @@ class DrawOfferApiTests {
         white.post().uri("/api/games/{id}/draw-offer", UUID.randomUUID())
                 .exchange()
                 .expectStatus().isNotFound();
-    }
-
-    private GameResponse startFriendGame() {
-        GameResponse game = client.post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"mode\": \"FRIEND\"}")
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
-        assertThat(game).isNotNull();
-        return game;
     }
 
     private RestTestClient.ResponseSpec drawOffer(HttpMethod method, RestTestClient caller) {

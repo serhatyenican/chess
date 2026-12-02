@@ -24,8 +24,7 @@ class GameJoinTests {
     @ParameterizedTest
     @EnumSource(Color.class)
     void givesTheJoinerTheColorTheCreatorLeftFree(Color creatorColor) {
-        Game game = Game.startFriendGame();
-        game.addPlayer(creator, creatorColor);
+        Game game = TestGames.waitingFriendGame(creator, creatorColor, joiner);
 
         Color joinerColor = game.join(joiner);
 
@@ -40,8 +39,7 @@ class GameJoinTests {
 
     @Test
     void leavesTheSecondSeatFreeUntilSomeoneJoins() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(creator, Color.WHITE);
+        Game game = TestGames.waitingFriendGame(creator, Color.WHITE, joiner);
 
         assertThat(game.playerOf(Color.WHITE)).contains(creator);
         assertThat(game.playerOf(Color.BLACK)).isEmpty();
@@ -71,8 +69,7 @@ class GameJoinTests {
 
     @Test
     void rejectsTheCreatorJoiningTheirOwnGame() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(creator, Color.WHITE);
+        Game game = TestGames.waitingFriendGame(creator, Color.WHITE, joiner);
 
         assertThatThrownBy(() -> game.join(creator))
                 .isInstanceOf(JoinNotAllowedException.class)
@@ -83,8 +80,7 @@ class GameJoinTests {
 
     @Test
     void rejectsAThirdPlayer() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(creator, Color.WHITE);
+        Game game = TestGames.waitingFriendGame(creator, Color.WHITE, joiner);
         game.join(joiner);
 
         assertThatThrownBy(() -> game.join(user("third")))
@@ -95,8 +91,7 @@ class GameJoinTests {
 
     @Test
     void rejectsJoiningAGameThatHasEnded() {
-        Game game = Game.startFriendGame();
-        game.addPlayer(creator, Color.WHITE);
+        Game game = TestGames.waitingFriendGame(creator, Color.WHITE, joiner);
         game.leave(creator.id());
 
         assertThatThrownBy(() -> game.join(joiner)).isInstanceOf(GameOverException.class);
