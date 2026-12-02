@@ -16,6 +16,12 @@ import java.util.UUID;
 @Table(name = "users")
 public class User {
 
+    /**
+     * What a username may be: 3–20 letters, digits or {@code _} (ADR 0019). The database checks the same rule
+     * ({@code users_username_rules}); requests that name a user check it with {@code @Pattern}.
+     */
+    public static final String USERNAME_PATTERN = "[A-Za-z0-9_]{3,20}";
+
     @Id
     private UUID id;
 
