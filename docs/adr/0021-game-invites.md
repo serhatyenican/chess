@@ -71,8 +71,8 @@ Whether anyone may still watch a game:
 1. **Every logged-in user with the link watches** (ADR 0020): with open games gone, the link is no longer how anyone
    reaches a game, so watching would only serve someone who got the link passed on, a use nobody asked for. It still
    costs a watcher view in the browser and a case in every rule.
-2. **Only a game's players see it**, and the invited user while it waits. Everyone else gets 403. Watching can come
-   back later as its own feature, with its own way to find games to watch.
+2. **Only a game's players see it**, and its invited user. Everyone else gets 403. Watching can come back later as its
+   own feature, with its own way to find games to watch.
 
 ## Decision
 **No friends list.** Anyone may invite anyone by username; the start page also offers recent opponents. There is
@@ -95,9 +95,11 @@ check constraint); only the invited user may decline (403 otherwise), and only w
 started). **Cancelling** is the creator leaving the waiting game (`PATCH` status `LEFT`), as today. Either way the game
 has ended, is pushed like any change, and can't be joined.
 
-**No watchers.** A game is visible only to its players, and to the invited user while it waits: `GET
+**No watchers.** A game is visible only to its players and to its invited user, whatever its status: `GET
 /api/games/{id}` answers everyone else 403 "Not a player", and so does subscribing to its STOMP topics (an `ERROR`
-frame). This replaces "every logged-in user who isn't a player watches" in ADR 0020 and the watchers of ADR 0016.
+frame). The invited user keeps seeing a game they declined, or whose invite was cancelled: their browser reads the game
+again with `GET` after each change (ADR 0016), so "only while it waits" would answer their own decline with 403, and
+nobody else would gain anything from it. This replaces "every logged-in user who isn't a player watches" in ADR 0020 and the watchers of ADR 0016.
 The pushed game stays as it is, built as nobody's view (`yourColor` null, `youPlay` false): each browser still reads
 its own view with `GET`.
 

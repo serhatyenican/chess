@@ -50,7 +50,7 @@ See `docs/adr/` for the reasoning behind each choice.
   finds the waiting game in `GET /api/invites` and joins it, or declines with `PATCH` status `DECLINED`; the creator
   cancels by leaving (`LEFT`). `GET /api/opponents` lists recent opponents, read from `players`. No push, no
   notifications, no expiry; anyone may invite anyone. No watchers (#238 REST, #239 STOMP, #240 browser): a game is
-  visible only to its players and, while it waits, the invited user; everyone else gets 403. "Friend game" and
+  visible only to its players and its invited user (whatever its status); everyone else gets 403. "Friend game" and
   `mode: FRIEND` stay in code and API and mean "a game against another person"; the start page says "Invite a player".
 - The server is the authority on chess rules and validates every move.
 - REST endpoints handle the game lifecycle and moves; from v2, WebSockets push moves to the opponent.
