@@ -65,6 +65,11 @@ public record GameResponse(
                 + "free")
         String blackPlayer,
 
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The username of the user this friend game "
+                + "is meant for, the only one who may join it; it stays set after they have joined. Null in a solo "
+                + "game, and in a friend game that anyone with the link may join")
+        String invitedUser,
+
         @Schema(requiredMode = REQUIRED, nullable = true, description = "The winner of a checkmate, a "
                 + "resignation or a timeout (the other side ran out of time), otherwise null")
         Color winner,
@@ -144,6 +149,7 @@ public record GameResponse(
                 game.waitingForOpponent(),
                 game.playerOf(Color.WHITE).map(User::username).orElse(null),
                 game.playerOf(Color.BLACK).map(User::username).orElse(null),
+                game.invitedUser().map(User::username).orElse(null),
                 game.winner().orElse(null),
                 game.drawOfferedBy().orElse(null),
                 clock.map(GameClock::timeControl).orElse(null),

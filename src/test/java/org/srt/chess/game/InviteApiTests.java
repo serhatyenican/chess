@@ -1,0 +1,148 @@
+package org.srt.chess.game;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.srt.chess.LoggedInClient;
+import org.srt.chess.TestcontainersConfiguration;
+import org.srt.chess.engine.Color;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.random.RandomGenerator;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
+import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
+
+/**
+ * Starts a friend game for one opponent and joins it, over real HTTP (#211, ADR 0021).
+ * <p>
+ * These tests send {@code opponent} themselves: until every friend game needs one (#237), {@link FriendGames} starts
+ * games that anyone with the link may join.
+ */
+@SpringBootTest(webEnvironment = RANDOM_PORT)
+@AutoConfigureRestTestClient
+@Import(TestcontainersConfiguration.class)
+class InviteApiTests {
+
+    @Autowired
+    RestTestClient anonymousClient;
+
+    @MockitoBean
+    RandomGenerator colorRandom;
+
+    LoggedInClient creator;
+
+    LoggedInClient invited;
+
+    /**
+     * Logged in, but not the invited user.
+     */
+    LoggedInClient stranger;
+
+    @BeforeEach
+    void logIn() {
+        creator = LoggedInClient.sharedFor(anonymousClient);
+        invited = LoggedInClient.opponentFor(anonymousClient);
+        stranger = LoggedInClient.watcherFor(anonymousClient);
+        given(colorRandom.nextBoolean()).willReturn(true);
+    }
+
+    @Test
+    void startsAFriendGameForTheOpponent() {
+        GameResponse game = start(Map.of("mode", "FRIEND", "opponent", invited.username()));
+
+        assertThat(game.invitedUser()).isEqualTo(invited.username());
+        assertThat(game.waitingForOpponent()).isTrue();
+        assertThat(game.whitePlayer()).isEqualTo(creator.username());
+        assertThat(game.blackPlayer()).as("free until the invited user joins").isNull();
+    }
+
+    @Test
+    void findsTheOpponentInAnyLetterCaseAndAnswersWithTheirOwnSpelling() {
+        GameResponse game = start(Map.of("mode", "FRIEND", "opponent", invited.username().toUpperCase()));
+
+        assertThat(game.invitedUser()).isEqualTo(invited.username());
+    }
+
+    @Test
+    void letsTheInvitedUserJoin() {
+        UUID id = start(Map.of("mode", "FRIEND", "opponent", invited.username())).id();
+
+        GameResponse joined = FriendGames.join(invited, id);
+
+        assertThat(joined.yourColor()).isEqualTo(Color.BLACK);
+        assertThat(joined.blackPlayer()).isEqualTo(invited.username());
+        assertThat(joined.invitedUser()).as("still says whom the game was meant for").isEqualTo(invited.username());
+    }
+
+    @Test
+    void refusesAJoinBySomeoneWhoIsNotInvited() {
+        UUID id = start(Map.of("mode", "FRIEND", "opponent", invited.username())).id();
+
+        stranger.client().post().uri("/api/games/{id}/players", id)
+                .exchange()
+                .expectStatus().isForbidden()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody()
+                .jsonPath("$.title").isEqualTo("Not invited")
+                .jsonPath("$.detail").isEqualTo("Only the invited user may join game " + id);
+        FriendGames.join(invited, id);
+    }
+
+    @Test
+    void rejectsAnUnknownOpponent() {
+        rejects(Map.of("mode", "FRIEND", "opponent", "nobody_" + UUID.randomUUID().toString().substring(0, 8)), 422)
+                .jsonPath("$.title").isEqualTo("Unknown opponent");
+    }
+
+    @Test
+    void rejectsTheCreatorAsOpponentInAnyLetterCase() {
+        rejects(Map.of("mode", "FRIEND", "opponent", creator.username().toUpperCase()), 422)
+                .jsonPath("$.title").isEqualTo("Cannot invite yourself");
+    }
+
+    @Test
+    void rejectsAnOpponentInASoloGame() {
+        rejects(Map.of("mode", "SOLO", "opponent", invited.username()), 400)
+                .jsonPath("$.title").isEqualTo("Invalid opponent");
+    }
+
+    @Test
+    void letsAnyoneJoinAFriendGameWithoutAnOpponent() {
+        GameResponse game = start(Map.of("mode", "FRIEND"));
+
+        assertThat(game.invitedUser()).isNull();
+        assertThat(FriendGames.join(stranger, game.id()).yourColor()).isEqualTo(Color.BLACK);
+    }
+
+    private GameResponse start(Map<String, String> body) {
+        GameResponse game = creator.client().post().uri("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody(GameResponse.class)
+                .returnResult()
+                .getResponseBody();
+        assertThat(game).isNotNull();
+        return game;
+    }
+
+    private RestTestClient.BodyContentSpec rejects(Map<String, String> body, int status) {
+        return creator.client().post().uri("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .exchange()
+                .expectStatus().isEqualTo(status)
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody();
+    }
+}

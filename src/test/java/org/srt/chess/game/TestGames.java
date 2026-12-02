@@ -37,6 +37,16 @@ final class TestGames {
     }
 
     /**
+     * Returns a friend game without a time limit that only the invited user may join (ADR 0021), in which the creator
+     * has taken a seat. Once every friend game names its opponent (#237), {@link #waitingFriendGame} does the same.
+     */
+    static Game invitingFriendGame(User creator, Color creatorColor, User invitedUser) {
+        Game game = Game.startFriendGame(invitedUser);
+        game.addPlayer(creator, creatorColor);
+        return game;
+    }
+
+    /**
      * Returns a friend game without a time limit with both seats taken, started by White.
      */
     static Game friendGame(User white, User black) {
@@ -68,6 +78,7 @@ final class TestGames {
      * @param opponent the user the game is meant for
      */
     static Game friendGameWithoutPlayers(User opponent, TimeControl timeControl) {
-        return timeControl == null ? Game.startFriendGame() : Game.startFriendGame(timeControl);
+        // Open games for now: the opponent becomes the invited user once every friend game needs one (#237).
+        return timeControl == null ? Game.startFriendGame(null) : Game.startFriendGame(timeControl, null);
     }
 }

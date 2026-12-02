@@ -66,24 +66,29 @@ class GameController {
      * The body is optional, so the v1 frontend, which sends none, still starts a solo game, owned by the caller. For
      * {@code {"mode": "FRIEND"}} the caller becomes its first player, and the answer carries their color. A friend
      * game may have a time control, e.g. {@code {"mode": "FRIEND", "timeControl": {"minutes": 3,
-     * "incrementSeconds": 2}}} (ADR 0018).
+     * "incrementSeconds": 2}}} (ADR 0018), and an opponent, e.g. {@code {"mode": "FRIEND", "opponent": "anna"}}, the
+     * only user who may join it (ADR 0021).
      */
     @Operation(summary = "Start a game", description = "Without a body, starts a solo game. With "
             + "`{\"mode\": \"FRIEND\"}`, the caller becomes the first player and gets `yourColor`. "
-            + "A friend game may have a `timeControl`; without one it has no time limit.")
+            + "A friend game may have a `timeControl`; without one it has no time limit. A friend game may name its "
+            + "`opponent`, the only user who may join it; without one anyone with the link may join.")
     @ApiResponse(responseCode = "201", description = "The new game",
             headers = @Header(name = "Location", description = "The game's URL",
                     schema = @Schema(type = "string", format = "uri")),
             content = @Content(schema = @Schema(implementation = GameResponse.class)))
     @ApiResponse(responseCode = "400", description = "An unknown mode, another field in the body, a time control "
-            + "that isn't one of the allowed ones or lacks a field, or a time control on a solo game",
+            + "that isn't one of the allowed ones or lacks a field, or a time control or an opponent on a solo game",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "422", description = "No user has the opponent's username, or it is the caller's own",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping
     ResponseEntity<GameResponse> start(@AuthenticationPrincipal AuthenticatedUser user,
             @RequestBody(required = false) StartGameRequest request) {
         GameMode mode = Optional.ofNullable(request).map(StartGameRequest::mode).orElse(GameMode.SOLO);
         TimeControl timeControl = Optional.ofNullable(request).map(StartGameRequest::timeControl).orElse(null);
-        GameResponse game = gameService.start(user.id(), mode, timeControl);
+        String opponent = Optional.ofNullable(request).map(StartGameRequest::opponent).orElse(null);
+        GameResponse game = gameService.start(user.id(), mode, timeControl, opponent);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(game.id())
@@ -133,10 +138,13 @@ class GameController {
      * the new player's color. A player gets no URL of its own, so there is no {@code Location} header.
      */
     @Operation(summary = "Join a friend game", description = "Makes the caller the second player. The answer carries "
-            + "their `yourColor`. The creator can't join their own game.")
+            + "their `yourColor`. The creator can't join their own game, and a game with an invited user only that "
+            + "user may join.")
     @ApiResponse(responseCode = "201", description = "The game, now with both players",
             content = @Content(schema = @Schema(implementation = GameResponse.class)))
     @ApiResponse(responseCode = "400", description = "The id is not a UUID", content = @Content(
+            mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "The game is meant for another user", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))

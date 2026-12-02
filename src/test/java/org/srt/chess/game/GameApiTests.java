@@ -90,7 +90,7 @@ class GameApiTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"mode\": \"BOT\"}", "{\"opponent\": \"FRIEND\"}"})
+    @ValueSource(strings = {"{\"mode\": \"BOT\"}", "{\"color\": \"WHITE\"}"})
     void rejectsAnUnknownModeOrField(String body) {
         client.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)

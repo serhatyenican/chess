@@ -27,6 +27,7 @@ export const NEW_GAME: Game = {
   waitingForOpponent: false,
   whitePlayer: 'serhat',
   blackPlayer: 'serhat',
+  invitedUser: null,
   winner: null,
   drawOfferedBy: null,
   timeControl: null,
@@ -45,6 +46,7 @@ export const FRIEND_GAME_WAITING: Game = {
   mode: 'FRIEND',
   waitingForOpponent: true,
   blackPlayer: null,
+  invitedUser: null,
   legalMoves: [],
   yourColor: 'WHITE',
 }
