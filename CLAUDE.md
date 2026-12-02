@@ -45,8 +45,8 @@ See `docs/adr/` for the reasoning behind each choice.
   a solo game), `youPlay` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
   connection. The migration to accounts deleted all games stored before v4.
 - Game invites (ADR 0021, v4 · M4, being built): no friends list. A friend game is started for one opponent,
-  `opponent` (a username) in `POST /api/games`, stored as `games.invited_user_id`; only that user may join (403 "Not
-  invited"). `opponent` is optional until the browser sends it (#211, #227), then required (#237). The invited user
+  `opponent` (a username, any letter case) in `POST /api/games`, stored as `games.invited_user_id` and shown as
+  `GameResponse.invitedUser`; only that user may join (403 "Not invited"); an unknown user or yourself is 422. `opponent` is optional until the browser sends it (#211, #227), then required (#237). The invited user
   finds the waiting game in `GET /api/invites` and joins it, or declines with `PATCH` status `DECLINED`; the creator
   cancels by leaving (`LEFT`). `GET /api/opponents` lists recent opponents, read from `players`. No push, no
   notifications, no expiry; anyone may invite anyone. No watchers (#238 REST, #239 STOMP, #240 browser): a game is

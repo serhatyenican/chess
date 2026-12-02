@@ -5,7 +5,10 @@ import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
@@ -79,6 +82,11 @@ public class Game {
     @OneToMany(mappedBy = "game", cascade = CascadeType.ALL)
     private List<Player> players = new ArrayList<>();
 
+    // The only user who may join this friend game (ADR 0021); null in a solo game and in an open friend game.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "invited_user_id")
+    private User invitedUser;
+
     protected Game() {
         // for JPA
     }
@@ -101,18 +109,25 @@ public class Game {
 
     /**
      * Returns a new, not yet saved friend game in the starting position, still without players.
+     *
+     * @param invitedUser the only user who may join it (ADR 0021), or {@code null} for a game anyone with the link may
+     *                    join, until every friend game names its opponent (#237)
      */
-    public static Game startFriendGame() {
-        return new Game(UUID.randomUUID(), GameMode.FRIEND, Fen.STARTING_POSITION);
+    public static Game startFriendGame(User invitedUser) {
+        Game game = new Game(UUID.randomUUID(), GameMode.FRIEND, Fen.STARTING_POSITION);
+        game.invitedUser = invitedUser;
+        return game;
     }
 
     /**
      * Returns a new, not yet saved friend game with this time control, still without players. Both sides start with
      * the full time, and no clock runs until White's first move (ADR 0018). The time control is not checked here;
      * the service only passes allowed ones.
+     *
+     * @param invitedUser the only user who may join it, or {@code null} (see {@link #startFriendGame(User)})
      */
-    public static Game startFriendGame(TimeControl timeControl) {
-        Game game = startFriendGame();
+    public static Game startFriendGame(TimeControl timeControl, User invitedUser) {
+        Game game = startFriendGame(invitedUser);
         game.clock = GameClock.start(timeControl);
         return game;
     }
@@ -427,6 +442,7 @@ public class Game {
      * @throws JoinNotAllowedException if this is a solo game, it already has both players, or the user is its first
      *                                 player: one account can't take both seats (ADR 0020)
      * @throws GameOverException       if the game has ended
+     * @throws NotInvitedException     if the game is meant for another user (ADR 0021)
      */
     Color join(User user) {
         if (mode != GameMode.FRIEND) {
@@ -442,6 +458,9 @@ public class Game {
         Player first = players.getFirst();
         if (first.user().id().equals(user.id())) {
             throw JoinNotAllowedException.ownGame(id);
+        }
+        if (invitedUser != null && !invitedUser.id().equals(user.id())) {
+            throw new NotInvitedException(id);
         }
         Color color = first.color().opposite();
         addPlayer(user, color);
@@ -475,6 +494,14 @@ public class Game {
 
     public UUID id() {
         return id;
+    }
+
+    /**
+     * Returns the user this friend game is meant for, the only one who may join it (ADR 0021). Empty for a solo game,
+     * and for a friend game that anyone with the link may join. It stays set after they have joined.
+     */
+    public Optional<User> invitedUser() {
+        return Optional.ofNullable(invitedUser);
     }
 
     /**

@@ -38,6 +38,30 @@ class GameJoinTests {
     }
 
     @Test
+    void letsTheInvitedUserJoin() {
+        Game game = TestGames.invitingFriendGame(creator, Color.WHITE, joiner);
+
+        assertThat(game.join(joiner)).isEqualTo(Color.BLACK);
+        assertThat(game.invitedUser()).as("still says whom the game was meant for").contains(joiner);
+    }
+
+    @Test
+    void rejectsAJoinBySomeoneWhoIsNotInvited() {
+        Game game = TestGames.invitingFriendGame(creator, Color.WHITE, joiner);
+
+        assertThatThrownBy(() -> game.join(user("stranger"))).isInstanceOf(NotInvitedException.class);
+        assertThat(game.waitingForOpponent()).isTrue();
+    }
+
+    @Test
+    void letsAnyoneJoinAGameWithoutAnInvitedUser() {
+        Game game = TestGames.waitingFriendGame(creator, Color.WHITE, joiner);
+
+        assertThat(game.invitedUser()).isEmpty();
+        assertThat(game.join(user("anyone"))).isEqualTo(Color.BLACK);
+    }
+
+    @Test
     void leavesTheSecondSeatFreeUntilSomeoneJoins() {
         Game game = TestGames.waitingFriendGame(creator, Color.WHITE, joiner);
 

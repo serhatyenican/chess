@@ -156,6 +156,19 @@ class GameRepositoryTests {
     }
 
     @Test
+    void loadsTheInvitedUserOfAFriendGame() {
+        gameRepository.saveAndFlush(TestGames.invitingFriendGame(white, Color.WHITE, black));
+        Game open = gameRepository.saveAndFlush(TestGames.waitingFriendGame(white, Color.WHITE, black));
+        entityManager.clear();
+
+        Game invited = gameRepository.findAll().stream()
+                .filter(game -> game.invitedUser().isPresent())
+                .findFirst().orElseThrow();
+        assertThat(invited.invitedUser()).map(User::username).contains("black");
+        assertThat(gameRepository.findById(open.id()).orElseThrow().invitedUser()).isEmpty();
+    }
+
+    @Test
     void rejectsASecondPlayerOfTheSameColor() {
         Game game = TestGames.waitingFriendGame(white, Color.WHITE, black);
         gameRepository.saveAndFlush(game);

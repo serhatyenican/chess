@@ -58,24 +58,27 @@ class GameExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, "Invalid move", exception.getMessage());
     }
 
-    @ExceptionHandler
-    ProblemDetail invalidTimeControl(InvalidTimeControlException exception) {
+    @ExceptionHandler({InvalidTimeControlException.class, SoloGameOpponentException.class})
+    ProblemDetail badStartRequest(TitledException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception.title(), exception.getMessage());
     }
 
     /**
-     * A well-formed request that the rules don't allow: an illegal move, or a status change they don't allow.
+     * A well-formed request that the rules don't allow: an illegal move, a status change they don't allow, or an
+     * opponent who can't play the game.
      */
-    @ExceptionHandler({IllegalMoveException.class, StatusChangeNotAllowedException.class})
+    @ExceptionHandler({IllegalMoveException.class, StatusChangeNotAllowedException.class,
+            InvalidOpponentException.class})
     ProblemDetail unprocessable(TitledException exception) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, exception.title(), exception.getMessage());
     }
 
     /**
-     * A logged-in user who may not make this change: not a player of the game at all, or a player of a friend game
-     * whose turn it isn't. The login is known, so it is 403, not 401, which means "not logged in" (ADR 0020).
+     * A logged-in user who may not make this change: not a player of the game at all, a player of a friend game
+     * whose turn it isn't, or someone joining a game meant for another user. The login is known, so it is 403, not
+     * 401, which means "not logged in" (ADR 0020).
      */
-    @ExceptionHandler({NotAPlayerException.class, NotYourTurnException.class})
+    @ExceptionHandler({NotAPlayerException.class, NotYourTurnException.class, NotInvitedException.class})
     ProblemDetail forbidden(TitledException exception) {
         return problem(HttpStatus.FORBIDDEN, exception.title(), exception.getMessage());
     }

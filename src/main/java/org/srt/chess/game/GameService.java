@@ -73,31 +73,54 @@ class GameService {
      *
      * @param userId      the logged-in user who starts the game
      * @param timeControl the time control of a friend game, or {@code null} for no time limit
+     * @param opponent    the username of the user a friend game is meant for, in any letter case, or {@code null} for
+     *                    a game anyone with the link may join (ADR 0021)
      * @throws InvalidTimeControlException if the time control is not one of the allowed ones, or the game is solo
+     * @throws SoloGameOpponentException   if a solo game is given an opponent
+     * @throws InvalidOpponentException    if no user has the opponent's username, or it is the caller's own
      */
-    GameResponse start(UUID userId, GameMode mode, TimeControl timeControl) {
+    GameResponse start(UUID userId, GameMode mode, TimeControl timeControl, String opponent) {
         User user = user(userId);
         return switch (mode) {
-            case SOLO -> startSoloGame(user, timeControl);
-            case FRIEND -> startFriendGame(user, timeControl);
+            case SOLO -> startSoloGame(user, timeControl, opponent);
+            case FRIEND -> startFriendGame(user, timeControl, opponent);
         };
     }
 
-    private GameResponse startSoloGame(User owner, TimeControl timeControl) {
+    private GameResponse startSoloGame(User owner, TimeControl timeControl, String opponent) {
         if (timeControl != null) {
             throw InvalidTimeControlException.soloGame();
+        }
+        if (opponent != null) {
+            throw new SoloGameOpponentException();
         }
         return GameResponse.forCaller(gameRepository.save(Game.start(owner)), owner.id(), now());
     }
 
-    private GameResponse startFriendGame(User creator, TimeControl timeControl) {
+    private GameResponse startFriendGame(User creator, TimeControl timeControl, String opponent) {
         if (timeControl != null && !timeControl.isAllowed()) {
             throw InvalidTimeControlException.notAllowed(timeControl);
         }
+        User invitedUser = opponent == null ? null : invitedUser(creator, opponent);
         Color color = colorRandom.nextBoolean() ? Color.WHITE : Color.BLACK;
-        Game game = timeControl == null ? Game.startFriendGame() : Game.startFriendGame(timeControl);
+        Game game = timeControl == null
+                ? Game.startFriendGame(invitedUser)
+                : Game.startFriendGame(timeControl, invitedUser);
         game.addPlayer(creator, color);
         return GameResponse.forCaller(gameRepository.save(game), creator.id(), now());
+    }
+
+    /**
+     * Returns the user with this username, in any letter case, whom the creator may invite: anyone but themselves.
+     * They are compared by id, so writing one's own name in another letter case doesn't get around it.
+     */
+    private User invitedUser(User creator, String opponent) {
+        User invitedUser = userRepository.findByUsernameInAnyCase(opponent)
+                .orElseThrow(() -> InvalidOpponentException.unknown(opponent));
+        if (invitedUser.id().equals(creator.id())) {
+            throw InvalidOpponentException.yourself();
+        }
+        return invitedUser;
     }
 
     /**

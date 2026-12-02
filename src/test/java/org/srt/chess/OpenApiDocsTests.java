@@ -72,13 +72,14 @@ class OpenApiDocsTests {
                 .jsonPath("$.components.schemas.GameResponse.required").value((List<String> required) ->
                         assertThat(required).containsExactlyInAnyOrder(
                                 "id", "version", "fen", "sideToMove", "check", "status", "mode", "waitingForOpponent",
-                                "whitePlayer", "blackPlayer", "winner", "drawOfferedBy", "timeControl", "whiteTimeLeftMs",
-                                "blackTimeLeftMs", "runningClock", "lastMove", "legalMoves", "yourColor", "youPlay"));
+                                "whitePlayer", "blackPlayer", "invitedUser", "winner", "drawOfferedBy", "timeControl",
+                                "whiteTimeLeftMs", "blackTimeLeftMs", "runningClock", "lastMove", "legalMoves",
+                                "yourColor", "youPlay"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"whitePlayer", "blackPlayer", "winner", "drawOfferedBy", "runningClock", "lastMove",
-            "yourColor"})
+    @ValueSource(strings = {"whitePlayer", "blackPlayer", "invitedUser", "winner", "drawOfferedBy", "runningClock",
+            "lastMove", "yourColor"})
     void marksTheFieldsOfTheGameThatCanBeNullAsNullable(String field) {
         client.get().uri("/v3/api-docs")
                 .exchange()
