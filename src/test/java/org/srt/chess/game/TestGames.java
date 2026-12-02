@@ -41,7 +41,17 @@ final class TestGames {
      * has taken a seat. Once every friend game names its opponent (#237), {@link #waitingFriendGame} does the same.
      */
     static Game invitingFriendGame(User creator, Color creatorColor, User invitedUser) {
-        Game game = Game.startFriendGame(invitedUser);
+        return invitingFriendGame(creator, creatorColor, invitedUser, null);
+    }
+
+    /**
+     * Returns a friend game with this time control (or none if {@code null}) that only the invited user may join, in
+     * which the creator has taken a seat.
+     */
+    static Game invitingFriendGame(User creator, Color creatorColor, User invitedUser, TimeControl timeControl) {
+        Game game = timeControl == null
+                ? Game.startFriendGame(invitedUser)
+                : Game.startFriendGame(timeControl, invitedUser);
         game.addPlayer(creator, creatorColor);
         return game;
     }

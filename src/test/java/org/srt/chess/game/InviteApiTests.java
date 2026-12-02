@@ -15,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
@@ -24,7 +25,7 @@ import static org.mockito.BDDMockito.given;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 /**
- * Starts a friend game for one opponent and joins it, over real HTTP (#211, ADR 0021).
+ * Starts a friend game for one opponent, lists it as an invite and joins it, over real HTTP (#211, #225, ADR 0021).
  * <p>
  * These tests send {@code opponent} themselves: until every friend game needs one (#237), {@link FriendGames} starts
  * games that anyone with the link may join.
@@ -129,6 +130,43 @@ class InviteApiTests {
 
         assertThat(game.invitedUser()).isNull();
         assertThat(FriendGames.join(stranger, game.id()).yourColor()).isEqualTo(Color.BLACK);
+    }
+
+    @Test
+    void listsTheInviteForTheInvitedUserUntilTheyJoin() {
+        UUID id = start(Map.of("mode", "FRIEND", "opponent", invited.username())).id();
+
+        assertThat(invites(invited)).filteredOn(invite -> invite.gameId().equals(id))
+                .singleElement()
+                .satisfies(invite -> {
+                    assertThat(invite.invitedBy()).isEqualTo(creator.username());
+                    assertThat(invite.timeControl()).isNull();
+                    assertThat(invite.invitedAt()).isNotNull();
+                });
+        assertThat(invites(creator)).as("the creator isn't invited to their own game")
+                .extracting(Invite::gameId).doesNotContain(id);
+
+        FriendGames.join(invited, id);
+
+        assertThat(invites(invited)).extracting(Invite::gameId).doesNotContain(id);
+    }
+
+    @Test
+    void listingInvitesNeedsLogin() {
+        anonymousClient.get().uri("/api/invites")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    private static List<Invite> invites(LoggedInClient user) {
+        InviteListResponse response = user.client().get().uri("/api/invites")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(InviteListResponse.class)
+                .returnResult()
+                .getResponseBody();
+        assertThat(response).isNotNull();
+        return response.invites();
     }
 
     private GameResponse start(Map<String, String> body) {
