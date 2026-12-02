@@ -1,5 +1,6 @@
 package org.srt.chess.game;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -42,4 +43,25 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
                     g.updatedAt desc, g.id
             """)
     Slice<GameSummary> findSummaries(UUID userId, Pageable pageable);
+
+    /**
+     * Returns the usernames of the users this user played a friend game with (#210, ADR 0021), each once, the one whose
+     * last shared game changed last first. Ties go by username, so the order is always the same.
+     * <p>
+     * Read from the seats, no list of its own: {@code me} is the user's seat, {@code other} the other seat of the same
+     * game. The inner join on {@code other} leaves out solo games, which have one seat, and friend games still waiting
+     * for their second player. "Last" is the game's {@code updatedAt}, the same moment "My games" sorts by, so whoever
+     * you just finished a game with comes first.
+     */
+    @Query("""
+            select otherUser.username
+            from Player me
+            join me.game g
+            join g.players other on other.id <> me.id
+            join other.user otherUser
+            where me.user.id = :userId and g.mode = org.srt.chess.game.GameMode.FRIEND
+            group by otherUser.id, otherUser.username
+            order by max(g.updatedAt) desc, otherUser.username
+            """)
+    List<String> findRecentOpponents(UUID userId, Limit limit);
 }

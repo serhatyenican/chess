@@ -164,6 +164,26 @@ export interface paths {
         patch: operations["changeStatus"];
         trace?: never;
     };
+    "/api/opponents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my recent opponents
+         * @description The users the caller played a friend game with, each once, the most recent first, at most 10.
+         */
+        get: operations["recentOpponents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/games/{id}/moves/{ply}": {
         parameters: {
             query?: never;
@@ -337,6 +357,14 @@ export interface components {
         ChangeGameRequest: {
             /** @enum {string} */
             status: "LEFT" | "RESIGNED" | "DRAW_AGREED";
+        };
+        Opponent: {
+            /** @description Their username, as they wrote it when they signed up */
+            username: string;
+        };
+        OpponentListResponse: {
+            /** @description Each user once, the one whose last game with you changed last first, at most 10. Solo games and friend games still waiting for their opponent don't count. */
+            opponents: components["schemas"]["Opponent"][];
         };
         GameListResponse: {
             /** @description The games on this page: ongoing first, then the one that changed last first */
@@ -1035,6 +1063,35 @@ export interface operations {
             };
             /** @description A status other than LEFT, RESIGNED and DRAW_AGREED, resigning or agreeing to a draw in a solo game, or leaving a friend game with both players */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    recentOpponents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's recent opponents, empty if there are none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpponentListResponse"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

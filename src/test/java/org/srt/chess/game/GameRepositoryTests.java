@@ -15,6 +15,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -23,6 +24,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -611,6 +613,68 @@ class GameRepositoryTests {
         assertThat(first.hasNext()).isTrue();
         assertThat(second.getContent()).extracting(GameSummary::id).containsExactly(games.get(2).id());
         assertThat(second.hasNext()).isFalse();
+    }
+
+    @Test
+    void listsTheOpponentWhoseLastGameChangedLastFirst() {
+        User anna = entityManager.persist(user("anna"));
+        Game withBlack = TestGames.friendGame(white, black);
+        Game withAnna = TestGames.friendGame(anna, white);
+        gameRepository.saveAllAndFlush(List.of(withBlack, withAnna));
+        updatedAt(withBlack, NOW);
+        updatedAt(withAnna, NOW.minusSeconds(60));
+
+        assertThat(recentOpponents(white)).containsExactly("black", "anna");
+    }
+
+    @Test
+    void listsEachOpponentOnceByTheirLastGame() {
+        User anna = entityManager.persist(user("anna"));
+        Game oldWithBlack = TestGames.friendGame(white, black);
+        Game withAnna = TestGames.friendGame(white, anna);
+        Game newWithBlack = TestGames.friendGame(black, white);
+        gameRepository.saveAllAndFlush(List.of(oldWithBlack, withAnna, newWithBlack));
+        updatedAt(oldWithBlack, NOW.minusSeconds(120));
+        updatedAt(withAnna, NOW.minusSeconds(60));
+        updatedAt(newWithBlack, NOW);
+
+        assertThat(recentOpponents(white)).containsExactly("black", "anna");
+    }
+
+    @Test
+    void listsNoOpponentFromSoloOrWaitingGames() {
+        gameRepository.saveAllAndFlush(List.of(Game.start(white),
+                TestGames.waitingFriendGame(white, Color.WHITE, black)));
+
+        assertThat(recentOpponents(white)).isEmpty();
+    }
+
+    @Test
+    void listsOnlyTheUsersOwnOpponents() {
+        User anna = entityManager.persist(user("anna"));
+        gameRepository.saveAllAndFlush(List.of(TestGames.friendGame(white, black),
+                TestGames.friendGame(anna, owner)));
+
+        assertThat(recentOpponents(white)).containsExactly("black");
+        assertThat(recentOpponents(owner)).containsExactly("anna");
+    }
+
+    @Test
+    void listsOpponentsUpToTheLimit() {
+        List<Game> games = IntStream.range(0, 3)
+                .mapToObj(i -> TestGames.friendGame(white, entityManager.persist(user("opponent" + i))))
+                .toList();
+        gameRepository.saveAllAndFlush(games);
+        for (int i = 0; i < games.size(); i++) {
+            updatedAt(games.get(i), NOW.minusSeconds(i));
+        }
+
+        assertThat(gameRepository.findRecentOpponents(white.id(), Limit.of(2)))
+                .containsExactly("opponent0", "opponent1");
+    }
+
+    private List<String> recentOpponents(User user) {
+        return gameRepository.findRecentOpponents(user.id(), Limit.of(GameService.MAX_RECENT_OPPONENTS));
     }
 
     private List<GameSummary> summaries(User user) {
