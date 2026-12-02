@@ -184,6 +184,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my invites
+         * @description The friend games started for the caller that still wait for them to join, the newest first, at most 20.
+         */
+        get: operations["invites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/games/{id}/moves/{ply}": {
         parameters: {
             query?: never;
@@ -369,6 +389,26 @@ export interface components {
         OpponentListResponse: {
             /** @description Each user once, the one whose last game with you changed last first, at most 10. Solo games and friend games still waiting for their opponent don't count. */
             opponents: components["schemas"]["Opponent"][];
+        };
+        Invite: {
+            /**
+             * Format: uuid
+             * @description The game's id, also the last part of its URL
+             */
+            gameId: string;
+            /** @description The username of the user who started the game and invited you */
+            invitedBy: string;
+            /** @description The game's time control, or null for a game without a time limit */
+            timeControl: components["schemas"]["TimeControl"] | null;
+            /**
+             * Format: date-time
+             * @description When the game was started
+             */
+            invitedAt: string;
+        };
+        InviteListResponse: {
+            /** @description The newest first, at most 20. A joined, declined or cancelled invite is no longer listed. */
+            invites: components["schemas"]["Invite"][];
         };
         GameListResponse: {
             /** @description The games on this page: ongoing first, then the one that changed last first */
@@ -1110,6 +1150,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpponentListResponse"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    invites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's invites, empty if there are none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteListResponse"];
                 };
             };
             /** @description Not logged in */

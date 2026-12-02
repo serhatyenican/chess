@@ -64,4 +64,26 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
             order by max(g.updatedAt) desc, otherUser.username
             """)
     List<String> findRecentOpponents(UUID userId, Limit limit);
+
+    /**
+     * Returns the friend games that wait for this user to join them (#225, ADR 0021), the newest first. The id breaks
+     * ties, so the order is always the same.
+     * <p>
+     * A game waits for them while it is meant for them, is in progress and has only its creator as a player, so the
+     * join on {@code players} finds the creator. Joining (a second player), cancelling ({@code LEFT}) and declining
+     * ({@code DECLINED}, #226) each end that. The partial index on {@code invited_user_id} of games in progress finds
+     * them.
+     */
+    @Query("""
+            select new org.srt.chess.game.Invite(g.id, creator.username, g.clock.initialSeconds,
+                    g.clock.incrementSeconds, g.createdAt)
+            from Game g
+            join g.players p
+            join p.user creator
+            where g.invitedUser.id = :userId
+                    and g.status = org.srt.chess.game.GameStatus.IN_PROGRESS
+                    and size(g.players) = 1
+            order by g.createdAt desc, g.id
+            """)
+    List<Invite> findInvites(UUID userId, Limit limit);
 }

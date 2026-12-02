@@ -686,6 +686,75 @@ class GameRepositoryTests {
                 .containsExactly("opponent0", "opponent1");
     }
 
+    @Test
+    void listsTheGamesTheUserIsInvitedToNewestFirst() {
+        User anna = entityManager.persist(user("anna"));
+        Game fromWhite = TestGames.invitingFriendGame(white, Color.WHITE, black);
+        Game fromAnna = TestGames.invitingFriendGame(anna, Color.BLACK, black);
+        gameRepository.saveAllAndFlush(List.of(fromWhite, fromAnna));
+        createdAt(fromWhite, NOW.minusSeconds(60));
+        createdAt(fromAnna, NOW);
+
+        assertThat(invites(black))
+                .extracting(Invite::gameId, Invite::invitedBy, Invite::timeControl, Invite::invitedAt)
+                .containsExactly(tuple(fromAnna.id(), "anna", null, NOW),
+                        tuple(fromWhite.id(), "white", null, NOW.minusSeconds(60)));
+    }
+
+    @Test
+    void listsTheTimeControlOfAnInvite() {
+        gameRepository.saveAndFlush(TestGames.invitingFriendGame(white, Color.WHITE, black, new TimeControl(3, 2)));
+
+        assertThat(invites(black)).extracting(Invite::timeControl).containsExactly(new TimeControl(3, 2));
+    }
+
+    @Test
+    void listsNoInviteThatWasJoinedOrLeft() {
+        Game joined = TestGames.invitingFriendGame(white, Color.WHITE, black);
+        joined.join(black);
+        Game left = TestGames.invitingFriendGame(white, Color.WHITE, black);
+        left.leave(white.id());
+        gameRepository.saveAllAndFlush(List.of(joined, left));
+
+        assertThat(invites(black)).isEmpty();
+    }
+
+    @Test
+    void listsOnlyTheUsersOwnInvites() {
+        gameRepository.saveAllAndFlush(List.of(TestGames.invitingFriendGame(white, Color.WHITE, black),
+                TestGames.waitingFriendGame(white, Color.WHITE, owner)));
+
+        assertThat(invites(white)).as("the creator isn't invited to their own game").isEmpty();
+        assertThat(invites(owner)).as("a game anyone may join invites no one").isEmpty();
+        assertThat(invites(black)).hasSize(1);
+    }
+
+    @Test
+    void listsInvitesUpToTheLimit() {
+        List<Game> games = IntStream.range(0, 3)
+                .mapToObj(i -> TestGames.invitingFriendGame(white, Color.WHITE, black))
+                .toList();
+        gameRepository.saveAllAndFlush(games);
+        for (int i = 0; i < games.size(); i++) {
+            createdAt(games.get(i), NOW.minusSeconds(i));
+        }
+
+        assertThat(gameRepository.findInvites(black.id(), Limit.of(2)))
+                .extracting(Invite::gameId)
+                .containsExactly(games.get(0).id(), games.get(1).id());
+    }
+
+    private List<Invite> invites(User user) {
+        return gameRepository.findInvites(user.id(), Limit.of(GameService.MAX_INVITES));
+    }
+
+    /**
+     * Sets when the game was started, which Hibernate otherwise sets from the computer's clock when it saves the game.
+     */
+    private void createdAt(Game game, Instant createdAt) {
+        execute("update games set created_at = ?1 where id = ?2", createdAt, game.id());
+    }
+
     private List<String> recentOpponents(User user) {
         return gameRepository.findRecentOpponents(user.id(), Limit.of(GameService.MAX_RECENT_OPPONENTS));
     }

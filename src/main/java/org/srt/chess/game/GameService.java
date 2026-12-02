@@ -45,6 +45,11 @@ class GameService {
      */
     static final int MAX_RECENT_OPPONENTS = 10;
 
+    /**
+     * How many invites {@link #invites} returns: the start page shows them without paging.
+     */
+    static final int MAX_INVITES = 20;
+
     private final GameRepository gameRepository;
 
     private final RandomGenerator colorRandom;
@@ -172,6 +177,15 @@ class GameService {
                 .map(Opponent::new)
                 .toList();
         return new OpponentListResponse(opponents);
+    }
+
+    /**
+     * Returns the friend games that wait for this user to join them, the newest first, at most
+     * {@value #MAX_INVITES} (#225).
+     */
+    @Transactional(readOnly = true)
+    InviteListResponse invites(UUID userId) {
+        return new InviteListResponse(gameRepository.findInvites(userId, Limit.of(MAX_INVITES)));
     }
 
     /**
