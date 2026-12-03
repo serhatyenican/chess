@@ -186,7 +186,8 @@ class OpenApiDocsTests {
                 .exchange()
                 .expectBody()
                 .jsonPath("$.components.schemas.ChangeGameRequest.properties.status.enum")
-                .value((List<String> values) -> assertThat(values).containsExactly("LEFT", "RESIGNED", "DRAW_AGREED"));
+                .value((List<String> values) ->
+                        assertThat(values).containsExactly("LEFT", "RESIGNED", "DRAW_AGREED", "DECLINED"));
     }
 
     @ParameterizedTest

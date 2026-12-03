@@ -403,6 +403,8 @@ function resultText(status: EndedStatus, winner: Color | null, viewer: Viewer): 
       return 'Draw agreed.'
     case 'LEFT':
       return 'This game was left.'
+    case 'DECLINED':
+      return 'The invitation was declined.'
     default: {
       // Only compiles while every status above is handled: a new one in the API (via `npm run api:types`) makes the
       // build fail here, like a Java switch over an enum without a default.

@@ -106,6 +106,20 @@ export const GAME_STALEMATE: Game = {
 /** A game that was left right at the start, as the API answers it. */
 export const GAME_LEFT: Game = { ...NEW_GAME, version: 1, status: 'LEFT', legalMoves: [] }
 
+/** A friend game whose invited user declined it, as its creator sees it: nobody took the second seat. */
+export const GAME_DECLINED: Game = {
+  ...NEW_GAME,
+  version: 2,
+  mode: 'FRIEND',
+  status: 'DECLINED',
+  waitingForOpponent: true,
+  whitePlayer: 'serhat',
+  blackPlayer: null,
+  invitedUser: 'friend',
+  yourColor: 'WHITE',
+  legalMoves: [],
+}
+
 /** A friend game whose players agreed to a draw, as someone watching it sees it. */
 export const GAME_DRAW_AGREED: Game = {
   ...NEW_GAME,
