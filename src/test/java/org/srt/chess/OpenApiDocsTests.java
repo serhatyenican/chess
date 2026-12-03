@@ -73,8 +73,17 @@ class OpenApiDocsTests {
                         assertThat(required).containsExactlyInAnyOrder(
                                 "id", "version", "fen", "sideToMove", "check", "status", "mode", "waitingForOpponent",
                                 "whitePlayer", "blackPlayer", "invitedUser", "winner", "drawOfferedBy", "timeControl",
-                                "whiteTimeLeftMs", "blackTimeLeftMs", "runningClock", "lastMove", "legalMoves",
-                                "yourColor", "youPlay"));
+                                "whiteTimeLeftMs", "blackTimeLeftMs", "runningClock", "lastMove", "moves",
+                                "legalMoves", "yourColor", "youPlay"));
+    }
+
+    @Test
+    void marksEveryFieldOfAPlayedMoveAsRequired() {
+        client.get().uri("/v3/api-docs")
+                .exchange()
+                .expectBody()
+                .jsonPath("$.components.schemas.PlayedMove.required").value((List<String> required) ->
+                        assertThat(required).containsExactlyInAnyOrder("ply", "uci", "san", "fen"));
     }
 
     @ParameterizedTest

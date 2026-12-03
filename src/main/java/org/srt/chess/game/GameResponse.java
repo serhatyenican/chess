@@ -17,8 +17,8 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 /**
  * A game as every game endpoint returns it.
  * <p>
- * Of the moves played so far, only the last one is part of the response, for the board to highlight: the board draws
- * the position from the FEN, and nothing shows the whole history yet.
+ * The board draws the position from the FEN and highlights {@code lastMove}; {@code moves} lists every move played so
+ * far, for the move list and for stepping through the game (#233).
  * <p>
  * Every field is always in the JSON, also when it is {@code null}, so each is marked as required in the OpenAPI spec
  * (ADR 0012). Without that, the generated TypeScript types would make every field optional.
@@ -99,6 +99,10 @@ public record GameResponse(
                 + "as \"e2e4\" or \"e7e8q\", so the board can highlight it; null before the first move")
         String lastMove,
 
+        @Schema(requiredMode = REQUIRED, description = "Every move played so far, in order, each in UCI and SAN and "
+                + "with the position after it; empty before the first move")
+        List<PlayedMove> moves,
+
         @Schema(requiredMode = REQUIRED, description = "The moves the side to move can play, in UCI notation such as "
                 + "\"e7e8q\", so the board needs no copy of the rules; empty while the game waits for the opponent and "
                 + "once it has ended")
@@ -157,6 +161,7 @@ public record GameResponse(
                 clock.map(c -> c.timeLeftMs(Color.BLACK, position.sideToMove(), now)).orElse(null),
                 clock.flatMap(c -> c.running(position.sideToMove())).orElse(null),
                 game.lastMove().map(Move::toString).orElse(null),
+                game.playedMoves(),
                 legalMoves,
                 yourColor,
                 youPlay);

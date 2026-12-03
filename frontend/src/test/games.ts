@@ -35,6 +35,8 @@ export const NEW_GAME: Game = {
   blackTimeLeftMs: null,
   runningClock: null,
   lastMove: null,
+  // The fixtures below keep this empty list: nothing shows the moves yet (#234).
+  moves: [],
   legalMoves: ['e2e4', 'g1f3'],
   yourColor: null,
   youPlay: true,

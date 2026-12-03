@@ -20,6 +20,7 @@ import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.GameResult;
 import org.srt.chess.engine.Move;
 import org.srt.chess.engine.Position;
+import org.srt.chess.engine.San;
 import org.srt.chess.user.User;
 
 import java.time.Instant;
@@ -601,6 +602,23 @@ public class Game {
      */
     public List<GameMove> moves() {
         return List.copyOf(moves);
+    }
+
+    /**
+     * Returns the moves in the order they were played, each with its SAN and the position after it (#233). The moves
+     * are replayed from the starting position, because SAN depends on the position a move is played in: whether it
+     * captures, checks, or needs to tell two pieces apart.
+     */
+    public List<PlayedMove> playedMoves() {
+        List<PlayedMove> played = new ArrayList<>(moves.size());
+        Position position = Position.starting();
+        for (GameMove gameMove : moves) {
+            Move move = gameMove.move();
+            String san = San.of(position, move);
+            position = position.play(move);
+            played.add(new PlayedMove(gameMove.ply(), move.toString(), san, Fen.toFen(position)));
+        }
+        return List.copyOf(played);
     }
 
     /**

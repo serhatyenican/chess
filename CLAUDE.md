@@ -72,6 +72,9 @@ See `docs/adr/` for the reasoning behind each choice.
   sub-resource `/api/games/{id}/draw-offer` (`POST` offers, `DELETE` withdraws or declines), stored on the game row so
   it raises `version` and is pushed like any change (ADR 0017). A solo game takes back its last move with
   `DELETE /api/games/{id}/moves/{ply}`, where the ply must be the last one, so a repeated request takes back only one.
+  `GameResponse.moves` lists every move played (ply, UCI, SAN, and the FEN after it; v4 · M5): replayed from the
+  stored moves and the starting position on each answer, so an API test that plays moves reaches its position by
+  playing, not by writing the FEN with SQL.
   Unknown fields in a JSON request are rejected with 400 (`spring.jackson.deserialization.fail-on-unknown-properties`).
   A new endpoint, field or error answer also gets the OpenAPI annotations springdoc can't derive (ADR 0012): error
   statuses as `ProblemDetail`, response fields as required, nullable fields marked.

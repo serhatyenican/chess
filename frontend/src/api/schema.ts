@@ -365,6 +365,8 @@ export interface components {
             runningClock: "WHITE" | "BLACK" | null;
             /** @description The move played last, in UCI notation such as "e2e4" or "e7e8q", so the board can highlight it; null before the first move */
             lastMove: string | null;
+            /** @description Every move played so far, in order, each in UCI and SAN and with the position after it; empty before the first move */
+            moves: components["schemas"]["PlayedMove"][];
             /** @description The moves the side to move can play, in UCI notation such as "e7e8q", so the board needs no copy of the rules; empty while the game waits for the opponent and once it has ended */
             legalMoves: string[];
             /**
@@ -374,6 +376,20 @@ export interface components {
             yourColor: "WHITE" | "BLACK" | null;
             /** @description Whether the logged-in user is a player of this game: its owner, or a player of a friend game. False for the invited user before they join, and in every pushed update, which is the same for everyone; keep the value from the last REST answer */
             youPlay: boolean;
+        };
+        /** @description A move played in a game */
+        PlayedMove: {
+            /**
+             * Format: int32
+             * @description The move's number in the game, counted in half-moves: 1 is White's first move, 2 Black's reply. Also the {ply} that takes a move back
+             */
+            ply: number;
+            /** @description The move in UCI notation, such as "e2e4" or "e7e8q" */
+            uci: string;
+            /** @description The move in Standard Algebraic Notation, such as "e4", "Nbd7", "exd6", "O-O", "e8=Q+" or "Qxf7#" */
+            san: string;
+            /** @description The position after the move, in FEN */
+            fen: string;
         };
         PlayMoveRequest: {
             move: string;

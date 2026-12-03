@@ -107,6 +107,7 @@ class GameBroadcastTests {
         assertThat(pushed.fen()).isEqualTo(moved.fen());
         assertThat(pushed.sideToMove()).isEqualTo(Color.BLACK);
         assertThat(pushed.lastMove()).isEqualTo("e2e4");
+        assertThat(pushed.moves()).extracting(PlayedMove::san).containsExactly("e4");
         assertThat(pushed.version()).isEqualTo(moved.version());
     }
 
