@@ -9,32 +9,32 @@ const SEPARATOR = ' · '
 
 /**
  * Returns the line for this game: who it is against, its time control (left out without one), how it stands from the
- * logged-in user's side, and the day it last changed.
+ * logged-in user's side, and when it last changed.
  *
- * @param now the current moment: the year is only shown for a game that last changed in another year
+ * @param now the current moment: a game that changed today shows the time, one from another year the year
  */
 export function gameLine(game: GameSummary, now: Date): string {
   return [
     opponentLabel(game),
     game.timeControl && timeControlLabel(game.timeControl),
     resultLabel(game),
-    dayLabel(new Date(game.updatedAt), now),
+    whenLabel(new Date(game.updatedAt), now),
   ]
     .filter(Boolean)
     .join(SEPARATOR)
 }
 
 /**
- * Returns the line for an invite: who invited the logged-in user, the time control (left out without one), and the day
+ * Returns the line for an invite: who invited the logged-in user, the time control (left out without one), and when
  * they were invited.
  *
- * @param now the current moment: the year is only shown for an invite from another year
+ * @param now the current moment: an invite from today shows the time, one from another year the year
  */
 export function inviteLine(invite: Invite, now: Date): string {
   return [
     `${invite.invitedBy} invited you`,
     invite.timeControl && timeControlLabel(invite.timeControl),
-    dayLabel(new Date(invite.invitedAt), now),
+    whenLabel(new Date(invite.invitedAt), now),
   ]
     .filter(Boolean)
     .join(SEPARATOR)
@@ -87,14 +87,18 @@ function resultLabel(game: GameSummary): string {
 }
 
 /**
- * The day, as "1 Dec", with the year for another year than this one: "30 Dec 2025". In the browser's time zone, the day
- * the user saw it happen.
+ * When something happened: the time for today, as "09:11", so several games of the same day can be told apart (#253);
+ * otherwise the day, as "1 Dec", with the year for another year than this one: "30 Dec 2025". In the browser's time
+ * zone, the day and time the user saw it happen.
  */
-function dayLabel(day: Date, now: Date): string {
-  const sameYear = day.getFullYear() === now.getFullYear()
+function whenLabel(moment: Date, now: Date): string {
+  if (moment.toDateString() === now.toDateString()) {
+    return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(moment)
+  }
+  const sameYear = moment.getFullYear() === now.getFullYear()
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',
     year: sameYear ? undefined : 'numeric',
-  }).format(day)
+  }).format(moment)
 }

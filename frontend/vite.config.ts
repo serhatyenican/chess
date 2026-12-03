@@ -15,5 +15,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Every test runs in UTC, so a test can expect an exact time of day, such as "09:11" for a game of today (#253),
+    // on any computer: a laptop in Europe and CI in UTC would otherwise show different times. The app itself uses the
+    // browser's time zone.
+    env: { TZ: 'UTC' },
   },
 })

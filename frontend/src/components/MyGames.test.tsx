@@ -47,7 +47,7 @@ beforeEach(() => {
   // Today is fixed, since a line shows the year of a game from another year. Only Date is faked: user clicks still need
   // real timers.
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2026-12-01T18:00:00Z'))
+  vi.setSystemTime(new Date('2026-12-02T18:00:00Z'))
   // The start page also loads the recent opponents for the invite form.
   vi.mocked(listOpponents).mockResolvedValue([])
   vi.mocked(listInvites).mockResolvedValue([])
@@ -61,24 +61,32 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Returns the lines of the list, once it has loaded. */
-async function gameLines() {
-  const list = await screen.findByRole('list')
-  return within(list).getAllByRole('listitem').map((line) => line.textContent)
+/** Returns the lines under this heading ("Ongoing" or "Finished"), once the list has loaded. */
+async function gameLines(group: string) {
+  const section = await screen.findByRole('region', { name: group })
+  return within(section).getAllByRole('listitem').map((line) => line.textContent)
 }
 
 describe('MyGames', () => {
-  it('lists my games in the order the server sends them', async () => {
+  it('lists my ongoing and my finished games apart, each in the order the server sends them', async () => {
     vi.mocked(listGames).mockResolvedValue({ games: [AGAINST_ALICE, WAITING, SOLO_LEFT], hasMore: false })
     renderAt('/')
 
     expect(screen.getByRole('heading', { name: 'My games' })).toBeInTheDocument()
-    expect(await gameLines()).toEqual([
+    expect(await gameLines('Ongoing')).toEqual([
       'vs alice · 5 + 0 · In progress · 1 Dec',
       'Waiting for bob · In progress · 1 Dec',
-      'Solo · Left · 30 Nov',
     ])
+    expect(await gameLines('Finished')).toEqual(['Solo · Left · 30 Nov'])
     expect(listGames).toHaveBeenCalledOnce()
+  })
+
+  it('shows no heading for a group without games', async () => {
+    vi.mocked(listGames).mockResolvedValue({ games: [SOLO_LEFT], hasMore: false })
+    renderAt('/')
+
+    expect(await gameLines('Finished')).toEqual(['Solo · Left · 30 Nov'])
+    expect(screen.queryByRole('heading', { name: 'Ongoing' })).not.toBeInTheDocument()
   })
 
   it('opens a game when its line is clicked', async () => {
@@ -96,16 +104,6 @@ describe('MyGames', () => {
 
     expect(await screen.findByRole('link', { name: 'vs alice · 5 + 0 · In progress · 1 Dec' }))
       .toHaveAttribute('href', `/games/${AGAINST_ALICE.id}`)
-  })
-
-  it('shows the ongoing games in bold', async () => {
-    vi.mocked(listGames).mockResolvedValue({ games: [AGAINST_ALICE, SOLO_LEFT], hasMore: false })
-    renderAt('/')
-
-    const ongoing = await screen.findByRole('link', { name: 'vs alice · 5 + 0 · In progress · 1 Dec' })
-    const ended = screen.getByRole('link', { name: 'Solo · Left · 30 Nov' })
-    expect(ongoing.querySelector('strong')).toHaveTextContent('vs alice · 5 + 0 · In progress · 1 Dec')
-    expect(ended.querySelector('strong')).toBeNull()
   })
 
   it('says so when I have no games yet', async () => {
