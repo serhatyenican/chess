@@ -45,7 +45,7 @@ See `docs/adr/` for the reasoning behind each choice.
   `ERROR` frame). `GameResponse` has `yourColor` (null in a solo game and for the invited user before
   they join), `youPlay` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
   connection. The migration to accounts deleted all games stored before v4.
-- Game invites (ADR 0021, v4 · M4, being built): no friends list. Every friend game is started for one opponent,
+- Game invites (ADR 0021, v4 · M4): no friends list. Every friend game is started for one opponent,
   `opponent` (a username, any letter case; required for a friend game, 400 without it) in `POST /api/games`, stored
   as `games.invited_user_id` and shown as `GameResponse.invitedUser`; only that user may join (403 "Not invited");
   an unknown user or yourself is 422. The invited user finds the waiting game in `GET /api/invites` and joins it, or
