@@ -5,11 +5,12 @@ package org.srt.chess.game;
  */
 public enum GameMode {
     /**
-     * One person moves both sides: the game's only player, its owner. Anyone else with the link only watches.
+     * One person moves both sides: the game's only player, its owner, who is also the only one who sees it.
      */
     SOLO,
     /**
-     * Two players, one per color, each a user account. Anyone else with the link only watches.
+     * Two players, one per color, each a user account: the creator and the user they invited (ADR 0021). Nobody else
+     * sees the game.
      */
     FRIEND
 }

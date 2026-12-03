@@ -97,8 +97,8 @@ class GameController {
     }
 
     /**
-     * Returns a page of the caller's games (#207): the games they play, not the ones they only watch. Ongoing games
-     * come first, then the one that changed last first. The order is fixed, so there is no {@code sort} parameter.
+     * Returns a page of the caller's games (#207): the games they play, not the ones they are only invited to. Ongoing
+     * games come first, then the one that changed last first. The order is fixed, so there is no {@code sort} parameter.
      * <p>
      * Page and size are plain parameters with limits instead of a Spring Data {@code Pageable}: that would also take a
      * {@code sort}, and springdoc would document it too. A page or size out of range answers 400.
@@ -118,14 +118,18 @@ class GameController {
     }
 
     /**
-     * Returns the game, so its link opens it again, also from another device. Every logged-in user with the link may
-     * read it; {@code youPlay} and {@code yourColor} say whether and which side the caller plays.
+     * Returns the game, so its link opens it again, also from another device. Only its players and its invited user
+     * may read it, whatever its status (ADR 0021); {@code youPlay} and {@code yourColor} say whether and which side
+     * the caller plays. An unknown id answers 404 before anyone is refused: ids are random, so that reveals nothing.
      */
-    @Operation(summary = "Get a game", description = "`youPlay` says whether the caller is a player of the game, "
-            + "`yourColor` which side they play in a friend game.")
+    @Operation(summary = "Get a game", description = "Only the game's players and its invited user may see it. "
+            + "`youPlay` says whether the caller is a player of the game, `yourColor` which side they play in a "
+            + "friend game.")
     @ApiResponse(responseCode = "200", description = "The game")
     @ApiResponse(responseCode = "400", description = "The id is not a UUID", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "The caller is neither a player of the game nor its invited user",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping("/{id}")

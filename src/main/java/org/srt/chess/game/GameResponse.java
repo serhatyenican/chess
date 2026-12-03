@@ -105,18 +105,18 @@ public record GameResponse(
         List<String> legalMoves,
 
         @Schema(requiredMode = REQUIRED, nullable = true, description = "The color the logged-in user plays in "
-                + "this friend game; null in a solo game, whose owner plays both sides, for anyone who isn't a player, "
-                + "and in every pushed update")
+                + "this friend game; null in a solo game, whose owner plays both sides, for the invited user before "
+                + "they join, and in every pushed update")
         Color yourColor,
 
         @Schema(requiredMode = REQUIRED, description = "Whether the logged-in user is a player of this game: its "
-                + "owner, or a player of a friend game. False for anyone who watches, and in every pushed update, "
-                + "which goes to everyone; keep the value from the last REST answer")
+                + "owner, or a player of a friend game. False for the invited user before they join, and in every "
+                + "pushed update, which is the same for everyone; keep the value from the last REST answer")
         boolean youPlay) {
 
     /**
-     * Returns the game as anyone sees it who isn't one of its players. Pushed updates use it, because they go to
-     * everyone (ADR 0016).
+     * Returns the game as nobody's own view: no color, not a player. Pushed updates use it, because every subscriber
+     * gets the same message (ADR 0016); each browser reads its own view with {@code GET}.
      * <p>
      * Every answer takes the moment it describes: the running clock's time left is computed for it (ADR 0018).
      */

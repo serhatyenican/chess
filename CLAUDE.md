@@ -40,9 +40,10 @@ See `docs/adr/` for the reasoning behind each choice.
 - Players are accounts (ADR 0020, from v4 · M2; replaces the player tokens of ADR 0015): a `players` row is
   (game, color, user). A solo game has one player, its owner, with no color, who moves both sides; a friend game has
   one per color, and one user can't take both seats (joining your own game answers 409). Who may change a game is
-  decided by the logged-in user; a logged-in user who may not gets 403 ("Not a player", "Not your turn"). Until #238
-  every logged-in user with the link who isn't a player watches (ADR 0021 removes watchers). `GameResponse` has `yourColor` (null for a watcher and in
-  a solo game), `youPlay` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
+  decided by the logged-in user; a logged-in user who may not gets 403 ("Not a player", "Not your turn"). Only the
+  players and the invited user may read a game (ADR 0021, #238; 403 "Not a player" otherwise); STOMP still lets
+  anyone subscribe until #239. `GameResponse` has `yourColor` (null in a solo game and for the invited user before
+  they join), `youPlay` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
   connection. The migration to accounts deleted all games stored before v4.
 - Game invites (ADR 0021, v4 · M4, being built): no friends list. Every friend game is started for one opponent,
   `opponent` (a username, any letter case; required for a friend game, 400 without it) in `POST /api/games`, stored

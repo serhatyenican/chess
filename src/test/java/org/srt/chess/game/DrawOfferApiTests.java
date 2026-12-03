@@ -57,9 +57,9 @@ class DrawOfferApiTests {
     RestTestClient black;
 
     /**
-     * Logged in, but not a player of the game.
+     * Logged in, but neither a player of the game nor invited to it.
      */
-    RestTestClient watcher;
+    RestTestClient stranger;
 
     LoggedInClient creator;
 
@@ -74,13 +74,13 @@ class DrawOfferApiTests {
         given(colorRandom.nextBoolean()).willReturn(true);
         white = client;
         black = opponent;
-        watcher = LoggedInClient.strangerFor(anonymousClient).client();
+        stranger = LoggedInClient.strangerFor(anonymousClient).client();
         id = FriendGames.startAndJoin(creator, joiner).id();
     }
 
     @Test
-    void offersADrawThatEveryoneSees() {
-        GameResponse before = get(watcher);
+    void offersADrawThatBothPlayersSee() {
+        GameResponse before = get(black);
 
         GameResponse offered = drawOffer(HttpMethod.POST, white)
                 .expectStatus().isCreated()
@@ -93,7 +93,7 @@ class DrawOfferApiTests {
         assertThat(offered.yourColor()).isEqualTo(Color.WHITE);
         assertThat(offered.status()).isEqualTo(GameStatus.IN_PROGRESS);
         assertThat(offered.version()).isGreaterThan(before.version());
-        assertThat(get(watcher).drawOfferedBy()).as("a watcher sees the offer").isEqualTo(Color.WHITE);
+        assertThat(get(black).drawOfferedBy()).as("the other player sees the offer").isEqualTo(Color.WHITE);
     }
 
     @Test
@@ -109,7 +109,7 @@ class DrawOfferApiTests {
         assertThat(declined).isNotNull();
         assertThat(declined.drawOfferedBy()).isNull();
         assertThat(declined.status()).isEqualTo(GameStatus.IN_PROGRESS);
-        assertThat(get(watcher).drawOfferedBy()).isNull();
+        assertThat(get(white).drawOfferedBy()).isNull();
     }
 
     @Test
@@ -137,7 +137,7 @@ class DrawOfferApiTests {
         assertThat(agreed.winner()).isNull();
         assertThat(agreed.drawOfferedBy()).isNull();
         assertThat(agreed.legalMoves()).isEmpty();
-        assertThat(get(watcher)).usingRecursiveComparison().ignoringFields("yourColor", "youPlay")
+        assertThat(get(white)).usingRecursiveComparison().ignoringFields("yourColor")
                 .isEqualTo(agreed);
     }
 
@@ -152,17 +152,17 @@ class DrawOfferApiTests {
                 .expectStatus().isCreated()
                 .expectBody()
                 .jsonPath("$.drawOfferedBy").isEmpty();
-        assertThat(get(watcher).drawOfferedBy()).isNull();
+        assertThat(get(black).drawOfferedBy()).isNull();
     }
 
     @Test
     void rejectsAnOfferBySomeoneWhoIsNotAPlayer() {
-        drawOffer(HttpMethod.POST, watcher)
+        drawOffer(HttpMethod.POST, stranger)
                 .expectStatus().isForbidden()
                 .expectBody()
                 .jsonPath("$.title").isEqualTo("Not a player");
 
-        assertThat(get(watcher).drawOfferedBy()).isNull();
+        assertThat(get(white).drawOfferedBy()).isNull();
     }
 
     @Test
@@ -183,9 +183,9 @@ class DrawOfferApiTests {
     void rejectsRemovingAnOfferBySomeoneWhoIsNotAPlayer() {
         drawOffer(HttpMethod.POST, white).expectStatus().isCreated();
 
-        drawOffer(HttpMethod.DELETE, watcher).expectStatus().isForbidden();
+        drawOffer(HttpMethod.DELETE, stranger).expectStatus().isForbidden();
 
-        assertThat(get(watcher).drawOfferedBy()).isEqualTo(Color.WHITE);
+        assertThat(get(white).drawOfferedBy()).isEqualTo(Color.WHITE);
     }
 
     @Test
@@ -194,7 +194,7 @@ class DrawOfferApiTests {
 
         expectDrawOfferConflict(changeStatus(white, "DRAW_AGREED"),
                 "Game " + id + " has only your own draw offer, which your opponent must accept");
-        assertThat(get(watcher).status()).isEqualTo(GameStatus.IN_PROGRESS);
+        assertThat(get(black).status()).isEqualTo(GameStatus.IN_PROGRESS);
     }
 
     @Test
