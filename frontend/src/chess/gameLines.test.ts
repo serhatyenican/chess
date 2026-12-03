@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GameSummary, Invite } from '../api/game'
 import { gameLine, inviteLine } from './gameLines'
 
-// The day after the games below changed, so their lines show the day; the tests run in UTC (src/test/setup.ts).
+// The day after the games below changed, so their lines show the day; the tests run in UTC (test.env.TZ in vite.config.ts).
 const NOW = new Date('2026-12-02T12:00:00Z')
 
 /** A 5 + 0 friend game against alice, in which the logged-in user plays White. */
