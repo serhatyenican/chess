@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { GameSummary } from '../api/game'
-import { gameLine } from './gameLines'
+import type { GameSummary, Invite } from '../api/game'
+import { gameLine, inviteLine } from './gameLines'
 
 // Midday UTC, so the day is the same in every time zone the tests might run in.
 const NOW = new Date('2026-12-01T12:00:00Z')
@@ -10,6 +10,7 @@ const FRIEND_GAME: GameSummary = {
   id: '5b0e6f1c-2f43-4d8e-9a57-0c7c9b3a4d11',
   mode: 'FRIEND',
   opponent: 'alice',
+  invitedUser: 'alice',
   yourColor: 'WHITE',
   timeControl: { minutes: 5, incrementSeconds: 0 },
   status: 'IN_PROGRESS',
@@ -22,6 +23,7 @@ const SOLO_GAME: GameSummary = {
   ...FRIEND_GAME,
   mode: 'SOLO',
   opponent: null,
+  invitedUser: null,
   yourColor: null,
   timeControl: null,
 }
@@ -35,10 +37,19 @@ describe('gameLine', () => {
     expect(gameLine({ ...FRIEND_GAME, timeControl: null }, NOW)).toBe('vs alice · In progress · 1 Dec')
   })
 
-  it('describes a friend game that waits for its second player', () => {
+  it('names the invited user of a friend game that still waits for them', () => {
     const game: GameSummary = { ...FRIEND_GAME, opponent: null }
 
-    expect(gameLine(game, NOW)).toBe('Waiting for a friend · 5 + 0 · In progress · 1 Dec')
+    expect(gameLine(game, NOW)).toBe('Waiting for alice · 5 + 0 · In progress · 1 Dec')
+  })
+
+  it.each([
+    ['DECLINED', 'Declined'],
+    ['LEFT', 'Cancelled'],
+  ] as const)('names the invited user of an invite that ended in %s before they joined', (status, result) => {
+    const game: GameSummary = { ...FRIEND_GAME, opponent: null, status }
+
+    expect(gameLine(game, NOW)).toBe(`vs alice · 5 + 0 · ${result} · 1 Dec`)
   })
 
   it('describes a solo game in progress', () => {
@@ -54,8 +65,6 @@ describe('gameLine', () => {
     ['TIMEOUT', 'BLACK', 'You lost on time'],
     ['STALEMATE', null, 'Draw'],
     ['DRAW_AGREED', null, 'Draw'],
-    ['LEFT', null, 'Left'],
-    ['DECLINED', null, 'Declined'],
   ] as const)('says a friend game ended in %s with winner %s as "%s"', (status, winner, result) => {
     const game: GameSummary = { ...FRIEND_GAME, status, winner }
 
@@ -84,5 +93,22 @@ describe('gameLine', () => {
     const game: GameSummary = { ...SOLO_GAME, updatedAt: '2025-12-30T12:00:00Z' }
 
     expect(gameLine(game, NOW)).toBe('Solo · In progress · 30 Dec 2025')
+  })
+})
+
+describe('inviteLine', () => {
+  const INVITE: Invite = {
+    gameId: '5b0e6f1c-2f43-4d8e-9a57-0c7c9b3a4d11',
+    invitedBy: 'alice',
+    timeControl: { minutes: 5, incrementSeconds: 0 },
+    invitedAt: '2026-12-01T12:00:00Z',
+  }
+
+  it('says who invited me, with the time control and the day', () => {
+    expect(inviteLine(INVITE, NOW)).toBe('alice invited you · 5 + 0 · 1 Dec')
+  })
+
+  it('leaves out the time control of a game without a time limit', () => {
+    expect(inviteLine({ ...INVITE, timeControl: null }, NOW)).toBe('alice invited you · 1 Dec')
   })
 })

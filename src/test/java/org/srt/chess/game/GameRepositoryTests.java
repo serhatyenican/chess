@@ -562,10 +562,10 @@ class GameRepositoryTests {
 
         assertThat(summaries(white))
                 .containsExactly(
-                        new GameSummary(waiting.id(), GameMode.FRIEND, null, Color.BLACK, null, GameStatus.IN_PROGRESS,
-                                null, NOW),
-                        new GameSummary(timed.id(), GameMode.FRIEND, "black", Color.WHITE, new TimeControl(3, 2),
-                                GameStatus.IN_PROGRESS, null, NOW.minusSeconds(60)));
+                        new GameSummary(waiting.id(), GameMode.FRIEND, null, "black", Color.BLACK, null,
+                                GameStatus.IN_PROGRESS, null, NOW),
+                        new GameSummary(timed.id(), GameMode.FRIEND, "black", "black", Color.WHITE,
+                                new TimeControl(3, 2), GameStatus.IN_PROGRESS, null, NOW.minusSeconds(60)));
     }
 
     @Test
@@ -576,7 +576,7 @@ class GameRepositoryTests {
         updatedAt(game, NOW);
 
         assertThat(summaries(owner)).containsExactly(
-                new GameSummary(game.id(), GameMode.SOLO, null, null, null, GameStatus.IN_PROGRESS, null, NOW));
+                new GameSummary(game.id(), GameMode.SOLO, null, null, null, null, GameStatus.IN_PROGRESS, null, NOW));
     }
 
     @Test

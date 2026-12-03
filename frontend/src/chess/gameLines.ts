@@ -1,8 +1,9 @@
-import type { GameSummary } from '../api/game'
+import type { GameSummary, Invite } from '../api/game'
 import { timeControlLabel } from './timeControls'
 
 // The text of a line in "My games" (#223), e.g. "vs alice · 5 + 0 · You won · 1 Dec" or
-// "Solo · In progress · 1 Dec". Pure functions, so every case is tested without rendering anything.
+// "Solo · In progress · 1 Dec", and of a line in the invites list (#228), e.g. "alice invited you · 5 + 0 · 1 Dec".
+// Pure functions, so every case is tested without rendering anything.
 
 const SEPARATOR = ' · '
 
@@ -23,12 +24,34 @@ export function gameLine(game: GameSummary, now: Date): string {
     .join(SEPARATOR)
 }
 
-/** Who the game is against: "Solo", "vs alice", or a friend game that still waits for its second player. */
+/**
+ * Returns the line for an invite: who invited the logged-in user, the time control (left out without one), and the day
+ * they were invited.
+ *
+ * @param now the current moment: the year is only shown for an invite from another year
+ */
+export function inviteLine(invite: Invite, now: Date): string {
+  return [
+    `${invite.invitedBy} invited you`,
+    invite.timeControl && timeControlLabel(invite.timeControl),
+    dayLabel(new Date(invite.invitedAt), now),
+  ]
+    .filter(Boolean)
+    .join(SEPARATOR)
+}
+
+/**
+ * Who the game is against: "Solo", or "vs alice" for the other player. A friend game nobody joined names the user it
+ * was meant for (ADR 0021): "Waiting for alice" while it waits, "vs alice" once it was declined or cancelled.
+ */
 function opponentLabel(game: GameSummary): string {
   if (game.mode === 'SOLO') {
     return 'Solo'
   }
-  return game.opponent === null ? 'Waiting for a friend' : `vs ${game.opponent}`
+  if (game.opponent !== null) {
+    return `vs ${game.opponent}`
+  }
+  return game.status === 'IN_PROGRESS' ? `Waiting for ${game.invitedUser}` : `vs ${game.invitedUser}`
 }
 
 /**
@@ -54,7 +77,8 @@ function resultLabel(game: GameSummary): string {
     case 'DRAW_AGREED':
       return 'Draw'
     case 'LEFT':
-      return 'Left'
+      // A friend game can only be left while it waits for its opponent (ADR 0017): that cancels the invite.
+      return game.mode === 'SOLO' ? 'Left' : 'Cancelled'
     case 'DECLINED':
       return 'Declined'
   }

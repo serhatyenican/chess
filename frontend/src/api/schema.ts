@@ -429,6 +429,8 @@ export interface components {
             mode: "SOLO" | "FRIEND";
             /** @description The username of the other player; null in a solo game, and in a friend game that still waits for its second player */
             opponent: string | null;
+            /** @description The username of the user a friend game is meant for (ADR 0021), so a game that waits for them, or that they declined, can name them; null in a solo game */
+            invitedUser: string | null;
             /**
              * @description The color the logged-in user plays; null in a solo game, whose owner plays both sides
              * @enum {string|null}

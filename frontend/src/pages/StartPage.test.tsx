@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/ApiError'
 import type { Game } from '../api/game'
-import { getGame, listGames, listOpponents, startGame } from '../api/games'
+import { getGame, listGames, listInvites, listOpponents, startGame } from '../api/games'
 import { FRIEND_GAME_WAITING, NEW_GAME as GAME, NO_GAMES } from '../test/games'
 import { renderAt } from '../test/renderAt'
 
@@ -14,6 +14,7 @@ beforeEach(() => {
   vi.mocked(getGame).mockReturnValue(new Promise(() => {}))
   vi.mocked(listGames).mockResolvedValue(NO_GAMES)
   vi.mocked(listOpponents).mockResolvedValue([])
+  vi.mocked(listInvites).mockResolvedValue([])
 })
 
 /** Waits until the app has navigated to this game's page, which then asks for that game. */

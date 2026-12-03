@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getGame, listGames, listOpponents } from './api/games'
+import { getGame, listGames, listInvites, listOpponents } from './api/games'
 import { NEW_GAME, NO_GAMES } from './test/games'
 import { renderAt } from './test/renderAt'
 
@@ -9,6 +9,7 @@ vi.mock('./api/games')
 beforeEach(() => {
   vi.mocked(listGames).mockResolvedValue(NO_GAMES)
   vi.mocked(listOpponents).mockResolvedValue([])
+  vi.mocked(listInvites).mockResolvedValue([])
 })
 
 describe('App', () => {

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/ApiError'
 import type { GameSummary } from '../api/game'
-import { getGame, listGames, listOpponents } from '../api/games'
+import { getGame, listGames, listInvites, listOpponents } from '../api/games'
 import { NO_GAMES } from '../test/games'
 import { renderAt } from '../test/renderAt'
 
@@ -13,6 +13,7 @@ const AGAINST_ALICE: GameSummary = {
   id: '5b0e6f1c-2f43-4d8e-9a57-0c7c9b3a4d11',
   mode: 'FRIEND',
   opponent: 'alice',
+  invitedUser: 'alice',
   yourColor: 'WHITE',
   timeControl: { minutes: 5, incrementSeconds: 0 },
   status: 'IN_PROGRESS',
@@ -25,6 +26,7 @@ const WAITING: GameSummary = {
   ...AGAINST_ALICE,
   id: '0d7a4c55-6c11-4a0b-8f1e-3b2d9e8f7a22',
   opponent: null,
+  invitedUser: 'bob',
   timeControl: null,
 }
 
@@ -34,6 +36,7 @@ const SOLO_LEFT: GameSummary = {
   id: 'c3f1e2d4-8b7a-4c6d-9e5f-1a2b3c4d5e33',
   mode: 'SOLO',
   opponent: null,
+  invitedUser: null,
   yourColor: null,
   timeControl: null,
   status: 'LEFT',
@@ -47,6 +50,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-01T18:00:00Z'))
   // The start page also loads the recent opponents for the invite form.
   vi.mocked(listOpponents).mockResolvedValue([])
+  vi.mocked(listInvites).mockResolvedValue([])
   // Opening a game leads to its page, which then stays loading: these tests are about the list.
   vi.mocked(getGame).mockReturnValue(new Promise(() => {}))
 })
@@ -71,7 +75,7 @@ describe('MyGames', () => {
     expect(screen.getByRole('heading', { name: 'My games' })).toBeInTheDocument()
     expect(await gameLines()).toEqual([
       'vs alice · 5 + 0 · In progress · 1 Dec',
-      'Waiting for a friend · In progress · 1 Dec',
+      'Waiting for bob · In progress · 1 Dec',
       'Solo · Left · 30 Nov',
     ])
     expect(listGames).toHaveBeenCalledOnce()

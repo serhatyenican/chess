@@ -66,12 +66,20 @@ const NOT_YOURS_STATUS = 403
  */
 const END_ACTIONS: Record<
   EndAction,
-  { label: string; question: string; message: string; send: (id: string) => Promise<Game> }
+  { label: string; question: string; message: string; keepLabel?: string; send: (id: string) => Promise<Game> }
 > = {
   leave: {
     label: 'Leave game',
     question: 'Leave this game?',
     message: "The game ends here and can't be continued. Its link still shows the final position.",
+    send: leaveGame,
+  },
+  cancel: {
+    label: 'Cancel invite',
+    question: 'Cancel the invite?',
+    message: "The game ends before it started, and the invited user can't join it any more.",
+    // "Cancel" next to "Cancel invite" would read as either.
+    keepLabel: 'Keep the invite',
     send: leaveGame,
   },
   resign: {
@@ -286,6 +294,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
           title={END_ACTIONS[asked].question}
           message={END_ACTIONS[asked].message}
           confirmLabel={END_ACTIONS[asked].label}
+          cancelLabel={END_ACTIONS[asked].keepLabel}
           onConfirm={() => handleEnd(asked)}
           onCancel={() => setConfirming(null)}
         />
@@ -444,7 +453,8 @@ function resultText(status: EndedStatus, winner: Color | null, viewer: Viewer): 
     case 'DRAW_AGREED':
       return 'Draw agreed.'
     case 'LEFT':
-      return 'This game was left.'
+      // A friend game can only be left while it waits for its opponent (ADR 0017): that cancels the invite.
+      return viewer.kind === 'solo' ? 'This game was left.' : 'The invitation was cancelled.'
     case 'DECLINED':
       return 'The invitation was declined.'
     default: {

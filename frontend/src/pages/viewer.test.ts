@@ -51,7 +51,7 @@ describe('what a viewer may do', () => {
 describe('endAction', () => {
   it.each<[string, ReturnType<typeof viewerOf>, Game, ReturnType<typeof endAction>]>([
     ['the owner of a solo game', { kind: 'solo' }, NEW_GAME, 'leave'],
-    ['the creator while the game waits', { kind: 'player', color: 'WHITE' }, FRIEND_GAME_WAITING, 'leave'],
+    ['the creator while the game waits', { kind: 'player', color: 'WHITE' }, FRIEND_GAME_WAITING, 'cancel'],
     ['a player once both are there', { kind: 'player', color: 'BLACK' }, FULL, 'resign'],
     ['the invited user, who declines instead', { kind: 'invited' }, INVITED, null],
     ['a player once the game has ended', { kind: 'player', color: 'WHITE' }, { ...FULL, status: 'RESIGNED' }, null],

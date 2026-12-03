@@ -26,6 +26,11 @@ public record GameSummary(
                 + "solo game, and in a friend game that still waits for its second player")
         String opponent,
 
+        @Schema(requiredMode = REQUIRED, nullable = true, description = "The username of the user a friend game is "
+                + "meant for (ADR 0021), so a game that waits for them, or that they declined, can name them; null in a "
+                + "solo game")
+        String invitedUser,
+
         @Schema(requiredMode = REQUIRED, nullable = true, description = "The color the logged-in user plays; null in "
                 + "a solo game, whose owner plays both sides")
         Color yourColor,
@@ -49,9 +54,9 @@ public record GameSummary(
      * expression can only pass columns, so the time control comes as its two stored numbers, both null for a game
      * without a time limit.
      */
-    GameSummary(UUID id, GameMode mode, String opponent, Color yourColor, Integer initialSeconds,
+    GameSummary(UUID id, GameMode mode, String opponent, String invitedUser, Color yourColor, Integer initialSeconds,
             Integer incrementSeconds, GameStatus status, Color winner, Instant updatedAt) {
-        this(id, mode, opponent, yourColor,
+        this(id, mode, opponent, invitedUser, yourColor,
                 initialSeconds == null ? null : TimeControl.ofStored(initialSeconds, incrementSeconds),
                 status, winner, updatedAt);
     }
