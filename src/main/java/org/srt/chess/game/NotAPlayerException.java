@@ -4,11 +4,20 @@ import java.util.UUID;
 
 /**
  * Thrown when a logged-in user tries to change a game they aren't a player of: someone else's solo game, or a friend
- * game they haven't joined. {@link GameExceptionHandler} turns it into a 403 (ADR 0020).
+ * game they haven't joined; or to see a game that is neither theirs nor one they are invited to (ADR 0021).
+ * {@link GameExceptionHandler} turns it into a 403 (ADR 0020).
  */
 class NotAPlayerException extends TitledException {
 
-    NotAPlayerException(UUID id) {
-        super("Not a player", "Only the players of game " + id + " may change it");
+    private NotAPlayerException(String message) {
+        super("Not a player", message);
+    }
+
+    static NotAPlayerException change(UUID id) {
+        return new NotAPlayerException("Only the players of game " + id + " may change it");
+    }
+
+    static NotAPlayerException see(UUID id) {
+        return new NotAPlayerException("Only the players of game " + id + " and its invited user may see it");
     }
 }

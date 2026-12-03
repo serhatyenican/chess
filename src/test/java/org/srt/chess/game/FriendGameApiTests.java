@@ -47,9 +47,9 @@ class FriendGameApiTests {
     RestTestClient black;
 
     /**
-     * Logged in, but not a player of the game.
+     * Logged in, but neither a player of the game nor invited to it.
      */
-    RestTestClient watcher;
+    RestTestClient stranger;
 
     UUID id;
 
@@ -63,7 +63,7 @@ class FriendGameApiTests {
         joiner = LoggedInClient.opponentFor(anonymousClient);
         white = creator.client();
         black = joiner.client();
-        watcher = LoggedInClient.strangerFor(anonymousClient).client();
+        stranger = LoggedInClient.strangerFor(anonymousClient).client();
         given(colorRandom.nextBoolean()).willReturn(true);
         id = FriendGames.startAndJoin(creator, joiner).id();
     }
@@ -95,7 +95,7 @@ class FriendGameApiTests {
 
     @Test
     void rejectsAMoveBySomeoneWhoIsNotAPlayerWithForbidden() {
-        expectNotAPlayer(move(watcher, "e2e4"));
+        expectNotAPlayer(move(stranger, "e2e4"));
 
         assertThat(get(white).lastMove()).isNull();
     }
@@ -114,13 +114,11 @@ class FriendGameApiTests {
     }
 
     @Test
-    void showsEachPlayerTheirColorAndAnyoneElseNone() {
+    void showsEachPlayerTheirColor() {
         assertThat(get(white).yourColor()).isEqualTo(Color.WHITE);
         assertThat(get(black).yourColor()).isEqualTo(Color.BLACK);
-        assertThat(get(watcher).yourColor()).isNull();
         assertThat(get(white).youPlay()).isTrue();
         assertThat(get(black).youPlay()).isTrue();
-        assertThat(get(watcher).youPlay()).isFalse();
     }
 
     @Test
@@ -136,17 +134,17 @@ class FriendGameApiTests {
         assertThat(resigned.winner()).isEqualTo(Color.WHITE);
         assertThat(resigned.legalMoves()).isEmpty();
         assertThat(resigned.yourColor()).isEqualTo(Color.BLACK);
-        GameResponse watched = get(watcher);
-        assertThat(watched.status()).isEqualTo(GameStatus.RESIGNED);
-        assertThat(watched.winner()).isEqualTo(Color.WHITE);
-        assertThat(watched.version()).isEqualTo(resigned.version());
+        GameResponse seenByWinner = get(white);
+        assertThat(seenByWinner.status()).isEqualTo(GameStatus.RESIGNED);
+        assertThat(seenByWinner.winner()).isEqualTo(Color.WHITE);
+        assertThat(seenByWinner.version()).isEqualTo(resigned.version());
     }
 
     @Test
     void rejectsResigningBySomeoneWhoIsNotAPlayer() {
-        expectNotAPlayer(changeStatus(watcher, "RESIGNED"));
+        expectNotAPlayer(changeStatus(stranger, "RESIGNED"));
 
-        assertThat(get(watcher).status()).isEqualTo(GameStatus.IN_PROGRESS);
+        assertThat(get(white).status()).isEqualTo(GameStatus.IN_PROGRESS);
     }
 
     @Test
@@ -158,7 +156,7 @@ class FriendGameApiTests {
                 .expectBody()
                 .jsonPath("$.title").isEqualTo("Game over")
                 .jsonPath("$.detail").isEqualTo("Game " + id + " has already ended: RESIGNED");
-        assertThat(get(watcher).winner()).isEqualTo(Color.BLACK);
+        assertThat(get(black).winner()).isEqualTo(Color.BLACK);
     }
 
     @Test
@@ -183,12 +181,12 @@ class FriendGameApiTests {
                 .jsonPath("$.title").isEqualTo("Status change not allowed")
                 .jsonPath("$.detail").isEqualTo("Resign instead: a game between two players ends with a winner");
 
-        assertThat(get(watcher).status()).isEqualTo(GameStatus.IN_PROGRESS);
+        assertThat(get(white).status()).isEqualTo(GameStatus.IN_PROGRESS);
     }
 
     @Test
     void checksWhoTheCallerIsBeforeRefusingToLeave() {
-        expectNotAPlayer(changeStatus(watcher, "LEFT"));
+        expectNotAPlayer(changeStatus(stranger, "LEFT"));
     }
 
     @Test
@@ -201,7 +199,7 @@ class FriendGameApiTests {
                 .getResponseBody()
                 .id();
 
-        expectNotAPlayer(watcher.post().uri("/api/games/{id}/moves", solo)
+        expectNotAPlayer(stranger.post().uri("/api/games/{id}/moves", solo)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"move\": \"e2e4\"}")
                 .exchange());

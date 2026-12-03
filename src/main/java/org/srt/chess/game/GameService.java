@@ -148,18 +148,22 @@ class GameService {
     }
 
     /**
-     * Returns the game with this id, saying whether and which side the logged-in user plays.
+     * Returns the game with this id, saying whether and which side the logged-in user plays. Only its players and its
+     * invited user may see it (ADR 0021).
      *
      * @throws GameNotFoundException if there is none
+     * @throws NotAPlayerException   if the user is neither a player nor the invited user
      */
     @Transactional(readOnly = true)
     GameResponse get(UUID userId, UUID id) {
-        return GameResponse.forCaller(find(id), userId, now());
+        Game game = find(id);
+        game.requireVisibleTo(userId);
+        return GameResponse.forCaller(game, userId, now());
     }
 
     /**
      * Returns a page of the games this user plays (#207), ongoing first, then the one that changed last first. Games
-     * they only watch aren't listed.
+     * they are only invited to aren't listed.
      *
      * @param page the number of the page, 0 for the first
      * @param size the number of games per page
