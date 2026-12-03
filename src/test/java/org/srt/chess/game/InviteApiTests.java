@@ -158,6 +158,72 @@ class InviteApiTests {
                 .expectStatus().isUnauthorized();
     }
 
+    @Test
+    void letsTheInvitedUserDeclineSoTheInviteIsGoneAndCannotBeJoined() {
+        UUID id = startInvite();
+
+        GameResponse declined = changeStatus(invited, id, "DECLINED")
+                .expectStatus().isOk()
+                .expectBody(GameResponse.class)
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(declined).isNotNull();
+        assertThat(declined.status()).isEqualTo(GameStatus.DECLINED);
+        assertThat(declined.winner()).isNull();
+        assertThat(invites(invited)).extracting(Invite::gameId).doesNotContain(id);
+        join(invited, id).expectStatus().isEqualTo(409);
+    }
+
+    @Test
+    void refusesADeclineBySomeoneOtherThanTheInvitedUser() {
+        UUID id = startInvite();
+
+        changeStatus(creator, id, "DECLINED").expectStatus().isForbidden()
+                .expectBody().jsonPath("$.title").isEqualTo("Not invited");
+        changeStatus(stranger, id, "DECLINED").expectStatus().isForbidden()
+                .expectBody().jsonPath("$.detail").isEqualTo("Only the invited user may decline game " + id);
+    }
+
+    @Test
+    void refusesADeclineAfterJoining() {
+        UUID id = startInvite();
+        FriendGames.join(invited, id);
+
+        changeStatus(invited, id, "DECLINED").expectStatus().isEqualTo(422)
+                .expectBody().jsonPath("$.detail").isEqualTo(
+                        "Resign instead: a game between two players ends with a winner");
+    }
+
+    @Test
+    void letsTheCreatorCancelSoTheInviteIsGoneAndCannotBeJoined() {
+        UUID id = startInvite();
+
+        // The invited user isn't a player, so can't leave.
+        changeStatus(invited, id, "LEFT").expectStatus().isForbidden();
+        changeStatus(creator, id, "LEFT").expectStatus().isOk();
+
+        assertThat(invites(invited)).extracting(Invite::gameId).doesNotContain(id);
+        join(invited, id).expectStatus().isEqualTo(409);
+        // The invite has already ended.
+        changeStatus(invited, id, "DECLINED").expectStatus().isEqualTo(409);
+    }
+
+    private UUID startInvite() {
+        return start(Map.of("mode", "FRIEND", "opponent", invited.username())).id();
+    }
+
+    private static RestTestClient.ResponseSpec changeStatus(LoggedInClient caller, UUID id, String status) {
+        return caller.client().patch().uri("/api/games/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("status", status))
+                .exchange();
+    }
+
+    private static RestTestClient.ResponseSpec join(LoggedInClient caller, UUID id) {
+        return caller.client().post().uri("/api/games/{id}/players", id).exchange();
+    }
+
     private static List<Invite> invites(LoggedInClient user) {
         InviteListResponse response = user.client().get().uri("/api/invites")
                 .exchange()

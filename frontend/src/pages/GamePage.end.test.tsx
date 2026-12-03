@@ -6,6 +6,7 @@ import { CHECK_STYLE, SELECTED_STYLE } from '../components/boardStyles'
 import { hasMark, square } from '../test/board'
 import {
   GAME_CHECKMATE,
+  GAME_DECLINED,
   GAME_DRAW_AGREED,
   GAME_LEFT,
   GAME_RESIGNED,
@@ -42,6 +43,7 @@ describe('a finished game', () => {
     ['a resignation', GAME_RESIGNED, 'White resigned. Black wins.'],
     ['an agreed draw', GAME_DRAW_AGREED, 'Draw agreed.'],
     ['a timeout', GAME_TIMEOUT, 'Black ran out of time. White wins.'],
+    ['a declined invite', GAME_DECLINED, 'The invitation was declined.'],
   ])('shows the result of %s instead of the turn', async (_case, game, result) => {
     await openGame(game)
 

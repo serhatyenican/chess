@@ -219,18 +219,20 @@ class GameService {
     }
 
     /**
-     * Changes the status of the game with this id. Three changes are allowed: leaving ({@code LEFT}) and, in a friend
-     * game, resigning ({@code RESIGNED}) and accepting the opponent's draw offer ({@code DRAW_AGREED}, ADR 0017). The
-     * other endings come from playing moves.
+     * Changes the status of the game with this id. Four changes are allowed: leaving ({@code LEFT}) and, in a friend
+     * game, resigning ({@code RESIGNED}), accepting the opponent's draw offer ({@code DRAW_AGREED}, ADR 0017) and
+     * declining an invite ({@code DECLINED}, ADR 0021). The other endings come from playing moves.
      * <p>
      * The requested status is checked before the game is loaded: a status no client may set is wrong for any game, so
      * it needs no database query. The switch lists every status, so a new one doesn't compile until it is decided here.
      *
-     * @throws StatusChangeNotAllowedException if the requested status is not {@code LEFT}, {@code RESIGNED} or
-     *                                         {@code DRAW_AGREED}, if a player leaves a friend game with both
-     *                                         players, or if someone resigns or agrees to a draw in a solo game
+     * @throws StatusChangeNotAllowedException if the requested status is not {@code LEFT}, {@code RESIGNED},
+     *                                         {@code DRAW_AGREED} or {@code DECLINED}, if a player leaves or the
+     *                                         invited user declines a friend game with both players, or if someone
+     *                                         resigns or agrees to a draw in a solo game
      * @throws GameNotFoundException           if there is no such game
      * @throws NotAPlayerException             if the user is not one of the game's players
+     * @throws NotInvitedException             if the user declines a game they aren't invited to
      * @throws GameOverException               if the game has already ended, or the running clock has reached zero,
      *                                         which ends it on time
      * @throws WaitingForOpponentException     if a player resigns a friend game that still waits for its second player
@@ -242,6 +244,7 @@ class GameService {
             case LEFT -> game -> game.leave(userId);
             case RESIGNED -> game -> game.resign(userId, now);
             case DRAW_AGREED -> game -> game.acceptDraw(userId, now);
+            case DECLINED -> game -> game.decline(userId);
             case IN_PROGRESS, CHECKMATE, STALEMATE, TIMEOUT -> throw new StatusChangeNotAllowedException(requested);
         };
         Game game = findInTime(id, now);

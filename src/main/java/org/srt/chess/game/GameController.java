@@ -233,8 +233,8 @@ class GameController {
     /**
      * Changes the game's status, and answers 200 with the updated game.
      * <p>
-     * Although {@code PATCH} looks like a generic update, only three changes of a game in progress are allowed (ADR
-     * 0010, ADR 0017):
+     * Although {@code PATCH} looks like a generic update, only four changes of a game in progress are allowed (ADR
+     * 0010, ADR 0017, ADR 0021):
      * <ul>
      *   <li>{@code {"status": "LEFT"}} ends the game without a winner. The owner may leave a solo game; in a friend
      *   game, the player may leave while it still waits for the second one.</li>
@@ -242,6 +242,8 @@ class GameController {
      *   player wins.</li>
      *   <li>{@code {"status": "DRAW_AGREED"}} accepts the opponent's open draw offer in a friend game: it ends without
      *   a winner.</li>
+     *   <li>{@code {"status": "DECLINED"}} declines an invite: the invited user ends the friend game that waits for
+     *   them, without a winner.</li>
      * </ul>
      * The game then has no legal moves, and its link still shows it. The errors are checked in this order, first the
      * request, then who the caller is, then the game:
@@ -250,22 +252,24 @@ class GameController {
      *   <li>422: any other status, such as {@code CHECKMATE}, since the other endings come from playing moves</li>
      *   <li>404: no game with this id</li>
      *   <li>422: resigning or agreeing to a draw in a solo game, which has no opponent</li>
-     *   <li>403: the caller is not one of the game's players</li>
+     *   <li>403: the caller is not one of the game's players, or declines a game they aren't invited to</li>
      *   <li>409: the game has already ended</li>
-     *   <li>422: leaving a friend game with both players, which must be resigned instead</li>
+     *   <li>422: leaving or declining a friend game with both players, which must be resigned instead</li>
      *   <li>409: resigning a friend game that still waits for its second player</li>
      *   <li>409: agreeing to a draw without an open offer from the opponent</li>
      * </ul>
      */
-    @Operation(summary = "Leave, resign or agree to a draw", description = "`{\"status\": \"LEFT\"}` leaves a solo "
-            + "game, or a friend game that still waits for its second player, without a winner. "
-            + "`{\"status\": \"RESIGNED\"}` resigns a friend game with both players: the other player wins. "
-            + "`{\"status\": \"DRAW_AGREED\"}` accepts the opponent's open draw offer. Only a player of the game "
-            + "may.")
-    @ApiResponse(responseCode = "200", description = "The game, now ended with status LEFT, RESIGNED or DRAW_AGREED")
+    @Operation(summary = "Leave, resign, agree to a draw or decline an invite", description = "`{\"status\": "
+            + "\"LEFT\"}` leaves a solo game, or a friend game that still waits for its second player, without a "
+            + "winner. `{\"status\": \"RESIGNED\"}` resigns a friend game with both players: the other player wins. "
+            + "`{\"status\": \"DRAW_AGREED\"}` accepts the opponent's open draw offer. These need a player of the "
+            + "game. `{\"status\": \"DECLINED\"}` lets the invited user decline a friend game that waits for them.")
+    @ApiResponse(responseCode = "200", description = "The game, now ended with status LEFT, RESIGNED, DRAW_AGREED or "
+            + "DECLINED")
     @ApiResponse(responseCode = "400", description = "A missing or unknown status, or another field in the body",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "403", description = "The caller is not one of the game's players",
+    @ApiResponse(responseCode = "403", description = "The caller is not one of the game's players, or declines a "
+            + "game they aren't invited to",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
@@ -273,9 +277,9 @@ class GameController {
             + "for its second player, agreeing to a draw without an open offer from the opponent, or another request "
             + "changed it first",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "422", description = "A status other than LEFT, RESIGNED and DRAW_AGREED, resigning or "
-            + "agreeing to a draw in a solo game, or leaving a friend game with both players", content = @Content(
-            mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "422", description = "A status other than LEFT, RESIGNED, DRAW_AGREED and DECLINED, "
+            + "resigning or agreeing to a draw in a solo game, or leaving or declining a friend game with both players",
+            content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PatchMapping("/{id}")
     GameResponse changeStatus(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
             @Valid @RequestBody ChangeGameRequest request) {

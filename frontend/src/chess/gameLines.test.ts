@@ -55,6 +55,7 @@ describe('gameLine', () => {
     ['STALEMATE', null, 'Draw'],
     ['DRAW_AGREED', null, 'Draw'],
     ['LEFT', null, 'Left'],
+    ['DECLINED', null, 'Declined'],
   ] as const)('says a friend game ended in %s with winner %s as "%s"', (status, winner, result) => {
     const game: GameSummary = { ...FRIEND_GAME, status, winner }
 

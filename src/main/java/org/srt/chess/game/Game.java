@@ -213,6 +213,31 @@ public class Game {
     }
 
     /**
+     * Ends the friend game because the invited user declined it (ADR 0021). There is no winner, and the game is kept,
+     * so the creator's link still shows it. Only the invited user may decline, and only while the game waits for them:
+     * once they have joined, the game must end with a winner, so declining is refused with a hint to resign instead,
+     * as leaving is.
+     *
+     * @param userId the id of the logged-in user who declines
+     * @throws NotInvitedException             if the user is not the game's invited user, or it has none
+     * @throws GameOverException               if the game has already ended
+     * @throws StatusChangeNotAllowedException if the invited user has already joined
+     */
+    void decline(UUID userId) {
+        if (invitedUser == null || !invitedUser.id().equals(userId)) {
+            throw NotInvitedException.decline(id);
+        }
+        if (status != GameStatus.IN_PROGRESS) {
+            throw new GameOverException(id, status);
+        }
+        if (!waitingForOpponent()) {
+            throw new StatusChangeNotAllowedException(
+                    "Resign instead: a game between two players ends with a winner");
+        }
+        status = GameStatus.DECLINED;
+    }
+
+    /**
      * Takes back the move with this number in a solo game (#176). Only the last move can be taken back, so a request
      * sent twice can't take back two moves. The position is rebuilt by playing the remaining moves from the starting
      * position, where every game starts. A game that ended in checkmate or stalemate goes on again; one that was left
@@ -460,7 +485,7 @@ public class Game {
             throw JoinNotAllowedException.ownGame(id);
         }
         if (invitedUser != null && !invitedUser.id().equals(user.id())) {
-            throw new NotInvitedException(id);
+            throw NotInvitedException.join(id);
         }
         Color color = first.color().opposite();
         addPlayer(user, color);

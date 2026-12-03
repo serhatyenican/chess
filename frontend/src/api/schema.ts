@@ -158,8 +158,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Leave, resign or agree to a draw
-         * @description `{"status": "LEFT"}` leaves a solo game, or a friend game that still waits for its second player, without a winner. `{"status": "RESIGNED"}` resigns a friend game with both players: the other player wins. `{"status": "DRAW_AGREED"}` accepts the opponent's open draw offer. Only a player of the game may.
+         * Leave, resign, agree to a draw or decline an invite
+         * @description `{"status": "LEFT"}` leaves a solo game, or a friend game that still waits for its second player, without a winner. `{"status": "RESIGNED"}` resigns a friend game with both players: the other player wins. `{"status": "DRAW_AGREED"}` accepts the opponent's open draw offer. These need a player of the game. `{"status": "DECLINED"}` lets the invited user decline a friend game that waits for them.
          */
         patch: operations["changeStatus"];
         trace?: never;
@@ -322,7 +322,7 @@ export interface components {
              * @description Whether the game goes on, and if not, how it ended
              * @enum {string}
              */
-            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT" | "RESIGNED" | "DRAW_AGREED" | "TIMEOUT";
+            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT" | "RESIGNED" | "DRAW_AGREED" | "TIMEOUT" | "DECLINED";
             /**
              * @description Who plays the game: one person moving both sides, or two players on their own devices
              * @enum {string}
@@ -380,7 +380,7 @@ export interface components {
         };
         ChangeGameRequest: {
             /** @enum {string} */
-            status: "LEFT" | "RESIGNED" | "DRAW_AGREED";
+            status: "LEFT" | "RESIGNED" | "DRAW_AGREED" | "DECLINED";
         };
         Opponent: {
             /** @description Their username, as they wrote it when they signed up */
@@ -440,7 +440,7 @@ export interface components {
              * @description Whether the game goes on, and if not, how it ended
              * @enum {string}
              */
-            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT" | "RESIGNED" | "DRAW_AGREED" | "TIMEOUT";
+            status: "IN_PROGRESS" | "CHECKMATE" | "STALEMATE" | "LEFT" | "RESIGNED" | "DRAW_AGREED" | "TIMEOUT" | "DECLINED";
             /**
              * @description The winner of a checkmate, a resignation or a timeout, otherwise null
              * @enum {string|null}
@@ -1069,7 +1069,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The game, now ended with status LEFT, RESIGNED or DRAW_AGREED */
+            /** @description The game, now ended with status LEFT, RESIGNED, DRAW_AGREED or DECLINED */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1096,7 +1096,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The caller is not one of the game's players */
+            /** @description The caller is not one of the game's players, or declines a game they aren't invited to */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1123,7 +1123,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description A status other than LEFT, RESIGNED and DRAW_AGREED, resigning or agreeing to a draw in a solo game, or leaving a friend game with both players */
+            /** @description A status other than LEFT, RESIGNED, DRAW_AGREED and DECLINED, resigning or agreeing to a draw in a solo game, or leaving or declining a friend game with both players */
             422: {
                 headers: {
                     [name: string]: unknown;

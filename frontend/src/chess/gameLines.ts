@@ -55,6 +55,8 @@ function resultLabel(game: GameSummary): string {
       return 'Draw'
     case 'LEFT':
       return 'Left'
+    case 'DECLINED':
+      return 'Declined'
   }
 }
 

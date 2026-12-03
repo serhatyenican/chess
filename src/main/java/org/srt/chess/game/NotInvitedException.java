@@ -3,12 +3,20 @@ package org.srt.chess.game;
 import java.util.UUID;
 
 /**
- * Thrown when a logged-in user tries to join a friend game that is meant for another user (ADR 0021).
- * {@link GameExceptionHandler} turns it into a 403: the caller is known, but this seat isn't theirs.
+ * Thrown when a logged-in user tries to join or decline a friend game that is meant for another user (ADR 0021).
+ * {@link GameExceptionHandler} turns it into a 403: the caller is known, but this invite isn't theirs.
  */
 class NotInvitedException extends TitledException {
 
-    NotInvitedException(UUID id) {
-        super("Not invited", "Only the invited user may join game " + id);
+    private NotInvitedException(UUID id, String action) {
+        super("Not invited", "Only the invited user may " + action + " game " + id);
+    }
+
+    static NotInvitedException join(UUID id) {
+        return new NotInvitedException(id, "join");
+    }
+
+    static NotInvitedException decline(UUID id) {
+        return new NotInvitedException(id, "decline");
     }
 }

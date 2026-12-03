@@ -111,7 +111,7 @@ class LeaveGameApiTests {
                 .expectBody()
                 .jsonPath("$.title").isEqualTo("Status change not allowed")
                 .jsonPath("$.detail").isEqualTo(
-                        "The status can only be changed to LEFT, RESIGNED or DRAW_AGREED, not to " + status);
+                        "The status can only be changed to LEFT, RESIGNED, DRAW_AGREED or DECLINED, not to " + status);
         assertThat(get(id)).isEqualTo(before);
     }
 
