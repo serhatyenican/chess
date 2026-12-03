@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/ApiError'
-import { getGame, listGames } from '../api/games'
+import { getGame, listGames, listOpponents } from '../api/games'
 import { CHECK_STYLE } from '../components/boardStyles'
 import { hasMark, pieceOn } from '../test/board'
 import { GAME_AFTER_E4, GAME_IN_CHECK, NEW_GAME, NO_GAMES } from '../test/games'
@@ -12,6 +12,7 @@ vi.mock('../api/games')
 beforeEach(() => {
   // The link back to the start page shows the user's games.
   vi.mocked(listGames).mockResolvedValue(NO_GAMES)
+  vi.mocked(listOpponents).mockResolvedValue([])
 })
 
 afterEach(() => {

@@ -85,7 +85,8 @@ See `docs/adr/` for the reasoning behind each choice.
   answer (problem type `/problems/not-logged-in`) as an ended login, so the app shows the login page. Other 401s,
   such as a wrong password at login, leave the login alone. Who is logged in comes from `useLogin()` (`src/login/`); `RequireLogin`
   guards every route except `/login` and `/signup`. Tests render the app with `renderAt(url)`, logged in as
-  `TEST_USER` unless they pass `{ loggedIn: null }` or `'ask'`.
+  `TEST_USER` unless they pass `{ loggedIn: null }` or `'ask'`. Tests that show the start page stub `listGames` and
+  `listOpponents` (the mocked API module returns `undefined` otherwise).
 - Tests sit next to the code they test as `*.test.ts(x)`; shared test setup is in `src/test/setup.ts`.
   Import `describe`/`it`/`expect` from `vitest` (no globals).
 - Keep frontend tests light: test what is sent to the API and what the user can do, finding elements by role or

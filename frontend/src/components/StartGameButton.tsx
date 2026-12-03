@@ -1,23 +1,19 @@
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../api/ApiError'
-import type { GameMode, TimeControl } from '../api/game'
-import { startGame } from '../api/games'
+import { type StartGameOptions, startGame } from '../api/games'
 
-type Props = {
-  /** The kind of game to start; without one, the server starts a solo game. */
-  mode?: GameMode
-  /** The time control of a friend game (ADR 0018); without one, the game has no time limit. */
-  timeControl?: TimeControl
+type Props = StartGameOptions & {
   /** The button's label, e.g. "New game". */
   children: ReactNode
 }
 
 /**
  * Starts a game and opens its page, whose URL is the link to come back to it. Disabled while the game is being
- * started; if that fails, it shows why and can be clicked again. Used on the start page and after a game ended.
+ * started; if that fails, it shows why and can be clicked again. Used on the start page ("Play solo") and after a game
+ * ended ("New game", "Rematch").
  */
-function StartGameButton({ mode, timeControl, children }: Props) {
+function StartGameButton({ children, ...options }: Props) {
   const navigate = useNavigate()
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -26,7 +22,7 @@ function StartGameButton({ mode, timeControl, children }: Props) {
     setStarting(true)
     setError(null)
     try {
-      const game = await startGame(mode, timeControl)
+      const game = await startGame(options)
       // No setStarting(false) here: the new game's page replaces the one this button is on.
       navigate(`/games/${game.id}`)
     } catch (e) {

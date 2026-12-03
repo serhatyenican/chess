@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/ApiError'
 import type { GameSummary } from '../api/game'
-import { getGame, listGames } from '../api/games'
+import { getGame, listGames, listOpponents } from '../api/games'
 import { NO_GAMES } from '../test/games'
 import { renderAt } from '../test/renderAt'
 
@@ -45,6 +45,8 @@ beforeEach(() => {
   // real timers.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-01T18:00:00Z'))
+  // The start page also loads the recent opponents for the invite form.
+  vi.mocked(listOpponents).mockResolvedValue([])
   // Opening a game leads to its page, which then stays loading: these tests are about the list.
   vi.mocked(getGame).mockReturnValue(new Promise(() => {}))
 })

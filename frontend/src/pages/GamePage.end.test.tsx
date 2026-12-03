@@ -31,7 +31,7 @@ afterEach(() => {
 async function openGame(game: Game) {
   vi.mocked(getGame).mockResolvedValue(game)
   const rendered = renderAt(`/games/${game.id}`)
-  await screen.findByRole('button', { name: 'New game' })
+  await screen.findByRole('button', { name: /New game|Rematch|Invite again/ })
   return rendered
 }
 
@@ -49,7 +49,7 @@ describe('a finished game', () => {
 
     expect(screen.getByText(result)).toBeInTheDocument()
     expect(screen.queryByText(/(White|Black) to move/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'New game' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /New game|Rematch|Invite again/ })).toBeInTheDocument()
   })
 
   it('names the winner of a checkmate', async () => {
@@ -118,6 +118,6 @@ describe('a finished game', () => {
 
     await user.click(screen.getByRole('button', { name: 'New game' }))
 
-    expect(startGame).toHaveBeenCalledExactlyOnceWith('FRIEND', { minutes: 3, incrementSeconds: 2 })
+    expect(startGame).toHaveBeenCalledExactlyOnceWith({ mode: 'FRIEND', timeControl: { minutes: 3, incrementSeconds: 2 } })
   })
 })
