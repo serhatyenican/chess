@@ -4,7 +4,7 @@ An online chess web app where two players play each other from different devices
 (desktop or mobile browser). A learning project focused on modern development
 practices and AI-assisted workflows.
 
-> Status: v4, accounts and invites, is being built: login, My games and invites are done; move history is next.
+> Status: v4, accounts and invites, is released. Next: v5, a bot.
 > See the GitHub milestones for the roadmap.
 
 ## What v1 can do
@@ -67,10 +67,11 @@ Players have accounts, and they invite each other by username instead of sending
   They find it under **Invites** on their start page and **Join** or **Decline** it; while it waits, you can cancel it.
   At the end of a game, **Rematch** invites the same opponent again.
 - A game is seen only by its players and the user invited to it; anyone else gets "This game isn't yours".
+- **Moves** next to the board lists the game's moves in chess notation, "1. e4 e5 2. Nf3", and marks the last one.
+  Clicking a move, the ← and → keys, or the buttons under the list show the board as it was after that move; while
+  looking back, no move can be played, and **Back to the game** returns to the current position.
 - The games played before v4 were deleted, since they had no accounts. On AWS, the data disk loses them at the first
   v4 deploy.
-
-Still to come in v4: the moves in chess notation next to the board, and stepping through a game move by move.
 
 ## Tech stack
 
