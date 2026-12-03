@@ -40,9 +40,9 @@ describe('a finished game', () => {
     ['a checkmate', GAME_CHECKMATE, 'Checkmate. Black wins.'],
     ['a stalemate', GAME_STALEMATE, "Stalemate. It's a draw."],
     ['a left game', GAME_LEFT, 'This game was left.'],
-    ['a resignation', GAME_RESIGNED, 'White resigned. Black wins.'],
+    ['a resignation', GAME_RESIGNED, 'You resigned. Black wins.'],
     ['an agreed draw', GAME_DRAW_AGREED, 'Draw agreed.'],
-    ['a timeout', GAME_TIMEOUT, 'Black ran out of time. White wins.'],
+    ['a timeout', GAME_TIMEOUT, 'Black ran out of time. You win!'],
     ['a declined invite', GAME_DECLINED, 'The invitation was declined.'],
   ])('shows the result of %s instead of the turn', async (_case, game, result) => {
     await openGame(game)
@@ -61,7 +61,7 @@ describe('a finished game', () => {
   it('names who resigned and who won', async () => {
     await openGame({ ...GAME_RESIGNED, winner: 'WHITE' })
 
-    expect(screen.getByText('Black resigned. White wins.')).toBeInTheDocument()
+    expect(screen.getByText('Black resigned. You win!')).toBeInTheDocument()
   })
 
   it('keeps the mated king highlighted', async () => {
@@ -112,12 +112,16 @@ describe('a finished game', () => {
     expect(screen.queryByText(/Checkmate/)).not.toBeInTheDocument()
   })
 
-  it('starts the new game with the same time control', async () => {
+  it('starts a rematch with the same time control', async () => {
     const { user } = await openGame(GAME_TIMEOUT)
     vi.mocked(startGame).mockReturnValue(new Promise(() => {}))
 
-    await user.click(screen.getByRole('button', { name: 'New game' }))
+    await user.click(screen.getByRole('button', { name: 'Rematch' }))
 
-    expect(startGame).toHaveBeenCalledExactlyOnceWith({ mode: 'FRIEND', timeControl: { minutes: 3, incrementSeconds: 2 } })
+    expect(startGame).toHaveBeenCalledExactlyOnceWith({
+      mode: 'FRIEND',
+      opponent: 'friend',
+      timeControl: { minutes: 3, incrementSeconds: 2 },
+    })
   })
 })

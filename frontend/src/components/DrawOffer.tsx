@@ -12,7 +12,7 @@ type DrawOfferProps = {
 }
 
 /**
- * Draw offers in a running friend game (ADR 0017): the open offer, if any, and the buttons the viewer may use.
+ * Draw offers in a running friend game (ADR 0017): the open offer, if any, and the buttons the player may use.
  *
  * It is a plain part of the page, not a pop-up, so it never hides the board while a player thinks about an offer; they
  * may also simply move, which declines it. The line about the offer is a status region that stays on the page while
@@ -32,13 +32,13 @@ function DrawOffer({ view, disabled, onOffer, onCancel, onAccept }: DrawOfferPro
 function DrawOfferButtons({ view, disabled, onOffer, onCancel, onAccept }: DrawOfferProps) {
   switch (view.kind) {
     case 'noOffer':
-      return view.canOffer ? (
+      return (
         <p>
           <button type="button" onClick={onOffer} disabled={disabled}>
             Offer draw
           </button>
         </p>
-      ) : null
+      )
     case 'yours':
       return (
         <p>
@@ -58,8 +58,6 @@ function DrawOfferButtons({ view, disabled, onOffer, onCancel, onAccept }: DrawO
           </button>
         </p>
       )
-    case 'watching':
-      return null
   }
 }
 
@@ -70,7 +68,6 @@ function offerText(view: DrawOfferView): string {
     case 'yours':
       return 'You offered a draw.'
     case 'toYou':
-    case 'watching':
       return `${colorName(view.by)} offers a draw.`
   }
 }

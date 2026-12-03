@@ -121,11 +121,6 @@ describe('the clocks', () => {
     expect(clockOrder()).toEqual(["White's clock", "Black's clock"])
   })
 
-  it('show Black above and White below to a watcher', async () => {
-    await openGame({ ...BLACK_TO_MOVE, yourColor: null })
-    expect(clockOrder()).toEqual(["Black's clock", "White's clock"])
-  })
-
   it.each([
     ['a solo game', NEW_GAME],
     ['a friend game without a time limit', UNTIMED],
@@ -163,13 +158,5 @@ describe('the result of a timeout', () => {
     liveGame.push(BLACK_RAN_OUT)
 
     expect(await screen.findByText('Black ran out of time. You win!')).toBeInTheDocument()
-  })
-
-  it('tells a watcher who ran out and who won', async () => {
-    await openGame({ ...BLACK_TO_MOVE, yourColor: null })
-
-    liveGame.push(BLACK_RAN_OUT)
-
-    expect(await screen.findByText('Black ran out of time. White wins.')).toBeInTheDocument()
   })
 })

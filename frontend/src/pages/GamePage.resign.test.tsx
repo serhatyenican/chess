@@ -52,13 +52,6 @@ describe('the ending button', () => {
     expect(pageButtons('Resign')).toEqual([])
   })
 
-  it('is missing for a watcher', async () => {
-    await openGame({ ...FULL_AS_WHITE, yourColor: null })
-
-    expect(pageButtons('Resign')).toEqual([])
-    expect(pageButtons('Leave game')).toEqual([])
-  })
-
   it('turns into "Resign" when the friend joins', async () => {
     await openGame(FRIEND_GAME_WAITING)
 
@@ -137,13 +130,5 @@ describe('the result of a resignation', () => {
     liveGame.push({ ...WHITE_RESIGNED, yourColor: null })
 
     expect(await screen.findByText('White resigned. You win!')).toBeInTheDocument()
-  })
-
-  it('tells a watcher who resigned and who won, when it is pushed', async () => {
-    await openGame({ ...FULL_AS_WHITE, yourColor: null })
-
-    liveGame.push({ ...WHITE_RESIGNED, yourColor: null })
-
-    expect(await screen.findByText('White resigned. Black wins.')).toBeInTheDocument()
   })
 })

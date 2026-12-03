@@ -98,14 +98,16 @@ describe('GamePage', () => {
     expect(consoleError).toHaveBeenCalledWith(bug)
   })
 
-  it("lets someone else only watch a user's solo game", async () => {
-    vi.mocked(getGame).mockResolvedValue({ ...GAME_AFTER_E4, youPlay: false })
+  it("says a game isn't yours when the server refuses it, with the way back (ADR 0021)", async () => {
+    vi.mocked(getGame).mockRejectedValue(
+      new ApiError(403, 'Not a player', `Only the players of game ${GAME_AFTER_E4.id} and its invited user may see it`),
+    )
 
     renderAt(`/games/${GAME_AFTER_E4.id}`)
 
-    expect(await screen.findByText('Watching · Black to move')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Leave game' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: "This game isn't yours" })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to the start page' })).toHaveAttribute('href', '/')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('has a link back to the start page', async () => {
