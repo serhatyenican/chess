@@ -52,6 +52,12 @@ describe('gameLine', () => {
     expect(gameLine(game, NOW)).toBe(`vs alice · 5 + 0 · ${result} · 1 Dec`)
   })
 
+  it('says "a friend" for an open game from before every game named its opponent (#237)', () => {
+    const game: GameSummary = { ...FRIEND_GAME, opponent: null, invitedUser: null, status: 'LEFT' }
+
+    expect(gameLine(game, NOW)).toBe('vs a friend · 5 + 0 · Cancelled · 1 Dec')
+  })
+
   it('describes a solo game in progress', () => {
     expect(gameLine(SOLO_GAME, NOW)).toBe('Solo · In progress · 1 Dec')
   })

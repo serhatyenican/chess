@@ -42,7 +42,8 @@ export function inviteLine(invite: Invite, now: Date): string {
 
 /**
  * Who the game is against: "Solo", or "vs alice" for the other player. A friend game nobody joined names the user it
- * was meant for (ADR 0021): "Waiting for alice" while it waits, "vs alice" once it was declined or cancelled.
+ * was meant for (ADR 0021): "Waiting for alice" while it waits, "vs alice" once it was declined or cancelled. Friend
+ * games from before every game named its opponent (#237) have no invited user: they say "a friend".
  */
 function opponentLabel(game: GameSummary): string {
   if (game.mode === 'SOLO') {
@@ -51,7 +52,8 @@ function opponentLabel(game: GameSummary): string {
   if (game.opponent !== null) {
     return `vs ${game.opponent}`
   }
-  return game.status === 'IN_PROGRESS' ? `Waiting for ${game.invitedUser}` : `vs ${game.invitedUser}`
+  const invited = game.invitedUser ?? 'a friend'
+  return game.status === 'IN_PROGRESS' ? `Waiting for ${invited}` : `vs ${invited}`
 }
 
 /**
