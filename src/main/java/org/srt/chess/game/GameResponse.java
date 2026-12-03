@@ -67,7 +67,7 @@ public record GameResponse(
 
         @Schema(requiredMode = REQUIRED, nullable = true, description = "The username of the user this friend game "
                 + "is meant for, the only one who may join it; it stays set after they have joined. Null in a solo "
-                + "game, and in a friend game that anyone with the link may join")
+                + "game")
         String invitedUser,
 
         @Schema(requiredMode = REQUIRED, nullable = true, description = "The winner of a checkmate, a "

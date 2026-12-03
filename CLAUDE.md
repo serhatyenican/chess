@@ -44,14 +44,15 @@ See `docs/adr/` for the reasoning behind each choice.
   every logged-in user with the link who isn't a player watches (ADR 0021 removes watchers). `GameResponse` has `yourColor` (null for a watcher and in
   a solo game), `youPlay` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
   connection. The migration to accounts deleted all games stored before v4.
-- Game invites (ADR 0021, v4 · M4, being built): no friends list. A friend game is started for one opponent,
-  `opponent` (a username, any letter case) in `POST /api/games`, stored as `games.invited_user_id` and shown as
-  `GameResponse.invitedUser`; only that user may join (403 "Not invited"); an unknown user or yourself is 422. `opponent` is optional until the browser sends it (#211, #227), then required (#237). The invited user
-  finds the waiting game in `GET /api/invites` and joins it, or declines with `PATCH` status `DECLINED`; the creator
-  cancels by leaving (`LEFT`). `GET /api/opponents` lists recent opponents, read from `players`. No push, no
-  notifications, no expiry; anyone may invite anyone. No watchers (#238 REST, #239 STOMP, #240 browser): a game is
-  visible only to its players and its invited user (whatever its status); everyone else gets 403. "Friend game" and
-  `mode: FRIEND` stay in code and API and mean "a game against another person"; the start page says "Invite a player".
+- Game invites (ADR 0021, v4 · M4, being built): no friends list. Every friend game is started for one opponent,
+  `opponent` (a username, any letter case; required for a friend game, 400 without it) in `POST /api/games`, stored
+  as `games.invited_user_id` and shown as `GameResponse.invitedUser`; only that user may join (403 "Not invited");
+  an unknown user or yourself is 422. The invited user finds the waiting game in `GET /api/invites` and joins it, or
+  declines with `PATCH` status `DECLINED`; the creator cancels by leaving (`LEFT`). `GET /api/opponents` lists recent
+  opponents, read from `players`. No push, no notifications, no expiry; anyone may invite anyone. No watchers (#238
+  REST, #239 STOMP, #240 browser): a game is visible only to its players and its invited user (whatever its status);
+  everyone else gets 403. "Friend game" and `mode: FRIEND` stay in code and API and mean "a game against another
+  person"; the start page says "Invite a player".
 - The server is the authority on chess rules and validates every move.
 - REST endpoints handle the game lifecycle and moves; from v2, WebSockets push moves to the opponent.
 - Live updates (ADR 0016): STOMP at `/api/ws` with the simple broker. After each change commits, the whole game goes to

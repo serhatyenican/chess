@@ -35,9 +35,22 @@ class TimedGameApiTests {
 
     RestTestClient client;
 
+    /**
+     * Every friend game is for one named opponent (ADR 0021): the context's second user.
+     */
+    String opponent;
+
     @BeforeEach
     void logIn() {
         client = LoggedInClient.sharedFor(anonymousClient).client();
+        opponent = LoggedInClient.opponentFor(anonymousClient).username();
+    }
+
+    /**
+     * Adds the opponent to a body that starts a friend game, so the bodies in the tests show only the time control.
+     */
+    private String withOpponent(String body) {
+        return body.replace("\"mode\": \"FRIEND\"", "\"mode\": \"FRIEND\", \"opponent\": \"" + opponent + "\"");
     }
 
     @ParameterizedTest
@@ -79,7 +92,7 @@ class TimedGameApiTests {
     })
     void showsNoClocksWithoutATimeLimit(String body) {
         var request = client.post().uri("/api/games").contentType(MediaType.APPLICATION_JSON);
-        var spec = body.isEmpty() ? request.exchange() : request.body(body).exchange();
+        var spec = body.isEmpty() ? request.exchange() : request.body(withOpponent(body)).exchange();
 
         spec.expectStatus().isCreated()
                 .expectBody()
@@ -140,7 +153,7 @@ class TimedGameApiTests {
     private RestTestClient.BodyContentSpec rejects(String body) {
         return client.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
+                .body(withOpponent(body))
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -150,7 +163,7 @@ class TimedGameApiTests {
     private GameResponse start(String body) {
         GameResponse game = client.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
+                .body(withOpponent(body))
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(GameResponse.class)

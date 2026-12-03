@@ -39,11 +39,18 @@ class StartFriendGameApiTests {
 
     String username;
 
+    /**
+     * The body that starts a friend game for the context's second user (ADR 0021).
+     */
+    String friendGameBody;
+
     @BeforeEach
     void logIn() {
         LoggedInClient user = LoggedInClient.sharedFor(anonymousClient);
         client = user.client();
         username = user.username();
+        friendGameBody = "{\"mode\": \"FRIEND\", \"opponent\": \"%s\"}"
+                .formatted(LoggedInClient.opponentFor(anonymousClient).username());
     }
 
     @Autowired
@@ -73,7 +80,7 @@ class StartFriendGameApiTests {
         // Each answer is for the logged-in user; Spring Security marks every answer like this.
         client.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"mode\": \"FRIEND\"}")
+                .body(friendGameBody)
                 .exchange()
                 .expectStatus().isCreated()
                 .expectHeader().valueMatches(HttpHeaders.CACHE_CONTROL, ".*no-store.*");
@@ -122,7 +129,7 @@ class StartFriendGameApiTests {
     private GameResponse startFriendGame() {
         GameResponse game = client.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"mode\": \"FRIEND\"}")
+                .body(friendGameBody)
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(GameResponse.class)

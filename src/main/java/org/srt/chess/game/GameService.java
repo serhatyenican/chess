@@ -78,10 +78,10 @@ class GameService {
      *
      * @param userId      the logged-in user who starts the game
      * @param timeControl the time control of a friend game, or {@code null} for no time limit
-     * @param opponent    the username of the user a friend game is meant for, in any letter case, or {@code null} for
-     *                    a game anyone with the link may join (ADR 0021)
+     * @param opponent    the username of the user a friend game is meant for, in any letter case (ADR 0021); null for
+     *                    a solo game
      * @throws InvalidTimeControlException if the time control is not one of the allowed ones, or the game is solo
-     * @throws SoloGameOpponentException   if a solo game is given an opponent
+     * @throws OpponentRequestException    if a solo game is given an opponent, or a friend game none
      * @throws InvalidOpponentException    if no user has the opponent's username, or it is the caller's own
      */
     GameResponse start(UUID userId, GameMode mode, TimeControl timeControl, String opponent) {
@@ -97,7 +97,7 @@ class GameService {
             throw InvalidTimeControlException.soloGame();
         }
         if (opponent != null) {
-            throw new SoloGameOpponentException();
+            throw OpponentRequestException.soloGame();
         }
         return GameResponse.forCaller(gameRepository.save(Game.start(owner)), owner.id(), now());
     }
@@ -106,7 +106,10 @@ class GameService {
         if (timeControl != null && !timeControl.isAllowed()) {
             throw InvalidTimeControlException.notAllowed(timeControl);
         }
-        User invitedUser = opponent == null ? null : invitedUser(creator, opponent);
+        if (opponent == null) {
+            throw OpponentRequestException.missing();
+        }
+        User invitedUser = invitedUser(creator, opponent);
         Color color = colorRandom.nextBoolean() ? Color.WHITE : Color.BLACK;
         Game game = timeControl == null
                 ? Game.startFriendGame(invitedUser)

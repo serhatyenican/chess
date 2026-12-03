@@ -3,7 +3,7 @@ package org.srt.chess.game;
 /**
  * Thrown when a friend game is started for an opponent who can't play it (ADR 0021): a username nobody has, or the
  * caller themselves. {@link GameExceptionHandler} turns it into a 422: the request is well-formed, but names no one
- * else to play. An opponent in a solo game is a {@link SoloGameOpponentException} instead.
+ * else to play. An opponent in a solo game is a {@link OpponentRequestException} instead.
  */
 class InvalidOpponentException extends TitledException {
 

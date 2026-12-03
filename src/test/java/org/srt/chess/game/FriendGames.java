@@ -11,7 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Starts friend games over real HTTP, for tests that need one but aren't about starting it. Every API test starts its
- * friend games here, so that a change to the request (such as naming the opponent, #237) changes only this class.
+ * friend games here, so that a change to the request changes only this class. Each game is for the opponent, the only
+ * user who may join it (ADR 0021).
  * Tests about the request itself ({@link StartFriendGameApiTests}, {@link TimedGameApiTests}) send their own.
  */
 final class FriendGames {
@@ -23,7 +24,7 @@ final class FriendGames {
      * Starts a friend game without a time limit, which waits for its opponent.
      *
      * @param creator  the user who starts the game and takes a seat in it
-     * @param opponent the user the game is meant for, who may join it later
+     * @param opponent the user the game is meant for, the only one who may join it (ADR 0021)
      * @return the game as the creator sees it
      */
     static GameResponse start(LoggedInClient creator, LoggedInClient opponent) {
@@ -41,6 +42,7 @@ final class FriendGames {
     static GameResponse start(LoggedInClient creator, LoggedInClient opponent, TimeControl timeControl) {
         Map<String, Object> body = new HashMap<>();
         body.put("mode", GameMode.FRIEND);
+        body.put("opponent", opponent.username());
         if (timeControl != null) {
             body.put("timeControl", timeControl);
         }

@@ -63,23 +63,22 @@ class GameController {
     /**
      * Starts a game. Answers 201 with the game, and its URL in the {@code Location} header.
      * <p>
-     * The body is optional, so the v1 frontend, which sends none, still starts a solo game, owned by the caller. For
-     * {@code {"mode": "FRIEND"}} the caller becomes its first player, and the answer carries their color. A friend
-     * game may have a time control, e.g. {@code {"mode": "FRIEND", "timeControl": {"minutes": 3,
-     * "incrementSeconds": 2}}} (ADR 0018), and an opponent, e.g. {@code {"mode": "FRIEND", "opponent": "anna"}}, the
-     * only user who may join it (ADR 0021).
+     * The body is optional, so a request without one starts a solo game, owned by the caller. A friend game names its
+     * opponent, the only user who may join it (ADR 0021), e.g. {@code {"mode": "FRIEND", "opponent": "anna"}}: the
+     * caller becomes its first player, and the answer carries their color. It may have a time control, e.g.
+     * {@code "timeControl": {"minutes": 3, "incrementSeconds": 2}} (ADR 0018).
      */
     @Operation(summary = "Start a game", description = "Without a body, starts a solo game. With "
-            + "`{\"mode\": \"FRIEND\"}`, the caller becomes the first player and gets `yourColor`. "
-            + "A friend game may have a `timeControl`; without one it has no time limit. A friend game may name its "
-            + "`opponent`, the only user who may join it; without one anyone with the link may join.")
+            + "`{\"mode\": \"FRIEND\", \"opponent\": \"anna\"}`, starts a game that only that user may join: the "
+            + "caller becomes the first player and gets `yourColor`. A friend game may have a `timeControl`; without "
+            + "one it has no time limit.")
     @ApiResponse(responseCode = "201", description = "The new game",
             headers = @Header(name = "Location", description = "The game's URL",
                     schema = @Schema(type = "string", format = "uri")),
             content = @Content(schema = @Schema(implementation = GameResponse.class)))
     @ApiResponse(responseCode = "400", description = "An unknown mode, another field in the body, a time control "
-            + "that isn't one of the allowed ones or lacks a field, an opponent that can't be a username, or a time "
-            + "control or an opponent on a solo game",
+            + "that isn't one of the allowed ones or lacks a field, a friend game without an opponent, an opponent "
+            + "that can't be a username, or a time control or an opponent on a solo game",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "422", description = "No user has the opponent's username, or it is the caller's own",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
