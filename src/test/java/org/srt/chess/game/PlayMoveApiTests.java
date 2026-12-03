@@ -21,22 +21,20 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 /**
  * Plays moves through {@code POST /api/games/{id}/moves} over real HTTP, against a Testcontainers Postgres.
  * <p>
- * The response has only the last move, not the move list, so the stored moves are read with SQL. A game that needs a
- * special position, such as one move before stalemate, gets its FEN written with SQL too: {@link Game} only changes
- * its position by playing.
+ * The stored moves are read with SQL, to check what was written. A test that only needs a position to try an illegal
+ * move in gets its FEN written with SQL: {@link Game} only changes its position by playing. Every other test plays its
+ * way there, since the move list ({@code moves}) replays the stored moves from the starting position.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @AutoConfigureRestTestClient
 @Import(TestcontainersConfiguration.class)
 class PlayMoveApiTests {
-
-    // White plays Qb5-b6 and black's king on a8 has no move left, but is not in check.
-    private static final String ONE_MOVE_BEFORE_STALEMATE = "k7/8/8/1Q6/8/8/8/K7 w - - 0 1";
 
     // White's pawn on a7 can promote on a8.
     private static final String PAWN_BEFORE_PROMOTION = "7k/P7/8/8/8/8/8/K7 w - - 0 1";
@@ -126,25 +124,49 @@ class PlayMoveApiTests {
 
     @Test
     void endsTheGameOnStalemate() {
-        UUID id = startGameAt(ONE_MOVE_BEFORE_STALEMATE);
+        UUID id = startGame();
+        // Sam Loyd's stalemate in ten moves: after 10. Qe6, black has no legal move but is not in check.
+        playAll(id, "e2e3", "a7a5", "d1h5", "a8a6", "h5a5", "h7h5", "h2h4", "a6h6", "a5c7", "f7f6",
+                "c7d7", "e8f7", "d7b7", "d8d3", "b7b8", "d3h7", "b8c8", "f7g6");
 
-        GameResponse game = play(id, "b5b6");
+        GameResponse game = play(id, "c8e6");
 
         assertThat(game.status()).isEqualTo(GameStatus.STALEMATE);
         assertThat(game.winner()).isNull();
         assertThat(game.check()).isFalse();
         assertThat(game.legalMoves()).isEmpty();
+        assertThat(game.moves().getLast().san()).isEqualTo("Qe6");
     }
 
     @Test
     void promotesAPawnToTheChosenPiece() {
-        UUID id = startGameAt(PAWN_BEFORE_PROMOTION);
+        UUID id = startGame();
+        // White's a-pawn captures its way to a7, then takes the knight on b8.
+        playAll(id, "a2a4", "b7b5", "a4b5", "a7a6", "b5a6", "c8b7", "a6a7", "g8f6");
 
-        GameResponse game = play(id, "a7a8n");
+        GameResponse game = play(id, "a7b8n");
 
-        assertThat(game.fen()).startsWith("N6k/");
-        assertThat(game.lastMove()).isEqualTo("a7a8n");
-        assertThat(storedMoves(id)).containsExactly(Map.entry(1, "a7a8n"));
+        assertThat(game.fen()).startsWith("rN1qkb1r/");
+        assertThat(game.lastMove()).isEqualTo("a7b8n");
+        assertThat(game.moves().getLast().san()).isEqualTo("axb8=N");
+        assertThat(storedMoves(id)).hasSize(9).endsWith(Map.entry(9, "a7b8n"));
+    }
+
+    @Test
+    void listsEveryMoveInOrderWithItsSanAndThePositionAfterIt() {
+        UUID id = startGame();
+        playAll(id, "e2e4", "e7e5");
+
+        GameResponse game = play(id, "g1f3");
+
+        assertThat(game.moves()).extracting(PlayedMove::ply, PlayedMove::uci, PlayedMove::san).containsExactly(
+                tuple(1, "e2e4", "e4"),
+                tuple(2, "e7e5", "e5"),
+                tuple(3, "g1f3", "Nf3"));
+        assertThat(game.moves().getFirst().fen())
+                .isEqualTo("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
+        assertThat(game.moves().getLast().fen()).isEqualTo(game.fen());
+        assertThat(get(id).moves()).isEqualTo(game.moves());
     }
 
     @ParameterizedTest
@@ -240,6 +262,10 @@ class PlayMoveApiTests {
         UUID id = startGame();
         jdbcClient.sql("update games set fen = ? where id = ?").params(fen, id).update();
         return id;
+    }
+
+    private void playAll(UUID id, String... moves) {
+        List.of(moves).forEach(move -> play(id, move));
     }
 
     private GameResponse get(UUID id) {

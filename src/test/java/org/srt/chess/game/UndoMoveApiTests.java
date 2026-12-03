@@ -56,6 +56,7 @@ class UndoMoveApiTests {
         assertThat(game).isNotNull();
         assertThat(game.fen()).isEqualTo("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
         assertThat(game.lastMove()).isEqualTo("e2e4");
+        assertThat(game.moves()).extracting(PlayedMove::uci).containsExactly("e2e4");
         assertThat(game.legalMoves()).contains("e7e5");
         assertThat(game.version()).isGreaterThan(moved.version());
         assertThat(storedPlies(id)).containsExactly(1);
