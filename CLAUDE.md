@@ -92,7 +92,8 @@ See `docs/adr/` for the reasoning behind each choice.
   `TEST_USER` unless they pass `{ loggedIn: null }` or `'ask'`. Tests that show the start page stub `listGames`,
   `listOpponents` and `listInvites` (the mocked API module returns `undefined` otherwise).
 - Tests sit next to the code they test as `*.test.ts(x)`; shared test setup is in `src/test/setup.ts`.
-  Import `describe`/`it`/`expect` from `vitest` (no globals).
+  Import `describe`/`it`/`expect` from `vitest` (no globals). Tests run in UTC (`test.env.TZ` in `vite.config.ts`), so
+  they can expect exact times of day; the app uses the browser's time zone.
 - Keep frontend tests light: test what is sent to the API and what the user can do, finding elements by role or
   label, not layout, CSS or exact wording. The view will be redesigned later on the same API, and these tests should
   survive that.

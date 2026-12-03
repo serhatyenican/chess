@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../api/ApiError'
 import type { GameSummary } from '../api/game'
@@ -13,8 +13,8 @@ type State =
 
 /**
  * The logged-in user's games (#208), from `GET /api/games`: ongoing first, then the one that changed last first, as the
- * server sorts them. One line per game, a link to its page, with ongoing games in bold (#223). Only the first page
- * for now (20 games); the server also says whether more follow.
+ * server sorts them, under the headings "Ongoing" and "Finished" (#253). One line per game (#223), a link to its page.
+ * Only the first page for now (20 games); the server also says whether more follow.
  */
 function MyGames() {
   const [state, setState] = useState<State>({ kind: 'loading' })
@@ -49,24 +49,42 @@ function MyGamesContent({ state }: { state: State }) {
       return <p>Loading your games…</p>
     case 'failed':
       return <p role="alert">{state.message}</p>
-    case 'loaded':
+    case 'loaded': {
       if (state.games.length === 0) {
         return <p>No games yet</p>
       }
+      // The server sends the ongoing games first, each group newest first; the page only shows where they split.
+      const ongoing = state.games.filter((game) => game.status === 'IN_PROGRESS')
+      const finished = state.games.filter((game) => game.status !== 'IN_PROGRESS')
       return (
-        <ul>
-          {state.games.map((game) => {
-            const line = gameLine(game, state.loadedAt)
-            return (
-              <li key={game.id}>
-                {/* A real link, so a game can also be opened in a new tab. */}
-                <Link to={`/games/${game.id}`}>{game.status === 'IN_PROGRESS' ? <strong>{line}</strong> : line}</Link>
-              </li>
-            )
-          })}
-        </ul>
+        <>
+          <GameGroup title="Ongoing" games={ongoing} loadedAt={state.loadedAt} />
+          <GameGroup title="Finished" games={finished} loadedAt={state.loadedAt} />
+        </>
       )
+    }
   }
+}
+
+/** One group of games under its own heading, one line per game; nothing for a group without games. */
+function GameGroup({ title, games, loadedAt }: { title: string; games: GameSummary[]; loadedAt: Date }) {
+  const headingId = useId()
+  if (games.length === 0) {
+    return null
+  }
+  return (
+    <section aria-labelledby={headingId}>
+      <h3 id={headingId}>{title}</h3>
+      <ul>
+        {games.map((game) => (
+          <li key={game.id}>
+            {/* A real link, so a game can also be opened in a new tab. */}
+            <Link to={`/games/${game.id}`}>{gameLine(game, loadedAt)}</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 function failureMessage(e: unknown): string {

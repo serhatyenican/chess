@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { GameSummary, Invite } from '../api/game'
 import { gameLine, inviteLine } from './gameLines'
 
-// Midday UTC, so the day is the same in every time zone the tests might run in.
-const NOW = new Date('2026-12-01T12:00:00Z')
+// The day after the games below changed, so their lines show the day; the tests run in UTC (src/test/setup.ts).
+const NOW = new Date('2026-12-02T12:00:00Z')
 
 /** A 5 + 0 friend game against alice, in which the logged-in user plays White. */
 const FRIEND_GAME: GameSummary = {
@@ -95,6 +95,12 @@ describe('gameLine', () => {
     expect(gameLine(game, NOW)).toBe(`Solo · ${result} · 1 Dec`)
   })
 
+  it('shows the time instead of the day for a game that changed today', () => {
+    const game: GameSummary = { ...SOLO_GAME, updatedAt: '2026-12-02T09:11:00Z' }
+
+    expect(gameLine(game, NOW)).toBe('Solo · In progress · 09:11')
+  })
+
   it('adds the year for a game that last changed in another year', () => {
     const game: GameSummary = { ...SOLO_GAME, updatedAt: '2025-12-30T12:00:00Z' }
 
@@ -116,5 +122,11 @@ describe('inviteLine', () => {
 
   it('leaves out the time control of a game without a time limit', () => {
     expect(inviteLine({ ...INVITE, timeControl: null }, NOW)).toBe('alice invited you · 1 Dec')
+  })
+
+  it('shows the time of an invite from today', () => {
+    const invite: Invite = { ...INVITE, invitedAt: '2026-12-02T08:05:00Z' }
+
+    expect(inviteLine(invite, NOW)).toBe('alice invited you · 5 + 0 · 08:05')
   })
 })
