@@ -25,8 +25,11 @@ import static org.mockito.BDDMockito.given;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 /**
- * Opens a friend game in several STOMP connections, like tabs on different devices, and checks what a watcher
+ * Opens a friend game in several STOMP connections, like tabs on different devices, and checks what an observer
  * subscribed to the game's presence topic receives (ADR 0016). The creator's color is mocked to white.
+ * <p>
+ * The observer is White on a connection of its own that subscribes only to the presence topic: that holds no seat, so
+ * it changes nothing it observes. Nobody else may subscribe (ADR 0021).
  * <p>
  * Each connection's frames are handled in order, and a change of presence is pushed before the next frame of the
  * same connection is handled. So after a connection's last frame, the next presence message reflects it, and a test
@@ -82,9 +85,9 @@ class PresenceApiTests {
     LoggedInClient black;
 
     /**
-     * Logged in, but not a player of the game.
+     * Who observes the presence: White, on a connection that holds no seat.
      */
-    LoggedInClient watcher;
+    LoggedInClient observer;
 
     StompTestClient.Subscription presence;
 
@@ -95,10 +98,10 @@ class PresenceApiTests {
         opponent = LoggedInClient.opponentFor(anonymousClient).client();
         white = user;
         black = LoggedInClient.opponentFor(anonymousClient);
-        watcher = LoggedInClient.strangerFor(anonymousClient);
+        observer = white;
         given(colorRandom.nextBoolean()).willReturn(true);
         id = FriendGames.start(white, black).id();
-        presence = watch(open(StompTestClient.connect(port, watcher.cookieHeader(), messagingTemplate, jsonMapper)));
+        presence = watch(open(StompTestClient.connect(port, observer.cookieHeader(), messagingTemplate, jsonMapper)));
     }
 
     @AfterEach
@@ -112,7 +115,7 @@ class PresenceApiTests {
         openGame(white);
         assertThat(presence.next(Presence.class)).isEqualTo(WHITE);
 
-        StompTestClient.Subscription latecomer = watch(open(StompTestClient.connect(port, watcher.cookieHeader(),
+        StompTestClient.Subscription latecomer = watch(open(StompTestClient.connect(port, observer.cookieHeader(),
                 messagingTemplate, jsonMapper)));
 
         assertThat(latecomer.next(Presence.class)).isEqualTo(WHITE);
@@ -159,9 +162,9 @@ class PresenceApiTests {
     }
 
     @Test
-    void neverShowsSomeoneWhoIsNotAPlayerOnline() throws Exception {
+    void neverShowsTheInvitedUserOnlineBeforeTheyJoin() throws Exception {
         presence.next(Presence.class);
-        StompTestClient tab = open(StompTestClient.connect(port, watcher.cookieHeader(), messagingTemplate,
+        StompTestClient tab = open(StompTestClient.connect(port, black.cookieHeader(), messagingTemplate,
                 jsonMapper));
 
         tab.subscribe(GameBroadcaster.topic(id));

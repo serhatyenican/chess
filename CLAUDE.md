@@ -41,8 +41,8 @@ See `docs/adr/` for the reasoning behind each choice.
   (game, color, user). A solo game has one player, its owner, with no color, who moves both sides; a friend game has
   one per color, and one user can't take both seats (joining your own game answers 409). Who may change a game is
   decided by the logged-in user; a logged-in user who may not gets 403 ("Not a player", "Not your turn"). Only the
-  players and the invited user may read a game (ADR 0021, #238; 403 "Not a player" otherwise); STOMP still lets
-  anyone subscribe until #239. `GameResponse` has `yourColor` (null in a solo game and for the invited user before
+  players and the invited user may read a game or subscribe to it (ADR 0021; 403 "Not a player", or a STOMP
+  `ERROR` frame). `GameResponse` has `yourColor` (null in a solo game and for the invited user before
   they join), `youPlay` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
   connection. The migration to accounts deleted all games stored before v4.
 - Game invites (ADR 0021, v4 · M4, being built): no friends list. Every friend game is started for one opponent,
@@ -57,8 +57,10 @@ See `docs/adr/` for the reasoning behind each choice.
 - The server is the authority on chess rules and validates every move.
 - REST endpoints handle the game lifecycle and moves; from v2, WebSockets push moves to the opponent.
 - Live updates (ADR 0016): STOMP at `/api/ws` with the simple broker. After each change commits, the whole game goes to
-  `/topic/games/{id}` (as a watcher sees it: `yourColor` null, `youPlay` false); browsers order updates by the game's `version` and
-  catch up with `GET` after every (re)connect. Moves stay on REST. Presence goes to `/topic/games/{id}/presence`.
+  `/topic/games/{id}` (as nobody's own view: `yourColor` null, `youPlay` false); browsers order updates by the game's
+  `version` and catch up with `GET` after every (re)connect. Moves stay on REST. Presence goes to
+  `/topic/games/{id}/presence` and counts only players. `SubscriptionGuard` lets only a game's players and its invited
+  user subscribe to these two topics, and refuses every other destination with an `ERROR` frame.
 - Game clocks (ADR 0018, from v3): only friend games can be timed, from a fixed list (no limit, 3+2, 5+0, 10+0, 10+5,
   30+0). The clock state lives on the `games` row (time left at the start of the turn, `turn_started_at`,
   `clock_deadline`), so clock changes raise `version` and are pushed like any change. The server's clock is the truth

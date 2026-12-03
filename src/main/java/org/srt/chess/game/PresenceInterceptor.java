@@ -26,7 +26,8 @@ import java.util.UUID;
  *   the broker then closes it, and Spring sends a {@code DISCONNECT} on its behalf.</li>
  * </ul>
  * The connection's user is the login of the WebSocket handshake, which needs login (ADR 0019): Spring puts it on
- * every frame, so the browser sends no token (ADR 0020). A user who isn't a player of the game only watches.
+ * every frame, so the browser sends no token (ADR 0020). The invited user may subscribe too ({@link SubscriptionGuard})
+ * but holds no seat until they have joined: presence counts only players.
  * <p>
  * The frames are handled in {@link #afterMessageHandled}, once the broker has handled them: only then is a new
  * subscription registered, so a push can't overtake it. Each connection's frames are handled one at a time, in order
@@ -116,7 +117,7 @@ class PresenceInterceptor implements ExecutorChannelInterceptor {
     /**
      * Returns the id of the connection's logged-in user, from the login of its handshake.
      */
-    private static Optional<UUID> userId(StompHeaderAccessor accessor) {
+    static Optional<UUID> userId(StompHeaderAccessor accessor) {
         return Optional.ofNullable(accessor.getUser())
                 .filter(Authentication.class::isInstance)
                 .map(user -> ((Authentication) user).getPrincipal())

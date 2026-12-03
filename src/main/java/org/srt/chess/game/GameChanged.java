@@ -4,10 +4,10 @@ import java.time.Instant;
 
 /**
  * Published by {@link GameService} when a game changed: a player joined, a move was played, or the game was left.
- * {@link GameBroadcaster} sends it to everyone watching once the transaction has committed (ADR 0016).
+ * {@link GameBroadcaster} sends it to the game's subscribers once the transaction has committed (ADR 0016).
  *
- * @param game the game as anyone sees it who isn't one of its players: without {@code yourColor}, and with
- *             {@code youPlay} false, because it goes to everyone
+ * @param game the game as nobody's own view: without {@code yourColor}, and with {@code youPlay} false, because
+ *             every subscriber gets the same message
  */
 record GameChanged(GameResponse game) {
 
