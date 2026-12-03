@@ -165,6 +165,12 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   // The ply whose position the board shows while looking back at an earlier move (#235), or null while it follows the
   // game. A pushed game doesn't change it, so a new move doesn't make the view jump.
   const [viewedPly, setViewedPly] = useState<number | null>(null)
+  // A move taken back while looking at it, or before it, leaves nothing to look back at: the board follows the game
+  // again. Clearing it, not just ignoring it, keeps it from coming back once more moves are played. Setting state
+  // while rendering is React's way to adjust state to new data: it draws again at once, before anything is shown.
+  if (viewedPly !== null && viewedPly >= game.moves.length) {
+    setViewedPly(null)
+  }
 
   /** Shows a game from the server, unless the one shown is newer; see applyUpdate for the rules. */
   function showGame(update: Game, source: UpdateSource) {
@@ -225,8 +231,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const viewer = viewerOf(game)
   const bottom = boardSide(viewer)
   const top = opponent(bottom)
-  // A move taken back while looking at it leaves nothing to look at: the board follows the game again.
-  const lookingBack = viewedPly !== null && viewedPly < game.moves.length
+  const lookingBack = viewedPly !== null
   // The board and the captured pieces show the position looked at; everything else stays with the game itself.
   const shown = lookingBack ? positionAfter(game, viewedPly) : game
   const captured = capturedPieces(shown.fen)
@@ -279,7 +284,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
             clock={<SideClock game={game} color={bottom} />}
           />
         </div>
-        <MoveList moves={game.moves} viewedPly={lookingBack ? viewedPly : null} onView={setViewedPly} />
+        <MoveList moves={game.moves} viewedPly={viewedPly} onView={setViewedPly} />
       </div>
       {offer && (
         <DrawOffer
