@@ -4,7 +4,7 @@ An online chess web app where two players play each other from different devices
 (desktop or mobile browser). A learning project focused on modern development
 practices and AI-assisted workflows.
 
-> Status: v3, timed games, is released. Next: v4, accounts and friends.
+> Status: v4, accounts and invites, is being built: login, My games and invites are done; move history is next.
 > See the GitHub milestones for the roadmap.
 
 ## What v1 can do
@@ -33,6 +33,8 @@ Two people play each other from their own devices.
   can withdraw it until then.
 - A test session runs on AWS (see "Run on AWS" below).
 
+From v4, a game is started by inviting a player instead of sending its link, and nobody watches.
+
 ## What v3 adds
 
 A friend game can be played against the clock.
@@ -51,11 +53,31 @@ And on the board:
 - **Undo** in a solo game takes back the last move, again and again back to the start, also after checkmate or
   stalemate.
 
+## What v4 adds
+
+Players have accounts, and they invite each other by username instead of sending a link.
+
+- **Sign up** with a username (3–20 letters, digits or `_`, not case-sensitive) and a password (at least 8
+  characters), **log in** and **log out**. Nothing works without logging in; a game link opened while logged out
+  goes to the login page, then back to the game. A login lasts up to 30 days, also across restarts and deploys.
+- Your seat in a game belongs to your account, so you can continue a game on another device by logging in there.
+- **My games** on the start page lists your games, ongoing ones first, then the finished ones, newest first: the
+  opponent (or "Solo"), the time control, the result, and the time for today or else the date. A click opens the game.
+- **Invite a player** starts a game against one person: type their username, or pick someone you played before.
+  They find it under **Invites** on their start page and **Join** or **Decline** it; while it waits, you can cancel it.
+  At the end of a game, **Rematch** invites the same opponent again.
+- A game is seen only by its players and the user invited to it; anyone else gets "This game isn't yours".
+- The games played before v4 were deleted, since they had no accounts. On AWS, the data disk loses them at the first
+  v4 deploy.
+
+Still to come in v4: the moves in chess notation next to the board, and stepping through a game move by move.
+
 ## Tech stack
 
 - Backend: Java 25, Spring Boot 4 (Spring MVC on virtual threads), Gradle, our own chess engine in pure Java
 - Database: PostgreSQL with Flyway, via Docker Compose for local development
-- API: REST, documented with OpenAPI and Swagger UI (springdoc)
+- API: REST, documented with OpenAPI and Swagger UI (springdoc); WebSockets with STOMP push game changes and presence
+- Security: Spring Security with username and password, sessions stored in Postgres by Spring Session JDBC
 - Frontend: React, Vite and TypeScript in `frontend/`, with React Router and react-chessboard; its API types are
   generated from the OpenAPI spec
 - Tests: JUnit 5, AssertJ and Testcontainers; Vitest and React Testing Library
@@ -88,9 +110,10 @@ Requirements: JDK 25, Docker, and Node.js in the LTS version from `frontend/.nvm
    npm run dev                   # serves the app on http://localhost:5173
    ```
 
-4. Open http://localhost:5173 and click **New game**. The frontend's dev server forwards `/api` requests to Spring,
-   so the browser only talks to port 5173.
-   Until the login page arrives (#201), the API refuses the browser's calls with 401; try the API as below instead.
+4. Open http://localhost:5173, sign up, and click **New game**. The frontend's dev server forwards `/api` requests to
+   Spring, so the browser only talks to port 5173.
+   To play against yourself as two players, sign up a second account in another browser or a private window: the
+   login is a cookie, so each of them has its own.
 
 Without Docker Compose and `.env`, `./gradlew bootTestRun` replaces steps 1 and 2: it starts the backend against a
 throwaway Testcontainers Postgres (Docker must still be running; games are lost when it stops).
@@ -117,6 +140,8 @@ curl -s -c "$jar" -b "$jar" localhost:8080/api/session    # 401, but hands out t
 curl -s -c "$jar" -b "$jar" -H "X-XSRF-TOKEN: $(token)" -H 'Content-Type: application/json' \
      -d '{"username": "serhat", "password": "a password"}' localhost:8080/api/users      # sign up, logs in
 curl -s -c "$jar" -b "$jar" -H "X-XSRF-TOKEN: $(token)" -X POST localhost:8080/api/games    # start a solo game
+curl -s -c "$jar" -b "$jar" -H "X-XSRF-TOKEN: $(token)" -H 'Content-Type: application/json' \
+     -d '{"mode": "FRIEND", "opponent": "alice"}' localhost:8080/api/games   # invite alice, who must have signed up
 curl -s -c "$jar" -b "$jar" -H "X-XSRF-TOKEN: $(token)" -X DELETE localhost:8080/api/session # log out
 ```
 
@@ -192,7 +217,8 @@ setup above, with `AWS_PROFILE` set and a valid sign-in.
    app answers. It ends with the address, `https://<id>.cloudfront.net`. Each session gets a new one. Creating the
    session takes about 5 minutes, mostly CloudFront.
 
-2. Play, on any device: open the address in a browser.
+2. Play, on any device: open the address in a browser and log in. (From v4 the app needs a login; that it works
+   behind CloudFront is still to be checked, in #202.)
 
 3. Remove the session when you're done (Terraform asks for `yes` again, then takes a few minutes):
 
