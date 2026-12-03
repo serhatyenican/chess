@@ -3,6 +3,8 @@ import type {
   Game,
   GameList,
   GameMode,
+  Invite,
+  InviteList,
   Opponent,
   OpponentList,
   PlayMoveRequest,
@@ -13,8 +15,8 @@ import { type Init, jsonBody, send } from './http'
 
 // The client for the game endpoints (ADR 0010). Components call these functions and never `fetch` itself; the
 // requests go out through http.ts, which adds the CSRF token.
-// Every function but listGames resolves to the game as the server now has it, or rejects with an ApiError. The server
-// knows who is asking from the login, so `yourColor` and `youPlay` in each answer are about the logged-in user
+// Every function but the list ones resolves to the game as the server now has it, or rejects with an ApiError. The
+// server knows who is asking from the login, so `yourColor` and `youPlay` in each answer are about the logged-in user
 // (ADR 0020).
 
 /** What to start: everything left out means a solo game. */
@@ -39,6 +41,12 @@ export function startGame({ mode, timeControl, opponent }: StartGameOptions = {}
   }
   // JSON.stringify leaves out fields that are undefined, so only the ones given are sent.
   return request('/api/games', jsonBody('POST', { mode, timeControl, opponent } satisfies StartGameRequest))
+}
+
+/** Loads the friend games that wait for the logged-in user to join them, the newest first: `GET /api/invites`. */
+export async function listInvites(): Promise<Invite[]> {
+  const list = await send<InviteList>('/api/invites')
+  return list.invites
 }
 
 /**
@@ -70,6 +78,14 @@ export function joinGame(id: string): Promise<Game> {
 /** Plays a move in UCI notation, e.g. "e2e4" or "e7e8q": `POST /api/games/{id}/moves`. */
 export function playMove(id: string, move: string): Promise<Game> {
   return request(`${gamePath(id)}/moves`, jsonBody('POST', { move } satisfies PlayMoveRequest))
+}
+
+/**
+ * Declines an invite: `PATCH /api/games/{id}` with status DECLINED (ADR 0021). Only the invited user may, while the
+ * game waits for them.
+ */
+export function declineGame(id: string): Promise<Game> {
+  return request(gamePath(id), jsonBody('PATCH', { status: 'DECLINED' } satisfies ChangeGameRequest))
 }
 
 /** Leaves a game in progress: `PATCH /api/games/{id}` with status LEFT. */

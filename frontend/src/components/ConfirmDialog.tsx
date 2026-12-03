@@ -7,6 +7,8 @@ type ConfirmDialogProps = {
   message: string
   /** The label of the button that confirms, such as "Leave game". */
   confirmLabel: string
+  /** The label of the button that does nothing: "Cancel" unless that would be confusing, as next to "Cancel invite". */
+  cancelLabel?: string
   onConfirm: () => void
   /** The Cancel button, Escape, or a click outside the dialog. */
   onCancel: () => void
@@ -16,7 +18,14 @@ type ConfirmDialogProps = {
  * Asks to confirm an action that can't be undone. Cancel has the focus, so pressing Enter by accident does nothing
  * harmful.
  */
-function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) {
+function ConfirmDialog({
+  title,
+  message,
+  confirmLabel,
+  cancelLabel = 'Cancel',
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
   return (
     <ModalDialog label={title} onCancel={onCancel}>
       <div style={{ padding: 16 }}>
@@ -26,7 +35,7 @@ function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCancel }: Co
         <p>{message}</p>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" onClick={onCancel} autoFocus>
-            Cancel
+            {cancelLabel}
           </button>
           <button type="button" onClick={onConfirm}>
             {confirmLabel}

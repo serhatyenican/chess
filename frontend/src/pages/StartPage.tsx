@@ -1,11 +1,13 @@
 import InvitePlayerForm from '../components/InvitePlayerForm'
+import InvitesList from '../components/InvitesList'
 import MyGames from '../components/MyGames'
 import StartGameButton from '../components/StartGameButton'
 
 /**
  * The start page: "Play solo" starts a game where one person moves both sides, "Invite a player" one for an opponent
  * chosen by username (ADR 0021), with the time control picked next to it (ADR 0018). Either opens the new game's page.
- * Below them, the logged-in user's games (#208).
+ * Below them, the games the logged-in user is invited to (#228), shown only if there are any, and their own games
+ * (#208).
  */
 function StartPage() {
   return (
@@ -15,6 +17,7 @@ function StartPage() {
         <StartGameButton>Play solo</StartGameButton>
       </div>
       <InvitePlayerForm />
+      <InvitesList />
       <MyGames />
     </section>
   )

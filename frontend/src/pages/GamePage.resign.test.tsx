@@ -45,10 +45,10 @@ describe('the ending button', () => {
     expect(pageButtons('Leave game')).toEqual([])
   })
 
-  it('is "Leave game" for the creator while the game waits for the friend', async () => {
+  it('is "Cancel invite" for the creator while the game waits for the friend', async () => {
     await openGame(FRIEND_GAME_WAITING)
 
-    expect(pageButton('Leave game')).toBeEnabled()
+    expect(pageButton('Cancel invite')).toBeEnabled()
     expect(pageButtons('Resign')).toEqual([])
   })
 
@@ -58,7 +58,7 @@ describe('the ending button', () => {
     liveGame.push({ ...FULL_AS_WHITE, version: 1, yourColor: null })
 
     expect(await screen.findByRole('button', { name: 'Resign' })).toBeEnabled()
-    expect(pageButtons('Leave game')).toEqual([])
+    expect(pageButtons('Cancel invite')).toEqual([])
   })
 })
 
@@ -110,9 +110,9 @@ describe('resigning', () => {
     expect(resignGame).not.toHaveBeenCalled()
   })
 
-  it('closes "Leave this game?" when the friend joins meanwhile', async () => {
+  it('closes "Cancel the invite?" when the friend joins meanwhile', async () => {
     const { user } = await openGame(FRIEND_GAME_WAITING)
-    await user.click(pageButton('Leave game'))
+    await user.click(pageButton('Cancel invite'))
 
     liveGame.push({ ...FULL_AS_WHITE, version: 1, yourColor: null })
 

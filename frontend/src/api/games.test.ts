@@ -4,9 +4,11 @@ import type { Game } from './game'
 import {
   acceptDraw,
   cancelDrawOffer,
+  declineGame,
   getGame,
   joinGame,
   leaveGame,
+  listInvites,
   listOpponents,
   offerDraw,
   playMove,
@@ -181,6 +183,22 @@ describe('friend games', () => {
     await startGame({ mode: 'FRIEND', opponent: 'anna' })
 
     expect(sentRequest()).toMatchObject({ body: '{"mode":"FRIEND","opponent":"anna"}' })
+  })
+
+  it('listInvites gets the invites and returns their list', async () => {
+    const invite = { gameId: ID, invitedBy: 'anna', timeControl: null, invitedAt: '2026-12-01T12:00:00Z' }
+    respondWith(200, { invites: [invite] })
+
+    await expect(listInvites()).resolves.toEqual([invite])
+    expect(sentRequest()).toMatchObject({ url: '/api/invites', method: 'GET' })
+  })
+
+  it('declineGame patches the status to DECLINED', async () => {
+    respondWith(200, { ...FRIEND_GAME, status: 'DECLINED' })
+
+    await declineGame(ID)
+
+    expect(sentRequest()).toMatchObject({ url: `/api/games/${ID}`, method: 'PATCH', body: '{"status":"DECLINED"}' })
   })
 
   it('listOpponents gets the opponents and returns their list', async () => {

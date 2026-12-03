@@ -5,7 +5,7 @@ import type { Game } from '../api/game'
 import { getGame, leaveGame } from '../api/games'
 import { SELECTED_STYLE } from '../components/boardStyles'
 import { hasMark, square } from '../test/board'
-import { GAME_CHECKMATE, GAME_LEFT, NEW_GAME } from '../test/games'
+import { FRIEND_GAME_WAITING, GAME_CHECKMATE, GAME_LEFT, NEW_GAME } from '../test/games'
 import { renderAt } from '../test/renderAt'
 
 // "Leave game" (#90): asks first, then ends the game; the page then shows it as left (#89).
@@ -122,5 +122,26 @@ describe('leaving a game', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('has already ended')
     expect(await screen.findByText('This game was left.')).toBeInTheDocument()
     expect(getGame).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('cancelling an invite (ADR 0021)', () => {
+  /** The page's "Cancel invite" button, not the one in the confirmation dialog, which has the same name. */
+  function cancelButton() {
+    return screen.getAllByRole('button', { name: 'Cancel invite' }).find((button) => !button.closest('dialog'))!
+  }
+
+  it('asks first, then leaves the waiting game and shows the invite as cancelled', async () => {
+    const { user } = await openGame(FRIEND_GAME_WAITING)
+    vi.mocked(leaveGame).mockResolvedValue({ ...FRIEND_GAME_WAITING, version: 1, status: 'LEFT' })
+
+    await user.click(cancelButton())
+    const dialog = screen.getByRole('dialog', { name: 'Cancel the invite?' })
+    expect(within(dialog).getByRole('button', { name: 'Keep the invite' })).toHaveFocus()
+    expect(leaveGame).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel invite' }))
+
+    expect(leaveGame).toHaveBeenCalledExactlyOnceWith(FRIEND_GAME_WAITING.id)
+    expect(await screen.findByText('The invitation was cancelled.')).toBeInTheDocument()
   })
 })

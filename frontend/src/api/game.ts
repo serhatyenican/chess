@@ -22,6 +22,12 @@ export type GameList = components['schemas']['GameListResponse']
 /** One of the logged-in user's games, as the list of their games shows it. */
 export type GameSummary = components['schemas']['GameSummary']
 
+/** A friend game that waits for the logged-in user to join it (#225): `GET /api/invites`. */
+export type Invite = components['schemas']['Invite']
+
+/** The logged-in user's invites. */
+export type InviteList = components['schemas']['InviteListResponse']
+
 /** A user the logged-in user played a friend game with (#210). */
 export type Opponent = components['schemas']['Opponent']
 
