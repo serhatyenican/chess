@@ -153,11 +153,13 @@ v5 bot (#68), v6 mobile (#71).
   security setup needs.
 - API tests over real HTTP log in with `LoggedInClient` (test sources): `sharedFor(anonymousClient)` gives the test
   context's one user, whose client sends the session cookie and CSRF token; `opponentFor` a second one, for the other
-  player of a friend game; `watcherFor` a third, who plays none of the games; `signUp` gives a fresh user, for tests that log out or need more users. Unit and repository
-  tests make accounts with `TestUsers.user(name)`; repository tests store them first. Friend games are started in
-  one place, so a change to how they start touches only it: API tests use `FriendGames` (`start`, `startAndJoin`),
-  unit and repository tests `TestGames` (`waitingFriendGame`, `friendGame`, `friendGameWithoutPlayers`). Only tests
-  about the start request itself (`StartFriendGameApiTests`, `TimedGameApiTests`) send their own. The STOMP test client takes its `cookieHeader()` for the handshake.
+  player of a friend game; `strangerFor` a third, who plays none of the games and is invited to none; `signUp` gives
+  a fresh user, for tests that log out or need more users. Unit and repository tests make accounts with
+  `TestUsers.user(name)`; repository tests store them first. Friend games are started in one place, so a change to
+  how they start touches only it: API tests use `FriendGames` (`start`, `startAndJoin`), unit and repository tests
+  `TestGames` (`waitingFriendGame`, `friendGame`, `friendGameWithoutPlayers`). Only tests about the start request
+  itself (`StartFriendGameApiTests`, `TimedGameApiTests`) send their own. The STOMP test client takes its
+  `cookieHeader()` for the handshake.
 - Scheduled jobs (`@Scheduled`) don't run in tests (`chess.scheduling.enabled: false` in
   `src/test/resources/config/application.yaml`); tests call the job's method directly. Tests that depend on time
   replace the `Clock` bean with `MutableClock` via `@TestBean`.

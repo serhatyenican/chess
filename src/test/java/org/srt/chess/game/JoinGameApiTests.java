@@ -138,7 +138,7 @@ class JoinGameApiTests {
         join(id).expectStatus().isCreated();
 
         // Someone who isn't invited learns the game is full: the seats are checked before the invite.
-        LoggedInClient.watcherFor(anonymousClient).client().post().uri("/api/games/{id}/players", id)
+        LoggedInClient.strangerFor(anonymousClient).client().post().uri("/api/games/{id}/players", id)
                 .exchange()
                 .expectStatus().isEqualTo(409)
                 .expectBody()
