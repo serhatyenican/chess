@@ -13,6 +13,9 @@ export type GameStatus = Game['status']
 // Taken from the answer rather than the request, whose `mode` may also be null (meaning SOLO).
 export type GameMode = Game['mode']
 
+/** One move of a game (#233): its ply, UCI for the board, SAN for reading, and the position after it. */
+export type PlayedMove = components['schemas']['PlayedMove']
+
 /** Minutes per side, plus seconds added after each move (ADR 0018). */
 export type TimeControl = components['schemas']['TimeControl']
 
