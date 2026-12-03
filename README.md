@@ -110,8 +110,8 @@ Requirements: JDK 25, Docker, and Node.js in the LTS version from `frontend/.nvm
    npm run dev                   # serves the app on http://localhost:5173
    ```
 
-4. Open http://localhost:5173, sign up, and click **New game**. The frontend's dev server forwards `/api` requests to
-   Spring, so the browser only talks to port 5173.
+4. Open http://localhost:5173, sign up, and click **Play solo**, or invite a player. The frontend's dev server forwards
+   `/api` requests to Spring, so the browser only talks to port 5173.
    To play against yourself as two players, sign up a second account in another browser or a private window: the
    login is a cookie, so each of them has its own.
 
