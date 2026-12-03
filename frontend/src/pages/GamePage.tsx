@@ -21,6 +21,7 @@ import Clock from '../components/Clock'
 import ConfirmDialog from '../components/ConfirmDialog'
 import DrawOffer from '../components/DrawOffer'
 import GameBoard from '../components/GameBoard'
+import MoveList from '../components/MoveList'
 import SideBar from '../components/SideBar'
 import StartGameButton from '../components/StartGameButton'
 import { applyUpdate, type UpdateSource } from './gameUpdates'
@@ -243,28 +244,35 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
       )}
       {connection === 'lost' && <p role="status">Connection lost, reconnecting…</p>}
       {error && <p role="alert">{error}</p>}
-      <SideBar
-        color={top}
-        name={nameOf(game, top)}
-        online={onlineOf(top, shownPresence, presence)}
-        captures={captured[top]}
-        lead={captured[top].points - captured[bottom].points}
-        clock={<SideClock game={game} color={top} />}
-      />
-      <GameBoard
-        game={game}
-        onMove={handleMove}
-        disabled={sending || !canMoveNow(viewer, game)}
-        orientation={bottom}
-      />
-      <SideBar
-        color={bottom}
-        name={nameOf(game, bottom)}
-        online={onlineOf(bottom, shownPresence, presence)}
-        captures={captured[bottom]}
-        lead={captured[bottom].points - captured[top].points}
-        clock={<SideClock game={game} color={bottom} />}
-      />
+      {/* The move list stands to the right of the board, or below it when the window is too narrow for both. */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 24 }}>
+        {/* The board fills its container, so the column gets a width of its own: up to 560 pixels, at least 300. */}
+        <div style={{ flex: '1 1 300px', maxWidth: 560 }}>
+          <SideBar
+            color={top}
+            name={nameOf(game, top)}
+            online={onlineOf(top, shownPresence, presence)}
+            captures={captured[top]}
+            lead={captured[top].points - captured[bottom].points}
+            clock={<SideClock game={game} color={top} />}
+          />
+          <GameBoard
+            game={game}
+            onMove={handleMove}
+            disabled={sending || !canMoveNow(viewer, game)}
+            orientation={bottom}
+          />
+          <SideBar
+            color={bottom}
+            name={nameOf(game, bottom)}
+            online={onlineOf(bottom, shownPresence, presence)}
+            captures={captured[bottom]}
+            lead={captured[bottom].points - captured[top].points}
+            clock={<SideClock game={game} color={bottom} />}
+          />
+        </div>
+        <MoveList moves={game.moves} />
+      </div>
       {offer && (
         <DrawOffer
           view={offer}

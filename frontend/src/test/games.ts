@@ -35,7 +35,7 @@ export const NEW_GAME: Game = {
   blackTimeLeftMs: null,
   runningClock: null,
   lastMove: null,
-  // The fixtures below keep this empty list: nothing shows the moves yet (#234).
+  // Most fixtures below keep this empty list; only the move list's tests read it.
   moves: [],
   legalMoves: ['e2e4', 'g1f3'],
   yourColor: null,
@@ -70,6 +70,7 @@ export const GAME_AFTER_E4: Game = {
   version: 1,
   fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
   lastMove: 'e2e4',
+  moves: [{ ply: 1, uci: 'e2e4', san: 'e4', fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1' }],
   sideToMove: 'BLACK',
   legalMoves: ['e7e5', 'e7e6', 'g8f6', 'b8c6'],
 }
