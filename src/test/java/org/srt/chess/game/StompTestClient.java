@@ -57,6 +57,11 @@ final class StompTestClient implements AutoCloseable {
      */
     private final CompletableFuture<WebSocketSession> webSocketSession = new CompletableFuture<>();
 
+    /**
+     * The {@code message} headers of the {@code ERROR} frames the server sent, in order.
+     */
+    private final BlockingQueue<String> errors = new LinkedBlockingQueue<>();
+
     private StompTestClient(int port, WebSocketHttpHeaders handshakeHeaders, StompHeaders connectHeaders,
             SimpMessagingTemplate messagingTemplate, JsonMapper jsonMapper) throws Exception {
         this.messagingTemplate = messagingTemplate;
@@ -73,6 +78,12 @@ final class StompTestClient implements AutoCloseable {
                         @Override
                         public void afterConnected(StompSession session, StompHeaders headers) {
                             connected.complete(headers);
+                        }
+
+                        // The session hands the server's ERROR frames to its handler, here.
+                        @Override
+                        public void handleFrame(StompHeaders headers, Object payload) {
+                            errors.add(String.valueOf(headers.getFirst("message")));
                         }
                     }).get(5, TimeUnit.SECONDS);
             connectedHeaders = connected.get(5, TimeUnit.SECONDS);
@@ -158,6 +169,27 @@ final class StompTestClient implements AutoCloseable {
             }
         }
         throw new AssertionError("the subscription to " + destination + " didn't become active");
+    }
+
+    /**
+     * Subscribes to a topic that the server must refuse, and returns the message of the {@code ERROR} frame it answers
+     * with, waiting up to 5 seconds for it.
+     */
+    String subscribeRefused(String destination) throws InterruptedException {
+        session.subscribe(destination, new StompFrameHandler() {
+            @Override
+            public Type getPayloadType(StompHeaders headers) {
+                return String.class;
+            }
+
+            @Override
+            public void handleFrame(StompHeaders headers, Object payload) {
+                throw new AssertionError("a refused subscription to " + destination + " received " + payload);
+            }
+        });
+        String error = errors.poll(5, TimeUnit.SECONDS);
+        assertThat(error).as("an ERROR frame within 5 seconds").isNotNull();
+        return error;
     }
 
     void send(String destination, String payload) {

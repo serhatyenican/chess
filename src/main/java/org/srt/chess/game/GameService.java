@@ -27,8 +27,8 @@ import java.util.random.RandomGenerator;
  * today, but with {@code open-in-view} off, anything lazy must be read here and not in the controller.
  * <p>
  * Every change to an existing game (join, move, ending it, a draw offer and its answer) publishes a
- * {@link GameChanged}, which {@link GameBroadcaster} sends to everyone watching once the transaction has committed
- * (ADR 0016). Starting a game publishes nothing: nobody can be watching a game before its link exists.
+ * {@link GameChanged}, which {@link GameBroadcaster} sends to the game's subscribers once the transaction has
+ * committed (ADR 0016). Starting a game publishes nothing: nobody can have subscribed to a game before it exists.
  * <p>
  * Each method reads the current time once from the {@link Clock} bean (ADR 0018), so a change, its answer and its push
  * all use the same moment. Tests replace the bean to move time by hand.
@@ -193,6 +193,15 @@ class GameService {
     @Transactional(readOnly = true)
     InviteListResponse invites(UUID userId) {
         return new InviteListResponse(gameRepository.findInvites(userId, Limit.of(MAX_INVITES)));
+    }
+
+    /**
+     * Returns whether this user may see the game with this id, and so subscribe to its live updates (ADR 0021): a
+     * player or its invited user. False for an unknown game.
+     */
+    @Transactional(readOnly = true)
+    boolean canSee(UUID userId, UUID id) {
+        return gameRepository.findById(id).map(game -> game.isVisibleTo(userId)).orElse(false);
     }
 
     /**

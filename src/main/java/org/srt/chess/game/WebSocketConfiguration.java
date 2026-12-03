@@ -25,7 +25,8 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
  * <p>
  * Browsers only listen. The simple broker would pass on anything a client sends to a {@code /topic} destination to
  * every subscriber, so anyone could push a made-up game to the players. Every {@code SEND} from a client is therefore
- * dropped; moves go through REST.
+ * dropped; moves go through REST. A subscription is allowed only to the live updates of a game the connection's user
+ * may see ({@link SubscriptionGuard}).
  * <p>
  * Each connection's frames are handled one at a time, in the order they arrive, so the {@link PresenceInterceptor}
  * sees a player's subscriptions in order. Heartbeats go both ways every 10 seconds; the broker closes a connection
@@ -42,6 +43,8 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
      */
     static final long[] HEARTBEAT = {10_000, 10_000};
 
+    private final SubscriptionGuard subscriptionGuard;
+
     private final PresenceInterceptor presenceInterceptor;
 
     private final TaskScheduler messageBrokerTaskScheduler;
@@ -50,8 +53,9 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
      * The task scheduler sends and checks the heartbeats. It is Spring's own {@code messageBrokerTaskScheduler},
      * {@code @Lazy} because it is built by the same configuration that calls this class.
      */
-    WebSocketConfiguration(PresenceInterceptor presenceInterceptor,
+    WebSocketConfiguration(SubscriptionGuard subscriptionGuard, PresenceInterceptor presenceInterceptor,
             @Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler messageBrokerTaskScheduler) {
+        this.subscriptionGuard = subscriptionGuard;
         this.presenceInterceptor = presenceInterceptor;
         this.messageBrokerTaskScheduler = messageBrokerTaskScheduler;
     }
@@ -74,7 +78,7 @@ class WebSocketConfiguration implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new RejectSendInterceptor(), presenceInterceptor);
+        registration.interceptors(new RejectSendInterceptor(), subscriptionGuard, presenceInterceptor);
     }
 
     /**

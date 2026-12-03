@@ -457,15 +457,22 @@ public class Game {
     }
 
     /**
-     * Refuses everyone who may not see this game: only its players and its invited user may, whatever its status, so
-     * a declined or cancelled invite stays readable for the invited user (ADR 0021).
+     * Returns whether this user may see the game, over REST and over STOMP: only its players and its invited user may,
+     * whatever its status, so a declined or cancelled invite stays readable for the invited user (ADR 0021).
+     */
+    boolean isVisibleTo(UUID userId) {
+        boolean invited = invitedUser != null && invitedUser.id().equals(userId);
+        return isPlayer(userId) || invited;
+    }
+
+    /**
+     * Refuses everyone who may not see this game (see {@link #isVisibleTo}).
      *
      * @param userId the id of the logged-in user who wants to see it
      * @throws NotAPlayerException if the user is neither a player nor the invited user
      */
     void requireVisibleTo(UUID userId) {
-        boolean invited = invitedUser != null && invitedUser.id().equals(userId);
-        if (!isPlayer(userId) && !invited) {
+        if (!isVisibleTo(userId)) {
             throw NotAPlayerException.see(id);
         }
     }
