@@ -91,9 +91,10 @@ invited you, the time control and when. A joined, declined or cancelled invite i
 loaded with the start page: no push, no notifications.
 
 **Declining** is `PATCH /api/games/{id}` with status `DECLINED`, a new `GameStatus` (and a migration for the status
-check constraint); only the invited user may decline (403 otherwise), and only while the game waits (409 once it has
-started). **Cancelling** is the creator leaving the waiting game (`PATCH` status `LEFT`), as today. Either way the game
-has ended, is pushed like any change, and can't be joined.
+check constraint); only the invited user may decline (403 otherwise), and only while the game waits (422 "Resign
+instead" once they have joined, as for leaving a game with both players). **Cancelling** is the creator leaving the
+waiting game (`PATCH` status `LEFT`), as today. Either way the game has ended, is pushed like any change, and can't be
+joined.
 
 **No watchers.** A game is visible only to its players and to its invited user, whatever its status: `GET
 /api/games/{id}` answers everyone else 403 "Not a player", and so does subscribing to its STOMP topics (an `ERROR`
