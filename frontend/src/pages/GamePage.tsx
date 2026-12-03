@@ -16,6 +16,7 @@ import {
 import { useLiveGame } from '../api/useLiveGame'
 import { capturedPieces } from '../chess/capturedPieces'
 import { colorName, opponent } from '../chess/colors'
+import { positionAfter } from '../chess/history'
 import { pliesPlayed } from '../chess/moves'
 import Clock from '../components/Clock'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -161,6 +162,9 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const [error, setError] = useState<string | null>(null)
   // The ending being confirmed, such as "Resign this game?", or null while no question is open.
   const [confirming, setConfirming] = useState<EndAction | null>(null)
+  // The ply whose position the board shows while looking back at an earlier move (#235), or null while it follows the
+  // game. A pushed game doesn't change it, so a new move doesn't make the view jump.
+  const [viewedPly, setViewedPly] = useState<number | null>(null)
 
   /** Shows a game from the server, unless the one shown is newer; see applyUpdate for the rules. */
   function showGame(update: Game, source: UpdateSource) {
@@ -221,7 +225,11 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const viewer = viewerOf(game)
   const bottom = boardSide(viewer)
   const top = opponent(bottom)
-  const captured = capturedPieces(game.fen)
+  // A move taken back while looking at it leaves nothing to look at: the board follows the game again.
+  const lookingBack = viewedPly !== null && viewedPly < game.moves.length
+  // The board and the captured pieces show the position looked at; everything else stays with the game itself.
+  const shown = lookingBack ? positionAfter(game, viewedPly) : game
+  const captured = capturedPieces(shown.fen)
   const inProgress = game.status === 'IN_PROGRESS'
   const shownPresence = presenceShown(viewer, game)
   const action = endAction(viewer, game)
@@ -257,9 +265,9 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
             clock={<SideClock game={game} color={top} />}
           />
           <GameBoard
-            game={game}
+            game={shown}
             onMove={handleMove}
-            disabled={sending || !canMoveNow(viewer, game)}
+            disabled={sending || lookingBack || !canMoveNow(viewer, game)}
             orientation={bottom}
           />
           <SideBar
@@ -271,7 +279,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
             clock={<SideClock game={game} color={bottom} />}
           />
         </div>
-        <MoveList moves={game.moves} />
+        <MoveList moves={game.moves} viewedPly={lookingBack ? viewedPly : null} onView={setViewedPly} />
       </div>
       {offer && (
         <DrawOffer
