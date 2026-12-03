@@ -137,6 +137,13 @@ class JoinGameApiTests {
         UUID id = startFriendGame().id();
         join(id).expectStatus().isCreated();
 
+        // Someone who isn't invited learns the game is full: the seats are checked before the invite.
+        LoggedInClient.watcherFor(anonymousClient).client().post().uri("/api/games/{id}/players", id)
+                .exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.detail").isEqualTo("Game " + id + " already has two players");
+        // And so does the invited user who already plays it.
         expectConflict(id, "Cannot join", "Game " + id + " already has two players");
     }
 
@@ -167,12 +174,14 @@ class JoinGameApiTests {
     @Test
     void letsOnlyOneOfTwoJoinsAtTheSameMomentIn() throws Exception {
         UUID id = startFriendGame().id();
-        List<RestTestClient> joiners = List.of(opponent, LoggedInClient.signUp(anonymousClient).client());
+        // Only the invited user may join (ADR 0021), so the race is between two of their own requests, as from a
+        // double click or two tabs. A stranger would be refused with 403 before the race mattered.
+        List<RestTestClient> joiners = List.of(opponent, opponent);
         CountDownLatch go = new CountDownLatch(1);
 
         // Both requests wait at the latch, so they are sent as close together as possible. Whether they really
-        // overlap or not, one must get the seat and the other a 409: from the unique color if they overlap, from the
-        // full game if they don't.
+        // overlap or not, one must get the seat and the other a 409: from the unique seat or the version check if
+        // they overlap, from the full game if they don't.
         List<Integer> statuses;
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<Integer>> joins = joiners.stream()

@@ -10,10 +10,9 @@ import org.srt.chess.user.User;
  *
  * @param mode        who plays the game, or {@code null} for a solo game
  * @param timeControl the time control of a friend game, or {@code null} for no time limit (ADR 0018)
- * @param opponent    the username of the only user who may join a friend game, in any letter case, or {@code null}
- *                    for a game anyone with the link may join (ADR 0021; required from #237). A value that can't be a
- *                    username, such as a blank one, is refused with 400: treating it as missing would quietly turn an
- *                    invite into a game anyone may join
+ * @param opponent    the username of the only user who may join a friend game, in any letter case (ADR 0021):
+ *                    required for a friend game, refused in a solo game, both with 400. A value that can't be a
+ *                    username, such as a blank one, is refused with 400 too
  */
 record StartGameRequest(
         @Schema(nullable = true, defaultValue = "SOLO",
@@ -26,8 +25,7 @@ record StartGameRequest(
         TimeControl timeControl,
 
         @Schema(nullable = true, pattern = "^" + User.USERNAME_PATTERN + "$", description = "Only for FRIEND "
-                + "games: the username of the only user who may join, in any letter case. Null or missing for a game "
-                + "anyone with the link may join")
+                + "games, and required there: the username of the only user who may join, in any letter case")
         @Pattern(regexp = User.USERNAME_PATTERN)
         String opponent) {
 }

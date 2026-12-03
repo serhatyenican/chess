@@ -157,15 +157,13 @@ class GameRepositoryTests {
 
     @Test
     void loadsTheInvitedUserOfAFriendGame() {
-        gameRepository.saveAndFlush(TestGames.invitingFriendGame(white, Color.WHITE, black));
-        Game open = gameRepository.saveAndFlush(TestGames.waitingFriendGame(white, Color.WHITE, black));
+        Game friendGame = gameRepository.saveAndFlush(TestGames.waitingFriendGame(white, Color.WHITE, black));
+        Game soloGame = gameRepository.saveAndFlush(Game.start(owner));
         entityManager.clear();
 
-        Game invited = gameRepository.findAll().stream()
-                .filter(game -> game.invitedUser().isPresent())
-                .findFirst().orElseThrow();
-        assertThat(invited.invitedUser()).map(User::username).contains("black");
-        assertThat(gameRepository.findById(open.id()).orElseThrow().invitedUser()).isEmpty();
+        assertThat(gameRepository.findById(friendGame.id()).orElseThrow().invitedUser())
+                .map(User::username).contains("black");
+        assertThat(gameRepository.findById(soloGame.id()).orElseThrow().invitedUser()).isEmpty();
     }
 
     @Test
@@ -689,8 +687,8 @@ class GameRepositoryTests {
     @Test
     void listsTheGamesTheUserIsInvitedToNewestFirst() {
         User anna = entityManager.persist(user("anna"));
-        Game fromWhite = TestGames.invitingFriendGame(white, Color.WHITE, black);
-        Game fromAnna = TestGames.invitingFriendGame(anna, Color.BLACK, black);
+        Game fromWhite = TestGames.waitingFriendGame(white, Color.WHITE, black);
+        Game fromAnna = TestGames.waitingFriendGame(anna, Color.BLACK, black);
         gameRepository.saveAllAndFlush(List.of(fromWhite, fromAnna));
         createdAt(fromWhite, NOW.minusSeconds(60));
         createdAt(fromAnna, NOW);
@@ -703,7 +701,7 @@ class GameRepositoryTests {
 
     @Test
     void loadsADeclinedInvite() {
-        Game game = TestGames.invitingFriendGame(white, Color.WHITE, black);
+        Game game = TestGames.waitingFriendGame(white, Color.WHITE, black);
         game.decline(black.id());
         gameRepository.saveAndFlush(game);
         entityManager.clear();
@@ -716,16 +714,16 @@ class GameRepositoryTests {
 
     @Test
     void listsTheTimeControlOfAnInvite() {
-        gameRepository.saveAndFlush(TestGames.invitingFriendGame(white, Color.WHITE, black, new TimeControl(3, 2)));
+        gameRepository.saveAndFlush(TestGames.waitingFriendGame(white, Color.WHITE, black, new TimeControl(3, 2)));
 
         assertThat(invites(black)).extracting(Invite::timeControl).containsExactly(new TimeControl(3, 2));
     }
 
     @Test
     void listsNoInviteThatWasJoinedOrLeft() {
-        Game joined = TestGames.invitingFriendGame(white, Color.WHITE, black);
+        Game joined = TestGames.waitingFriendGame(white, Color.WHITE, black);
         joined.join(black);
-        Game left = TestGames.invitingFriendGame(white, Color.WHITE, black);
+        Game left = TestGames.waitingFriendGame(white, Color.WHITE, black);
         left.leave(white.id());
         gameRepository.saveAllAndFlush(List.of(joined, left));
 
@@ -734,18 +732,18 @@ class GameRepositoryTests {
 
     @Test
     void listsOnlyTheUsersOwnInvites() {
-        gameRepository.saveAllAndFlush(List.of(TestGames.invitingFriendGame(white, Color.WHITE, black),
-                TestGames.waitingFriendGame(white, Color.WHITE, owner)));
+        gameRepository.saveAllAndFlush(List.of(TestGames.waitingFriendGame(white, Color.WHITE, black),
+                Game.start(owner)));
 
         assertThat(invites(white)).as("the creator isn't invited to their own game").isEmpty();
-        assertThat(invites(owner)).as("a game anyone may join invites no one").isEmpty();
+        assertThat(invites(owner)).as("a solo game invites no one").isEmpty();
         assertThat(invites(black)).hasSize(1);
     }
 
     @Test
     void listsInvitesUpToTheLimit() {
         List<Game> games = IntStream.range(0, 3)
-                .mapToObj(i -> TestGames.invitingFriendGame(white, Color.WHITE, black))
+                .mapToObj(i -> TestGames.waitingFriendGame(white, Color.WHITE, black))
                 .toList();
         gameRepository.saveAllAndFlush(games);
         for (int i = 0; i < games.size(); i++) {

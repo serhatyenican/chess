@@ -58,7 +58,7 @@ class GameExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, "Invalid move", exception.getMessage());
     }
 
-    @ExceptionHandler({InvalidTimeControlException.class, SoloGameOpponentException.class})
+    @ExceptionHandler({InvalidTimeControlException.class, OpponentRequestException.class})
     ProblemDetail badStartRequest(TitledException exception) {
         return problem(HttpStatus.BAD_REQUEST, exception.title(), exception.getMessage());
     }

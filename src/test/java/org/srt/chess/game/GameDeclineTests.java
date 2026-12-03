@@ -17,7 +17,7 @@ class GameDeclineTests {
 
     private final User invited = user("invited");
 
-    private final Game game = TestGames.invitingFriendGame(creator, Color.WHITE, invited);
+    private final Game game = TestGames.waitingFriendGame(creator, Color.WHITE, invited);
 
     @Test
     void letsTheInvitedUserDecline() {
@@ -36,10 +36,10 @@ class GameDeclineTests {
     }
 
     @Test
-    void refusesADeclineOfAGameWithoutAnInvitedUser() {
-        Game open = TestGames.waitingFriendGame(creator, Color.WHITE, invited);
+    void refusesADeclineOfASoloGame() {
+        Game solo = Game.start(creator);
 
-        assertThatThrownBy(() -> open.decline(invited.id())).isInstanceOf(NotInvitedException.class);
+        assertThatThrownBy(() -> solo.decline(creator.id())).isInstanceOf(NotInvitedException.class);
     }
 
     @Test

@@ -27,8 +27,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 /**
  * Starts a friend game for one opponent, lists it as an invite and joins it, over real HTTP (#211, #225, ADR 0021).
  * <p>
- * These tests send {@code opponent} themselves: until every friend game needs one (#237), {@link FriendGames} starts
- * games that anyone with the link may join.
+ * These tests send their own requests, since the opponent in the request is what they are about.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -125,11 +124,11 @@ class InviteApiTests {
     }
 
     @Test
-    void letsAnyoneJoinAFriendGameWithoutAnOpponent() {
-        GameResponse game = start(Map.of("mode", "FRIEND"));
-
-        assertThat(game.invitedUser()).isNull();
-        assertThat(FriendGames.join(stranger, game.id()).yourColor()).isEqualTo(Color.BLACK);
+    void rejectsAFriendGameWithoutAnOpponent() {
+        rejects(Map.of("mode", "FRIEND"), 400)
+                .jsonPath("$.title").isEqualTo("Invalid opponent")
+                .jsonPath("$.detail").isEqualTo(
+                        "A friend game needs an opponent: the username of the only user who may join it");
     }
 
     @Test

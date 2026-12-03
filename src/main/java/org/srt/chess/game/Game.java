@@ -25,6 +25,7 @@ import org.srt.chess.user.User;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -82,7 +83,7 @@ public class Game {
     @OneToMany(mappedBy = "game", cascade = CascadeType.ALL)
     private List<Player> players = new ArrayList<>();
 
-    // The only user who may join this friend game (ADR 0021); null in a solo game and in an open friend game.
+    // The only user who may join this friend game (ADR 0021); null in a solo game.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "invited_user_id")
     private User invitedUser;
@@ -110,12 +111,11 @@ public class Game {
     /**
      * Returns a new, not yet saved friend game in the starting position, still without players.
      *
-     * @param invitedUser the only user who may join it (ADR 0021), or {@code null} for a game anyone with the link may
-     *                    join, until every friend game names its opponent (#237)
+     * @param invitedUser the only user who may join it (ADR 0021): every friend game is for one named opponent
      */
     public static Game startFriendGame(User invitedUser) {
         Game game = new Game(UUID.randomUUID(), GameMode.FRIEND, Fen.STARTING_POSITION);
-        game.invitedUser = invitedUser;
+        game.invitedUser = Objects.requireNonNull(invitedUser, "A friend game needs its invited user");
         return game;
     }
 
@@ -124,7 +124,7 @@ public class Game {
      * the full time, and no clock runs until White's first move (ADR 0018). The time control is not checked here;
      * the service only passes allowed ones.
      *
-     * @param invitedUser the only user who may join it, or {@code null} (see {@link #startFriendGame(User)})
+     * @param invitedUser the only user who may join it (see {@link #startFriendGame(User)})
      */
     public static Game startFriendGame(TimeControl timeControl, User invitedUser) {
         Game game = startFriendGame(invitedUser);
@@ -219,11 +219,12 @@ public class Game {
      * as leaving is.
      *
      * @param userId the id of the logged-in user who declines
-     * @throws NotInvitedException             if the user is not the game's invited user, or it has none
+     * @throws NotInvitedException             if the user is not the game's invited user, or it is a solo game
      * @throws GameOverException               if the game has already ended
      * @throws StatusChangeNotAllowedException if the invited user has already joined
      */
     void decline(UUID userId) {
+        // A solo game has no invited user, so nobody may decline it.
         if (invitedUser == null || !invitedUser.id().equals(userId)) {
             throw NotInvitedException.decline(id);
         }
@@ -484,7 +485,7 @@ public class Game {
         if (first.user().id().equals(user.id())) {
             throw JoinNotAllowedException.ownGame(id);
         }
-        if (invitedUser != null && !invitedUser.id().equals(user.id())) {
+        if (!invitedUser.id().equals(user.id())) {
             throw NotInvitedException.join(id);
         }
         Color color = first.color().opposite();
@@ -522,8 +523,8 @@ public class Game {
     }
 
     /**
-     * Returns the user this friend game is meant for, the only one who may join it (ADR 0021). Empty for a solo game,
-     * and for a friend game that anyone with the link may join. It stays set after they have joined.
+     * Returns the user this friend game is meant for, the only one who may join it (ADR 0021). Empty for a solo game. It
+     * stays set after they have joined.
      */
     public Optional<User> invitedUser() {
         return Optional.ofNullable(invitedUser);

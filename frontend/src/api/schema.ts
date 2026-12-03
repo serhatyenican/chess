@@ -67,7 +67,7 @@ export interface paths {
         put?: never;
         /**
          * Start a game
-         * @description Without a body, starts a solo game. With `{"mode": "FRIEND"}`, the caller becomes the first player and gets `yourColor`. A friend game may have a `timeControl`; without one it has no time limit. A friend game may name its `opponent`, the only user who may join it; without one anyone with the link may join.
+         * @description Without a body, starts a solo game. With `{"mode": "FRIEND", "opponent": "anna"}`, starts a game that only that user may join: the caller becomes the first player and gets `yourColor`. A friend game may have a `timeControl`; without one it has no time limit.
          */
         post: operations["start"];
         delete?: never;
@@ -280,7 +280,7 @@ export interface components {
             mode: "SOLO" | "FRIEND" | null;
             /** @description Only for FRIEND games: the time control, one of 3+2, 5+0, 10+0, 10+5 and 30+0. Null or missing for no time limit */
             timeControl?: components["schemas"]["TimeControl"] | null;
-            /** @description Only for FRIEND games: the username of the only user who may join, in any letter case. Null or missing for a game anyone with the link may join */
+            /** @description Only for FRIEND games, and required there: the username of the only user who may join, in any letter case */
             opponent?: string | null;
         };
         /** @description A time control: minutes per side, plus seconds added after each move. Only 3+2, 5+0, 10+0, 10+5 and 30+0 are accepted */
@@ -334,7 +334,7 @@ export interface components {
             whitePlayer: string | null;
             /** @description The username of the player who plays Black: in a solo game its owner, who plays both sides; in a friend game null while that seat is free */
             blackPlayer: string | null;
-            /** @description The username of the user this friend game is meant for, the only one who may join it; it stays set after they have joined. Null in a solo game, and in a friend game that anyone with the link may join */
+            /** @description The username of the user this friend game is meant for, the only one who may join it; it stays set after they have joined. Null in a solo game */
             invitedUser: string | null;
             /**
              * @description The winner of a checkmate, a resignation or a timeout (the other side ran out of time), otherwise null
@@ -695,7 +695,7 @@ export interface operations {
                     "application/json": components["schemas"]["GameResponse"];
                 };
             };
-            /** @description An unknown mode, another field in the body, a time control that isn't one of the allowed ones or lacks a field, an opponent that can't be a username, or a time control or an opponent on a solo game */
+            /** @description An unknown mode, another field in the body, a time control that isn't one of the allowed ones or lacks a field, a friend game without an opponent, an opponent that can't be a username, or a time control or an opponent on a solo game */
             400: {
                 headers: {
                     [name: string]: unknown;
