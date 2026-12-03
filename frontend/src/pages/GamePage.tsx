@@ -24,6 +24,7 @@ import GameBoard from '../components/GameBoard'
 import ShareLink from '../components/ShareLink'
 import SideBar from '../components/SideBar'
 import StartGameButton from '../components/StartGameButton'
+import { useLogin } from '../login/login'
 import { applyUpdate, type UpdateSource } from './gameUpdates'
 import { useCountdown } from './useCountdown'
 import {
@@ -320,6 +321,11 @@ function SideClock({ game, color }: { game: Game; color: Color }) {
 
 /** For the creator of a friend game while it waits for the friend: the link to send. */
 function WaitingForFriend({ game }: { game: Game }) {
+  // A game for a named opponent needs no link: they find it among their invites (ADR 0021). Only a game anyone may
+  // join, which goes away with #237, is shared by its link.
+  if (game.invitedUser !== null) {
+    return null
+  }
   // Built from the id rather than taken from the address bar, so nothing else in the current URL ends up in the link.
   const url = `${window.location.origin}/games/${encodeURIComponent(game.id)}`
   return <ShareLink url={url} />
@@ -332,8 +338,9 @@ function WaitingForFriend({ game }: { game: Game }) {
  * has no legal moves.
  */
 function GameStatus({ game, viewer }: { game: Game; viewer: Viewer }) {
+  const username = useLogin().user?.username
   if (game.status === 'IN_PROGRESS' && game.waitingForOpponent) {
-    return <p>{viewer.kind === 'player' ? 'Waiting for your friend to join' : 'Waiting for a second player to join'}</p>
+    return <p>{waitingText(game, viewer, username)}</p>
   }
   if (game.status === 'IN_PROGRESS') {
     return (
@@ -348,12 +355,56 @@ function GameStatus({ game, viewer }: { game: Game; viewer: Viewer }) {
       <p role="status">
         <strong>{resultText(game.status, game.winner, viewer)}</strong>
       </p>
-      {/* The same kind of game again, with the same time control: null (no time limit) becomes no prop. */}
-      <StartGameButton mode={game.mode} timeControl={game.timeControl ?? undefined}>
-        New game
-      </StartGameButton>
+      <NextGameButton game={game} viewer={viewer} />
     </div>
   )
+}
+
+/**
+ * Whom a friend game waits for. The invited user is told who invited them, everyone else whom it waits for. A game
+ * without an invited user, which anyone may join, goes away with #237.
+ */
+function waitingText(game: Game, viewer: Viewer, username: string | undefined): string {
+  if (game.invitedUser === null) {
+    return viewer.kind === 'player' ? 'Waiting for your friend to join' : 'Waiting for a second player to join'
+  }
+  if (viewer.kind === 'canJoin' && game.invitedUser === username) {
+    // A waiting game has exactly one player, its creator, in one of the two seats.
+    return `${game.whitePlayer ?? game.blackPlayer} invited you`
+  }
+  return `Waiting for ${game.invitedUser} to join`
+}
+
+/**
+ * The button after a game has ended: the same kind of game again, with the same time control. A player of a friend
+ * game invites the same opponent again: "Rematch" after a game they played, "Invite again" when the invite was
+ * declined or cancelled before anyone joined. Everyone else starts a new game of the same kind.
+ */
+function NextGameButton({ game, viewer }: { game: Game; viewer: Viewer }) {
+  // null (no time limit) becomes no time control.
+  const timeControl = game.timeControl ?? undefined
+  const rematchWith = viewer.kind === 'player' ? opponentName(game, viewer.color) : null
+  if (rematchWith === null) {
+    return (
+      <StartGameButton mode={game.mode} timeControl={timeControl}>
+        New game
+      </StartGameButton>
+    )
+  }
+  return (
+    <StartGameButton mode="FRIEND" timeControl={timeControl} opponent={rematchWith}>
+      {game.waitingForOpponent ? 'Invite again' : 'Rematch'}
+    </StartGameButton>
+  )
+}
+
+/**
+ * The opponent of the player of this color: whoever sits in the other seat, or the invited user if nobody took it.
+ * Null for a game anyone could join that nobody joined.
+ */
+function opponentName(game: Game, color: Color): string | null {
+  const otherSeat = color === 'WHITE' ? game.blackPlayer : game.whitePlayer
+  return otherSeat ?? game.invitedUser
 }
 
 function turnText(game: Game, viewer: Viewer): string {

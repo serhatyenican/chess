@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import type { Game } from './api/game'
-import { getGame, listGames, startGame } from './api/games'
+import { getGame, listGames, listOpponents, startGame } from './api/games'
 import { NEW_GAME, NO_GAMES } from './test/games'
 import { renderAt } from './test/renderAt'
 
@@ -21,6 +21,7 @@ beforeEach(() => {
   // React and the boundary log the expected error: kept out of the test output, and checked below.
   consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.mocked(listGames).mockResolvedValue(NO_GAMES)
+  vi.mocked(listOpponents).mockResolvedValue([])
 })
 
 afterEach(() => {

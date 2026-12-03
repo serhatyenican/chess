@@ -54,6 +54,29 @@ describe('the creator while the game waits for the friend', () => {
   })
 })
 
+describe('a game for a named opponent while it waits (ADR 0021)', () => {
+  const INVITE: Game = { ...FRIEND_GAME_WAITING, invitedUser: 'anna' }
+
+  it('tells the creator whom it waits for, without a link to send', async () => {
+    await openGame(INVITE)
+
+    expect(screen.getByText('Waiting for anna to join')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('tells the invited user who invited them, and lets them join', async () => {
+    // TEST_USER (serhat) is the invited user here; anna started the game.
+    const invited: Game = { ...INVITE, whitePlayer: 'anna', invitedUser: 'serhat', yourColor: null, youPlay: false }
+    const { user } = await openGame(invited)
+    vi.mocked(joinGame).mockResolvedValue({ ...FULL, whitePlayer: 'anna', blackPlayer: 'serhat', yourColor: 'BLACK' })
+
+    expect(screen.getByText('anna invited you')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Join game' }))
+
+    expect(joinGame).toHaveBeenCalledExactlyOnceWith(invited.id)
+  })
+})
+
 describe('someone else while the game waits', () => {
   const OPEN: Game = { ...FRIEND_GAME_WAITING, yourColor: null }
 
@@ -213,17 +236,53 @@ describe("the players' names", () => {
   })
 })
 
-describe('"New game" after a game has ended', () => {
+describe('the next game after a game has ended', () => {
   it.each([
-    ['a friend game', 'FRIEND'],
+    ['a friend game someone else played', 'FRIEND'],
     ['a solo game', 'SOLO'],
-  ] as const)('starts another %s', async (_case, mode) => {
+  ] as const)('starts another %s with "New game"', async (_case, mode) => {
     const { user } = await openGame({ ...GAME_LEFT, mode })
     vi.mocked(startGame).mockReturnValue(new Promise(() => {}))
 
     await user.click(await screen.findByRole('button', { name: 'New game' }))
 
     // GAME_LEFT has no time limit, so neither has the new game.
-    expect(startGame).toHaveBeenCalledExactlyOnceWith(mode, undefined)
+    expect(startGame).toHaveBeenCalledExactlyOnceWith({ mode })
+  })
+
+  it.each([
+    ['White', 'WHITE', 'friend'],
+    ['Black', 'BLACK', 'serhat'],
+  ] as const)('lets the player of %s invite the other player to a rematch', async (_case, yourColor, other) => {
+    const played: Game = {
+      ...FULL,
+      whitePlayer: 'serhat',
+      blackPlayer: 'friend',
+      yourColor,
+      status: 'RESIGNED',
+      winner: 'WHITE',
+      legalMoves: [],
+      timeControl: { minutes: 5, incrementSeconds: 0 },
+    }
+    const { user } = await openGame(played)
+    vi.mocked(startGame).mockReturnValue(new Promise(() => {}))
+
+    await user.click(await screen.findByRole('button', { name: 'Rematch' }))
+
+    expect(startGame).toHaveBeenCalledExactlyOnceWith({
+      mode: 'FRIEND',
+      opponent: other,
+      timeControl: { minutes: 5, incrementSeconds: 0 },
+    })
+  })
+
+  it('lets the creator invite the same user again after they declined', async () => {
+    const declined: Game = { ...FRIEND_GAME_WAITING, invitedUser: 'anna', status: 'DECLINED' }
+    const { user } = await openGame(declined)
+    vi.mocked(startGame).mockReturnValue(new Promise(() => {}))
+
+    await user.click(await screen.findByRole('button', { name: 'Invite again' }))
+
+    expect(startGame).toHaveBeenCalledExactlyOnceWith({ mode: 'FRIEND', opponent: 'anna' })
   })
 })

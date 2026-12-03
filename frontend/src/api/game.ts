@@ -22,6 +22,12 @@ export type GameList = components['schemas']['GameListResponse']
 /** One of the logged-in user's games, as the list of their games shows it. */
 export type GameSummary = components['schemas']['GameSummary']
 
+/** A user the logged-in user played a friend game with (#210). */
+export type Opponent = components['schemas']['Opponent']
+
+/** The logged-in user's recent opponents: `GET /api/opponents`. */
+export type OpponentList = components['schemas']['OpponentListResponse']
+
 // The request bodies. games.ts checks its bodies against these with `satisfies`, so a renamed field fails the build.
 
 export type StartGameRequest = components['schemas']['StartGameRequest']

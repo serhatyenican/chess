@@ -7,6 +7,7 @@ import {
   getGame,
   joinGame,
   leaveGame,
+  listOpponents,
   offerDraw,
   playMove,
   resignGame,
@@ -156,7 +157,7 @@ describe('friend games', () => {
   it('startGame with a mode sends it as JSON', async () => {
     respondWith(201, FRIEND_GAME)
 
-    await startGame('FRIEND')
+    await startGame({ mode: 'FRIEND' })
 
     expect(sentRequest()).toEqual({
       url: '/api/games',
@@ -169,9 +170,24 @@ describe('friend games', () => {
   it('startGame with a time control sends it too', async () => {
     respondWith(201, FRIEND_GAME)
 
-    await startGame('FRIEND', { minutes: 3, incrementSeconds: 2 })
+    await startGame({ mode: 'FRIEND', timeControl: { minutes: 3, incrementSeconds: 2 } })
 
     expect(sentRequest()).toMatchObject({ body: '{"mode":"FRIEND","timeControl":{"minutes":3,"incrementSeconds":2}}' })
+  })
+
+  it('startGame with an opponent sends their username', async () => {
+    respondWith(201, FRIEND_GAME)
+
+    await startGame({ mode: 'FRIEND', opponent: 'anna' })
+
+    expect(sentRequest()).toMatchObject({ body: '{"mode":"FRIEND","opponent":"anna"}' })
+  })
+
+  it('listOpponents gets the opponents and returns their list', async () => {
+    respondWith(200, { opponents: [{ username: 'anna' }] })
+
+    await expect(listOpponents()).resolves.toEqual([{ username: 'anna' }])
+    expect(sentRequest()).toMatchObject({ url: '/api/opponents', method: 'GET' })
   })
 
   it('joinGame posts to the players of the game', async () => {

@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NOT_LOGGED_IN } from './api/ApiError'
-import { getGame, listGames } from './api/games'
+import { getGame, listGames, listOpponents } from './api/games'
 import { send } from './api/http'
 import { getSession, logIn, logOut, signUp } from './api/session'
 import { NEW_GAME, NO_GAMES } from './test/games'
@@ -17,6 +17,7 @@ const GAME_LINK = `/games/${NEW_GAME.id}`
 beforeEach(() => {
   vi.mocked(getGame).mockResolvedValue(NEW_GAME)
   vi.mocked(listGames).mockResolvedValue(NO_GAMES)
+  vi.mocked(listOpponents).mockResolvedValue([])
 })
 
 afterEach(() => {
