@@ -125,8 +125,8 @@ Version 4 ([#70 v4 · Accounts and invites](https://github.com/serhatyenican/che
 in with a username and password, and nothing works without login. Their seat in a game belongs to their account (player
 tokens and the old games go), the start page lists their games, and they invite someone to a game by username or from
 the people they played, instead of sharing a link; the invited user joins or declines on the start page. Only a game's
-players see it. Milestones: v4 · M1 Sign up and log in, v4 · M2 Your account is your seat, v4 · M3 My games,
-v4 · M4 Invites.
+players see it, and they can step through a game move by move. Milestones: v4 · M1 Sign up and log in, v4 · M2 Your
+account is your seat, v4 · M3 My games, v4 · M4 Invites, v4 · M5 Move history.
 Later versions (not detailed yet, each has a version issue that is planned when its turn comes), in build order:
 v5 bot (#68), v6 mobile (#71).
 
