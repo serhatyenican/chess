@@ -63,7 +63,7 @@ class FriendGameApiTests {
         joiner = LoggedInClient.opponentFor(anonymousClient);
         white = creator.client();
         black = joiner.client();
-        watcher = LoggedInClient.watcherFor(anonymousClient).client();
+        watcher = LoggedInClient.strangerFor(anonymousClient).client();
         given(colorRandom.nextBoolean()).willReturn(true);
         id = FriendGames.startAndJoin(creator, joiner).id();
     }

@@ -155,7 +155,7 @@ class UndoMoveApiTests {
         UUID id = startSoloGame();
         play(id, "e2e4");
 
-        LoggedInClient.watcherFor(anonymousClient).client()
+        LoggedInClient.strangerFor(anonymousClient).client()
                 .delete().uri("/api/games/{id}/moves/{ply}", id, 1)
                 .exchange()
                 .expectStatus().isForbidden()

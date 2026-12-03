@@ -95,7 +95,7 @@ class PresenceApiTests {
         opponent = LoggedInClient.opponentFor(anonymousClient).client();
         white = user;
         black = LoggedInClient.opponentFor(anonymousClient);
-        watcher = LoggedInClient.watcherFor(anonymousClient);
+        watcher = LoggedInClient.strangerFor(anonymousClient);
         given(colorRandom.nextBoolean()).willReturn(true);
         id = FriendGames.start(white, black).id();
         presence = watch(open(StompTestClient.connect(port, watcher.cookieHeader(), messagingTemplate, jsonMapper)));

@@ -74,7 +74,7 @@ class DrawOfferApiTests {
         given(colorRandom.nextBoolean()).willReturn(true);
         white = client;
         black = opponent;
-        watcher = LoggedInClient.watcherFor(anonymousClient).client();
+        watcher = LoggedInClient.strangerFor(anonymousClient).client();
         id = FriendGames.startAndJoin(creator, joiner).id();
     }
 

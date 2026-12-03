@@ -53,7 +53,7 @@ class InviteApiTests {
     void logIn() {
         creator = LoggedInClient.sharedFor(anonymousClient);
         invited = LoggedInClient.opponentFor(anonymousClient);
-        stranger = LoggedInClient.watcherFor(anonymousClient);
+        stranger = LoggedInClient.strangerFor(anonymousClient);
         given(colorRandom.nextBoolean()).willReturn(true);
     }
 

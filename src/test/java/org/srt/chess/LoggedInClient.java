@@ -19,8 +19,8 @@ import java.util.stream.Collectors;
  * {@link #sharedFor} signs up one user per Spring test context and hands it to every test of that context: each sign-up
  * costs about 100 ms of bcrypt on purpose, and most tests only need <em>a</em> logged-in user. {@link #opponentFor}
  * is a second one, the same way, for the other player of a friend game: one account can't take both seats (ADR 0020).
- * {@link #watcherFor} is a third, who plays none of the games and only watches. Tests that log out, or need more
- * users, take a fresh one with {@link #signUp}.
+ * {@link #strangerFor} is a third, who plays none of the games and is invited to none. Tests that log out, or need
+ * more users, take a fresh one with {@link #signUp}.
  *
  * @param client       sends the session cookie, the {@code XSRF-TOKEN} cookie and the {@code X-XSRF-TOKEN} header
  * @param username     the user's name
@@ -41,7 +41,7 @@ public record LoggedInClient(RestTestClient client, String username, String cook
     private static final Map<RestTestClient, LoggedInClient> OPPONENTS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
-    private static final Map<RestTestClient, LoggedInClient> WATCHERS =
+    private static final Map<RestTestClient, LoggedInClient> STRANGERS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     /**
@@ -60,11 +60,11 @@ public record LoggedInClient(RestTestClient client, String username, String cook
     }
 
     /**
-     * Returns this test context's third logged-in user, who joins no game and only watches, signing it up on first
-     * use.
+     * Returns this test context's third logged-in user, who plays none of the games and is invited to none, so may
+     * neither see nor change them (ADR 0021), signing it up on first use.
      */
-    public static LoggedInClient watcherFor(RestTestClient anonymousClient) {
-        return WATCHERS.computeIfAbsent(anonymousClient, LoggedInClient::signUp);
+    public static LoggedInClient strangerFor(RestTestClient anonymousClient) {
+        return STRANGERS.computeIfAbsent(anonymousClient, LoggedInClient::signUp);
     }
 
     /**
