@@ -34,7 +34,7 @@ See `docs/adr/` for the reasoning behind each choice.
   The browser holds an `HttpOnly` session cookie (`SameSite=Lax`, `Secure` over HTTPS); the session is a row in
   Postgres, so deploys log nobody out, and it ends after 30 idle days or 30 days after login at the latest. CSRF: the
   `XSRF-TOKEN` cookie is copied by our `fetch` code into an `X-XSRF-TOKEN` header on `POST`/`PATCH`/`DELETE`; the
-  STOMP handshake needs login. Everything needs login (REST, STOMP, watching) except signing up, logging in, `GET /api/session`, the health check and the OpenAPI spec; a missing login
+  STOMP handshake needs login. Everything needs login (REST and STOMP) except signing up, logging in, `GET /api/session`, the health check and the OpenAPI spec; a missing login
   answers 401 as a `ProblemDetail`, never a redirect. Not in v4: login attempt limits, password change, account
   deletion.
 - Players are accounts (ADR 0020, from v4 · M2; replaces the player tokens of ADR 0015): a `players` row is

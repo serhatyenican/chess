@@ -7,7 +7,7 @@ import { liveGame } from '../test/liveGame'
 import { openGame } from '../test/openGame'
 
 // Whether the players have the game open, as the game page shows it (ADR 0016): a player sees their opponent's
-// state, a watcher both, and nobody sees any in a solo game, while a friend game waits, or once it has ended.
+// state, and nobody sees any in a solo game, while a friend game waits, or once it has ended.
 
 vi.mock('../api/games')
 
@@ -56,17 +56,6 @@ describe('a player', () => {
     expect(await screen.findByText('You play Black.')).toBeInTheDocument()
     expect(liveGame.connectionsOpened()).toBe(2)
     expect(liveGame.watchedGameId()).toBe(FULL.id)
-  })
-})
-
-describe('a watcher', () => {
-  it("sees both players' states, each next to their own side of the board", async () => {
-    await openGame({ ...FULL, yourColor: null })
-
-    liveGame.pushPresence({ whiteOnline: false, blackOnline: true })
-
-    // The board shows White at the bottom, so Black's line comes first.
-    expect(presenceLines()).toEqual(['Black · online', 'White · offline'])
   })
 })
 

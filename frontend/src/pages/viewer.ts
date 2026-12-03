@@ -5,30 +5,30 @@ import { opponent } from '../chess/colors'
  * Who is looking at a game, which decides what the game page offers them (ADR 0020). One case per situation, so the
  * page can't mix them up, e.g. show a Join button to a player.
  *
- * It comes from the game alone: the server answers every request with `youPlay` and `yourColor` for the logged-in
- * user.
+ * Only a game's players and its invited user may see it (ADR 0021): there are no watchers. It comes from the game
+ * alone: the server answers every request with `youPlay` and `yourColor` for the logged-in user.
  */
 export type Viewer =
   /** The owner of a solo game, who moves both sides. */
   | { kind: 'solo' }
   /** One of the two players of a friend game. */
   | { kind: 'player'; color: Color }
-  /** Someone who isn't a player of a friend game that still waits for its second player. */
-  | { kind: 'canJoin' }
-  /** Anyone else, who can only watch: someone else's solo game, or a friend game that is full or has ended. */
-  | { kind: 'watcher' }
+  /**
+   * The user a friend game is meant for, who hasn't joined: they may join while it waits, and still see it after
+   * declining or after its creator cancelled.
+   */
+  | { kind: 'invited' }
 
 export function viewerOf(game: Game): Viewer {
   if (game.mode === 'SOLO') {
-    return game.youPlay ? { kind: 'solo' } : { kind: 'watcher' }
+    // The server shows a solo game only to its owner, so anything else is our own mistake.
+    if (!game.youPlay) throw new Error('A solo game seen by someone who does not own it')
+    return { kind: 'solo' }
   }
   if (game.yourColor) {
     return { kind: 'player', color: game.yourColor }
   }
-  if (game.status === 'IN_PROGRESS' && game.waitingForOpponent) {
-    return { kind: 'canJoin' }
-  }
-  return { kind: 'watcher' }
+  return { kind: 'invited' }
 }
 
 /** The side at the bottom of the board: a player's own, White for everyone else. */
@@ -43,8 +43,7 @@ export function canMoveNow(viewer: Viewer, game: Game): boolean {
       return true
     case 'player':
       return viewer.color === game.sideToMove
-    case 'canJoin':
-    case 'watcher':
+    case 'invited':
       return false
   }
 }
@@ -57,7 +56,7 @@ export type EndAction = 'leave' | 'resign'
  * both buttons, or one the server would refuse.
  *
  * A game in progress can be left where nobody could win: a solo game, or a friend game whose second player hasn't
- * joined yet. Once both players are there, a player can only resign. Watchers and joiners can do neither.
+ * joined yet. Once both players are there, a player can only resign. The invited user can do neither: they decline.
  */
 export function endAction(viewer: Viewer, game: Game): EndAction | null {
   if (game.status !== 'IN_PROGRESS') {
@@ -68,8 +67,7 @@ export function endAction(viewer: Viewer, game: Game): EndAction | null {
       return 'leave'
     case 'player':
       return game.waitingForOpponent ? 'leave' : 'resign'
-    case 'canJoin':
-    case 'watcher':
+    case 'invited':
       return null
   }
 }
@@ -83,19 +81,17 @@ export function canUndo(viewer: Viewer, game: Game): boolean {
 }
 
 /**
- * What the viewer sees of draw offers in a running friend game with both players (ADR 0017), or null where there are
- * none: in a solo game, while the game waits for its second player, once it has ended, and for someone who can join.
- * One case per situation, so the page can't offer a draw on top of an open one, or show a watcher buttons.
+ * What a player sees of draw offers in a running friend game with both players (ADR 0017), or null where there are
+ * none: in a solo game, while the game waits for its second player, once it has ended, and for the invited user. One
+ * case per situation, so the page can't offer a draw on top of an open one.
  */
 export type DrawOfferView =
-  /** No open offer: a player may make one, a watcher just sees nothing. */
-  | { kind: 'noOffer'; canOffer: boolean }
+  /** No open offer: the player may make one. */
+  | { kind: 'noOffer' }
   /** The player's own offer, waiting for the opponent; they may withdraw it. */
   | { kind: 'yours' }
   /** The opponent's offer to this player, who may accept or decline it, or simply move. */
   | { kind: 'toYou'; by: Color }
-  /** Someone's offer, as a watcher sees it. */
-  | { kind: 'watching'; by: Color }
 
 export function drawOfferView(viewer: Viewer, game: Game): DrawOfferView | null {
   if (game.mode !== 'FRIEND' || game.status !== 'IN_PROGRESS' || game.waitingForOpponent) {
@@ -104,18 +100,16 @@ export function drawOfferView(viewer: Viewer, game: Game): DrawOfferView | null 
   const by = game.drawOfferedBy
   switch (viewer.kind) {
     case 'player':
-      if (!by) return { kind: 'noOffer', canOffer: true }
+      if (!by) return { kind: 'noOffer' }
       return by === viewer.color ? { kind: 'yours' } : { kind: 'toYou', by }
-    case 'watcher':
-      return by ? { kind: 'watching', by } : { kind: 'noOffer', canOffer: false }
     case 'solo':
-    case 'canJoin':
+    case 'invited':
       return null
   }
 }
 
 /**
- * The players whose online state the viewer sees (ADR 0016): a player sees their opponent's, a watcher both. Only
+ * The players whose online state the viewer sees (ADR 0016): a player sees their opponent's. Only
  * while a friend game is being played: a solo game has no opponent to wait for, a game that waits for its second
  * player has none yet, and once a game has ended there is nobody to wait for.
  */
@@ -126,10 +120,8 @@ export function presenceShown(viewer: Viewer, game: Game): Color[] {
   switch (viewer.kind) {
     case 'player':
       return [opponent(viewer.color)]
-    case 'watcher':
-      return ['WHITE', 'BLACK']
     case 'solo':
-    case 'canJoin':
+    case 'invited':
       return []
   }
 }

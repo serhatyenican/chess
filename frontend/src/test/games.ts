@@ -40,13 +40,13 @@ export const NEW_GAME: Game = {
   youPlay: true,
 }
 
-/** A friend game just started, as its creator sees it: they play White, and the game waits for the friend. */
+/** A friend game just started for 'friend', as its creator sees it: they play White, and it waits for the friend. */
 export const FRIEND_GAME_WAITING: Game = {
   ...NEW_GAME,
   mode: 'FRIEND',
   waitingForOpponent: true,
   blackPlayer: null,
-  invitedUser: null,
+  invitedUser: 'friend',
   legalMoves: [],
   yourColor: 'WHITE',
 }
@@ -120,22 +120,22 @@ export const GAME_DECLINED: Game = {
   legalMoves: [],
 }
 
-/** A friend game whose players agreed to a draw, as someone watching it sees it. */
+/** A friend game whose players agreed to a draw, as White (TEST_USER) sees it. */
 export const GAME_DRAW_AGREED: Game = {
   ...NEW_GAME,
   ...FRIEND_PLAYERS,
-  youPlay: false,
+  yourColor: 'WHITE',
   version: 4,
   mode: 'FRIEND',
   status: 'DRAW_AGREED',
   legalMoves: [],
 }
 
-/** A friend game in which White resigned, so Black won, as someone watching it sees it. */
+/** A friend game in which White (TEST_USER) resigned, so Black won, as White sees it. */
 export const GAME_RESIGNED: Game = {
   ...NEW_GAME,
   ...FRIEND_PLAYERS,
-  youPlay: false,
+  yourColor: 'WHITE',
   version: 3,
   mode: 'FRIEND',
   status: 'RESIGNED',
@@ -143,11 +143,14 @@ export const GAME_RESIGNED: Game = {
   legalMoves: [],
 }
 
-/** A timed friend game that Black lost on time after 1. e4: Black's clock reached zero, and White wins. */
+/**
+ * A timed friend game that Black lost on time after 1. e4: Black's clock reached zero, and White (TEST_USER) wins. As
+ * White sees it.
+ */
 export const GAME_TIMEOUT: Game = {
   ...NEW_GAME,
   ...FRIEND_PLAYERS,
-  youPlay: false,
+  yourColor: 'WHITE',
   version: 3,
   fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
   lastMove: 'e2e4',

@@ -8,7 +8,7 @@ import { FRIEND_GAME_WAITING, NEW_GAME } from '../test/games'
 import { liveGame } from '../test/liveGame'
 import { openGame } from '../test/openGame'
 
-// Draw offers on the game page (#166, ADR 0017): what each player and a watcher see, and what each button sends.
+// Draw offers on the game page (#166, ADR 0017): what each player sees, and what each button sends.
 // The offer line is found by its text, not by role="status": the page has other status regions, such as dnd-kit's.
 
 vi.mock('../api/games')
@@ -164,27 +164,6 @@ describe('a player with the opponent\'s open offer', () => {
 
     expect(button('Accept')).toBeDisabled()
     expect(button('Decline')).toBeDisabled()
-  })
-})
-
-describe('a watcher', () => {
-  it('sees an offer, without buttons', async () => {
-    await openGame({ ...WHITE_OFFERS, yourColor: null })
-
-    expect(screen.getByText('White offers a draw.')).toBeInTheDocument()
-    expect(button('Accept')).not.toBeInTheDocument()
-    expect(button('Decline')).not.toBeInTheDocument()
-    expect(button('Withdraw')).not.toBeInTheDocument()
-    expect(button('Offer draw')).not.toBeInTheDocument()
-  })
-
-  it('sees the agreed draw when it is pushed', async () => {
-    await openGame({ ...WHITE_OFFERS, yourColor: null })
-
-    liveGame.push({ ...AGREED, yourColor: null })
-
-    expect(await screen.findByText('Draw agreed.')).toBeInTheDocument()
-    expect(screen.queryByText('White offers a draw.')).not.toBeInTheDocument()
   })
 })
 

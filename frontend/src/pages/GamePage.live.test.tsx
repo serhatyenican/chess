@@ -44,7 +44,6 @@ describe('the live connection', () => {
 
     expect(await screen.findByText('Black to move')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
-    expect(screen.queryByText(/Watching/)).not.toBeInTheDocument()
   })
 
   it('ignores a pushed game that is older than the one shown', async () => {
@@ -98,7 +97,14 @@ describe('a player', () => {
   })
 
   it('becomes a player even when their join is pushed before its own answer arrives', async () => {
-    const open: Game = { ...FRIEND_GAME_WAITING, yourColor: null }
+    // TEST_USER is the invited user of a game anna started.
+    const open: Game = {
+      ...FRIEND_GAME_WAITING,
+      whitePlayer: 'anna',
+      invitedUser: 'serhat',
+      yourColor: null,
+      youPlay: false,
+    }
     const joined: Game = { ...open, version: 1, waitingForOpponent: false, legalMoves: ['e2e4'] }
     let answerJoin: (game: Game) => void = () => {}
     vi.mocked(joinGame).mockReturnValue(new Promise((resolve) => (answerJoin = resolve)))
@@ -106,7 +112,8 @@ describe('a player', () => {
 
     await user.click(screen.getByRole('button', { name: 'Join game' }))
     liveGame.push(joined)
-    expect(await screen.findByText('Watching · White to move')).toBeInTheDocument()
+    // The push says nobody's color, so until the answer arrives the page doesn't know this user plays Black.
+    expect(await screen.findByText('White to move')).toBeInTheDocument()
 
     answerJoin({ ...joined, yourColor: 'BLACK' })
 
