@@ -3,16 +3,11 @@ import { useNavigate } from 'react-router'
 import { ApiError } from '../api/ApiError'
 import type { Opponent } from '../api/game'
 import { listOpponents, startGame } from '../api/games'
+import { USERNAME_PATTERN } from '../api/user'
 import { TIME_CONTROLS, timeControlLabel } from '../chess/timeControls'
 
 /** The value of the "No limit" option; the others are their index in TIME_CONTROLS. */
 const NO_LIMIT = ''
-
-/**
- * The same rule as for signing up (ADR 0019): 3–20 letters, digits or _. The browser refuses anything else before it
- * is sent, so the server's answers left to show are an unknown user and yourself (ADR 0021).
- */
-const USERNAME_PATTERN = '[A-Za-z0-9_]{3,20}'
 
 /**
  * Starts a friend game for one opponent (#227, ADR 0021) and opens its page, where it waits for them to join. The
@@ -23,7 +18,9 @@ const USERNAME_PATTERN = '[A-Za-z0-9_]{3,20}'
  */
 function InvitePlayerForm() {
   const navigate = useNavigate()
-  // The field is controlled: React keeps its value here, so a recent opponent's button can fill it in.
+  // The field is controlled: React keeps its value here, so a recent opponent's button can fill it in. Its pattern
+  // refuses anything that can't be a username before it is sent, so the server's refusals left to show are an unknown
+  // user and yourself (ADR 0021).
   const [opponent, setOpponent] = useState('')
   // The select's value: an <option> carries only a string, so it is NO_LIMIT or an index into TIME_CONTROLS.
   const [selected, setSelected] = useState(NO_LIMIT)
@@ -52,7 +49,7 @@ function InvitePlayerForm() {
     setError(null)
     try {
       const timeControl = selected === NO_LIMIT ? undefined : TIME_CONTROLS[Number(selected)]
-      const game = await startGame({ mode: 'FRIEND', timeControl, opponent: opponent.trim() })
+      const game = await startGame({ mode: 'FRIEND', timeControl, opponent })
       // No setStarting(false) here: the new game's page replaces this one.
       navigate(`/games/${game.id}`)
     } catch (e) {

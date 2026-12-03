@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { ApiError } from '../api/ApiError'
-import type { User } from '../api/user'
+import { type User, USERNAME_PATTERN } from '../api/user'
 
 type Props = {
   /** The form's heading and its button's label, e.g. "Log in". */
@@ -57,7 +57,7 @@ function CredentialsForm({ action, submit, onLoggedIn, newPassword = false, hint
               autoComplete="username"
               required
               // The browser checks the rules for a new account before sending; a login accepts any name.
-              {...(newPassword ? { pattern: '[A-Za-z0-9_]{3,20}', maxLength: 20 } : {})}
+              {...(newPassword ? { pattern: USERNAME_PATTERN, maxLength: 20 } : {})}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
