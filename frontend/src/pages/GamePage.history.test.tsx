@@ -142,6 +142,21 @@ describe('looking back at earlier moves', () => {
     await expectPieces({ e4: 'wP', f3: null, c6: null })
   })
 
+  it('follows the game again for good once the move looked at is taken back', async () => {
+    const { user } = await openGame(GAME)
+    await user.click(screen.getByRole('button', { name: 'e4' }))
+    const pushed = { ...GAME, yourColor: null, youPlay: false }
+
+    // Two moves taken back: e4, the move looked at, is now the newest, so the board follows the game.
+    liveGame.push({ ...pushed, version: 4, fen: AFTER_E4, sideToMove: 'BLACK', moves: GAME.moves.slice(0, 1) })
+    await waitFor(() => expect(backToTheGame()).not.toBeInTheDocument())
+    // A new move must not bring back the view of e4.
+    liveGame.push({ ...pushed, version: 5, fen: AFTER_E5, sideToMove: 'WHITE', moves: GAME.moves.slice(0, 2) })
+
+    await waitFor(() => expect(markedMove()).toBe('e5'))
+    expect(backToTheGame()).not.toBeInTheDocument()
+  })
+
   it('leaves the arrow keys alone while a dialog is open', async () => {
     const { user } = await openGame(GAME)
     await user.click(screen.getByRole('button', { name: 'Leave game' }))
