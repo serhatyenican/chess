@@ -45,7 +45,8 @@ describe('login', () => {
     expect(await screen.findByText('White to move')).toBeInTheDocument()
     expect(logIn).toHaveBeenCalledWith('serhat', 'secret password')
     expect(getGame).toHaveBeenCalledWith(NEW_GAME.id)
-    expect(screen.getByText(/Logged in as/)).toHaveTextContent('Logged in as serhat')
+    // "Logged in as" is a part of its own, which a phone hides from sight (#272): the whole line is its parent.
+    expect(screen.getByText(/Logged in as/).parentElement).toHaveTextContent('Logged in as serhat')
   })
 
   it('shows why the server refused a login, and lets the user try again', async () => {

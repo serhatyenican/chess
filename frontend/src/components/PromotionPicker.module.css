@@ -5,8 +5,9 @@
   padding: var(--space-3);
 }
 
+/* 72px, or less on a phone, so the four pieces always fit across the screen. */
 .piece {
-  width: 72px;
-  height: 72px;
+  width: min(72px, 18vw);
+  height: min(72px, 18vw);
   padding: var(--space-1);
 }

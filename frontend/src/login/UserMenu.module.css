@@ -1,5 +1,6 @@
 .menu {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
@@ -10,6 +11,20 @@
 
 .user strong {
   color: var(--color-text);
+  /* A long username breaks instead of pushing the page wider than a phone. */
+  overflow-wrap: anywhere;
+}
+
+/* On a phone only the name shows. "Logged in as" stays for screen readers: hidden from sight, not from them. */
+@media (max-width: 480px) {
+  .prefix {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* The alert's color comes from global.css; only the spacing is changed here. */
