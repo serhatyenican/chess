@@ -28,7 +28,8 @@ function UserMenu() {
   return (
     <div className={styles.menu}>
       <span className={styles.user}>
-        Logged in as <strong>{user.username}</strong>
+        <span className={styles.prefix}>Logged in as </span>
+        <strong>{user.username}</strong>
       </span>
       <button type="button" onClick={handleLogOut}>
         Log out
