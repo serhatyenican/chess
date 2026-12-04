@@ -3,6 +3,7 @@ import type { Color } from '../api/game'
 import { pieceLetter } from '../chess/colors'
 import type { PromotionPiece } from '../chess/moves'
 import ModalDialog from './ModalDialog'
+import styles from './PromotionPicker.module.css'
 
 type PromotionPickerProps = {
   /** The color of the promoting pawn, so the pieces are drawn in that color. */
@@ -20,7 +21,7 @@ const PIECE_NAMES: Record<PromotionPiece, string> = { q: 'Queen', r: 'Rook', b: 
 function PromotionPicker({ color, pieces, onChoose, onCancel }: PromotionPickerProps) {
   return (
     <ModalDialog label="Promote the pawn to" onCancel={onCancel}>
-      <div style={{ display: 'flex', gap: 4, padding: 8 }}>
+      <div className={styles.pieces}>
         {pieces.map((piece, index) => (
           <button
             key={piece}
@@ -28,7 +29,7 @@ function PromotionPicker({ color, pieces, onChoose, onCancel }: PromotionPickerP
             aria-label={PIECE_NAMES[piece]}
             autoFocus={index === 0}
             onClick={() => onChoose(piece)}
-            style={{ width: 64, height: 64, padding: 4, cursor: 'pointer' }}
+            className={styles.piece}
           >
             {defaultPieces[`${pieceLetter(color)}${piece.toUpperCase()}`]()}
           </button>
