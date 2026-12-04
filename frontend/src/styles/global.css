@@ -136,6 +136,11 @@ button.danger:hover:not(:disabled) {
   border-color: var(--color-danger-hover);
 }
 
+/* Error messages: every one is announced as an alert, so one rule colors them all. */
+[role='alert'] {
+  color: var(--color-error);
+}
+
 /* A card: a box on the page for one topic, such as "Play solo" or "My games". Used on every page (#269–#271). */
 .card {
   background: var(--color-surface);

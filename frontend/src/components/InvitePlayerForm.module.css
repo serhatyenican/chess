@@ -43,7 +43,7 @@
   font-size: 0.875rem;
 }
 
+/* The alert's color comes from global.css; only the spacing is changed here. */
 .error {
   margin: 0;
-  color: var(--color-error);
 }

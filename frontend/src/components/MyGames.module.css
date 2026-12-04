@@ -32,11 +32,6 @@
   color: var(--color-muted);
 }
 
-.error {
-  margin: 0;
-  color: var(--color-error);
-}
-
 /* A whole row is the link to its game, so it is easy to hit; the text keeps its colors. */
 .link {
   display: block;

@@ -76,9 +76,7 @@ function InvitesList() {
     <section className="card" aria-labelledby="invites">
       <h2 id="invites">Invites</h2>
       {state.kind === 'failed' ? (
-        <p role="alert" className={styles.error}>
-          {state.message}
-        </p>
+        <p role="alert">{state.message}</p>
       ) : (
         <ul className={styles.list}>
           {state.invites.map((invite) => {
@@ -113,11 +111,7 @@ function InvitesList() {
           })}
         </ul>
       )}
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
+      {error && <p role="alert">{error}</p>}
     </section>
   )
 }
