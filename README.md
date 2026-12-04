@@ -82,7 +82,7 @@ Players have accounts, and they invite each other by username instead of sending
 - Security: Spring Security with username and password, sessions stored in Postgres by Spring Session JDBC
 - Frontend: React, Vite and TypeScript in `frontend/`, with React Router and react-chessboard; its API types are
   generated from the OpenAPI spec
-- Tests: JUnit 5, AssertJ and Testcontainers; Vitest and React Testing Library
+- Tests: JUnit 6, AssertJ and Testcontainers; Vitest and React Testing Library
 
 The reasons behind each choice are in [`docs/adr/`](docs/adr/).
 

@@ -18,7 +18,7 @@ See `docs/adr/` for the reasoning behind each choice.
 - Security (from v4, ADR 0019): Spring Security with username/password accounts (bcrypt), sessions stored in Postgres
   by Spring Session JDBC (its tables created by our own Flyway migration)
 - Frontend: React + Vite + TypeScript with react-chessboard, in `frontend/`
-- Tests: JUnit 5 + AssertJ (engine), Testcontainers (Spring/DB), Vitest + React Testing Library (frontend)
+- Tests: JUnit 6 + AssertJ (engine), Testcontainers (Spring/DB), Vitest + React Testing Library (frontend)
 - Hosting (from v2, ADR 0013): AWS, a stack per test session created and removed by Terraform
   (`infra/terraform/session/`, local state). One EC2 server runs the app and Postgres with Docker Compose, the React
   build is on S3, CloudFront serves both over HTTPS. CI pushes the app image to GHCR; deploys run from the laptop, no
