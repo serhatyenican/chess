@@ -49,11 +49,7 @@ function MyGamesContent({ state }: { state: State }) {
     case 'loading':
       return <p className={styles.empty}>Loading your games…</p>
     case 'failed':
-      return (
-        <p role="alert" className={styles.error}>
-          {state.message}
-        </p>
-      )
+      return <p role="alert">{state.message}</p>
     case 'loaded': {
       if (state.games.length === 0) {
         return <p className={styles.empty}>No games yet. Start one above.</p>
