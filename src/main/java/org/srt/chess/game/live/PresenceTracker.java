@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.live;
 
 import org.srt.chess.engine.Color;
 import org.springframework.stereotype.Component;

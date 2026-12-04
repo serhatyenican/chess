@@ -25,7 +25,12 @@ See `docs/adr/` for the reasoning behind each choice.
   AWS credentials in GitHub. The games outlive a session on a separate EBS disk in the long-lived stack
   `infra/terraform/account/` (ADR 0014). A session is `infra/deploy.sh` and `infra/destroy.sh` (README "Run on AWS")
 - Planning and CI: GitHub Issues and milestones, GitHub Projects board, GitHub Actions
-- Base package: `org.srt.chess`
+- Base package: `org.srt.chess`. Packages by topic:
+  - `engine`: the chess rules (Gradle module `engine/`)
+  - `security`: Spring Security setup, login sessions in Postgres
+  - `user`: accounts, sign-up, logging in and out
+  - `game`: games, players, moves and their REST API
+  - `game.live`: STOMP live updates, presence and the subscription guard (depends on `game`, never the reverse)
 
 ## Key decisions
 - Game types, in build order: solo (v1), two players via a shared link (v2), against a bot (v5).

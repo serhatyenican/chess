@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.live;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.srt.chess.game.FriendGames;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;

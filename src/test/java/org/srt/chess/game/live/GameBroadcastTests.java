@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.live;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +16,10 @@ import org.springframework.http.MediaType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.srt.chess.game.FriendGames;
+import org.srt.chess.game.GameResponse;
+import org.srt.chess.game.GameStatus;
+import org.srt.chess.game.PlayedMove;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.random.RandomGenerator;

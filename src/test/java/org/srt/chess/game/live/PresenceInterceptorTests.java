@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.live;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

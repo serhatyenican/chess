@@ -27,8 +27,9 @@ import java.util.random.RandomGenerator;
  * today, but with {@code open-in-view} off, anything lazy must be read here and not in the controller.
  * <p>
  * Every change to an existing game (join, move, ending it, a draw offer and its answer) publishes a
- * {@link GameChanged}, which {@link GameBroadcaster} sends to the game's subscribers once the transaction has
- * committed (ADR 0016). Starting a game publishes nothing: nobody can have subscribed to a game before it exists.
+ * {@link GameChanged}, which {@link org.srt.chess.game.live.GameBroadcaster} sends to the game's subscribers once
+ * the transaction has committed (ADR 0016). Starting a game publishes nothing: nobody can have subscribed to a game
+ * before it exists.
  * <p>
  * Each method reads the current time once from the {@link Clock} bean (ADR 0018), so a change, its answer and its push
  * all use the same moment. Tests replace the bean to move time by hand.
@@ -38,7 +39,7 @@ import java.util.random.RandomGenerator;
  */
 @Service
 @Transactional
-class GameService {
+public class GameService {
 
     /**
      * How many recent opponents {@link #recentOpponents} returns: enough to pick from on the start page.
@@ -200,7 +201,7 @@ class GameService {
      * player or its invited user. False for an unknown game.
      */
     @Transactional(readOnly = true)
-    boolean canSee(UUID userId, UUID id) {
+    public boolean canSee(UUID userId, UUID id) {
         return gameRepository.findById(id).map(game -> game.isVisibleTo(userId)).orElse(false);
     }
 
@@ -209,7 +210,7 @@ class GameService {
      * game, and a user who isn't one of the game's players.
      */
     @Transactional(readOnly = true)
-    Optional<Color> colorOf(UUID userId, UUID id) {
+    public Optional<Color> colorOf(UUID userId, UUID id) {
         return gameRepository.findById(id).flatMap(game -> game.colorOf(userId));
     }
 

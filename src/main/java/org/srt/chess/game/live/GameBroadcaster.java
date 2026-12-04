@@ -1,8 +1,9 @@
-package org.srt.chess.game;
+package org.srt.chess.game.live;
 
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.srt.chess.game.GameChanged;
 
 import java.util.UUID;
 
@@ -15,7 +16,7 @@ import java.util.UUID;
  * {@link GameService} free of messaging: it only publishes a {@link GameChanged}.
  */
 @Component
-class GameBroadcaster {
+public class GameBroadcaster {
 
     private final SimpMessagingTemplate messagingTemplate;
 
@@ -27,7 +28,7 @@ class GameBroadcaster {
 
     static final String PRESENCE_SUFFIX = "/presence";
 
-    static String topic(UUID gameId) {
+    public static String topic(UUID gameId) {
         return TOPIC_PREFIX + gameId;
     }
 
