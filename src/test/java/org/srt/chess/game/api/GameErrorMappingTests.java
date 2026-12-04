@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.srt.chess.game.Game;
+import org.srt.chess.game.GameConstraints;
 import org.srt.chess.game.GameService;
 import org.srt.chess.security.SecurityConfiguration;
 import org.srt.chess.user.WithAuthenticatedUser;
@@ -55,7 +56,7 @@ class GameErrorMappingTests {
     @Test
     void answersTwoMovesRacingEachOtherWithConflict() {
         given(gameService.play(any(), any(), anyString()))
-                .willThrow(violationOf(GameExceptionHandler.ONE_MOVE_PER_PLY));
+                .willThrow(violationOf(GameConstraints.ONE_MOVE_PER_PLY));
 
         assertThat(playMove())
                 .hasStatus(409)
@@ -72,7 +73,7 @@ class GameErrorMappingTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {GameExceptionHandler.ONE_PLAYER_PER_COLOR, GameExceptionHandler.ONE_SEAT_PER_USER})
+    @ValueSource(strings = {GameConstraints.ONE_PLAYER_PER_COLOR, GameConstraints.ONE_SEAT_PER_USER})
     void answersTwoJoinsRacingEachOtherWithConflict(String constraint) {
         given(gameService.join(any(), any())).willThrow(violationOf(constraint));
 
