@@ -55,6 +55,12 @@
   font-weight: 600;
 }
 
+/* Its own hover: the global button hover (0,2,1) would beat the rule above (0,2,0) and put the white text on light
+   grey. This one (0,3,0) wins. */
+.move[aria-current='step']:hover {
+  background: var(--color-accent-hover);
+}
+
 /* The four step buttons, one row of equal widths. */
 .steps {
   display: grid;
