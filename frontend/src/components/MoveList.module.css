@@ -1,0 +1,66 @@
+.moves h2 {
+  margin: 0 0 var(--space-2);
+  font-size: 1.125rem;
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+/* The list scrolls inside the panel, so a long game doesn't stretch the page. */
+.list {
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: move;
+}
+
+/* One line per pair of moves, in three columns: the move number, White's move, Black's move. A grid line is no
+   longer a list item to the browser's layout, so it draws no number of its own: a counter of our own adds it as the
+   first column, and the line's text stays just the moves. */
+.line {
+  display: grid;
+  grid-template-columns: 2.5em 1fr 1fr;
+  align-items: center;
+  counter-increment: move;
+}
+
+.line::before {
+  content: counter(move) '.';
+  color: var(--color-muted);
+}
+
+.line:nth-child(even) {
+  background: var(--color-hover);
+}
+
+/* A move looks like text, although it is a button: clicking it shows the board after it. */
+.move {
+  justify-self: start;
+  padding: 0 var(--space-1);
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+}
+
+/* The move the board shows, as marked for screen readers: on an accent tint. */
+.move[aria-current='step'] {
+  background: var(--color-accent-tint);
+  font-weight: 600;
+}
+
+/* The four step buttons, one row of equal widths. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+}
+
+.back {
+  margin: var(--space-2) 0 0;
+}

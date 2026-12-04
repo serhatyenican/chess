@@ -243,6 +243,9 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   // creator is asked whether to leave, the question goes away instead of sending a request the server would refuse.
   const asked = confirming === action ? action : null
   const offer = drawOfferView(viewer, game)
+  const youPlay = viewer.kind === 'player' && inProgress ? viewer.color : null
+  const undo = canUndo(viewer, game)
+  const buttons = offer?.kind === 'noOffer' || undo || action !== null
 
   // The board column: the status banner, then each side's bar next to its own side of the board, so the bars swap
   // places when the board is turned. The side panel stands to its right, or below it on a narrow screen.
@@ -284,33 +287,42 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
             clock={<SideClock game={game} color={bottom} />}
           />
         </div>
-        {/* The side panel: the moves and what the user can do. Its own look comes in #283. */}
-        <div className={styles.panel}>
+        {/* The side panel: the moves, then what the user can do. */}
+        <div className={`card ${styles.panel}`}>
           <MoveList moves={game.moves} viewedPly={viewedPly} onView={setViewedPly} />
-          {viewer.kind === 'player' && inProgress && <p>You play {colorName(viewer.color)}.</p>}
-          {offer && (
-            <DrawOffer
-              view={offer}
-              disabled={sending}
-              onOffer={() => sendChange(() => offerDraw(game.id))}
-              onCancel={() => sendChange(() => cancelDrawOffer(game.id))}
-              onAccept={() => sendChange(() => acceptDraw(game.id))}
-            />
-          )}
-          {canUndo(viewer, game) && (
-            <p>
-              <button type="button" onClick={handleUndo} disabled={sending}>
-                Undo
-              </button>
-            </p>
-          )}
-          {/* Once the game has ended, "New game" next to the result takes this button's place. */}
-          {action && (
-            <p>
-              <button type="button" className="danger" onClick={() => setConfirming(action)} disabled={sending}>
-                {END_ACTIONS[action].label}
-              </button>
-            </p>
+          {(youPlay || offer || buttons) && (
+            <div className={styles.actions}>
+              {youPlay && <p className={styles.youPlay}>You play {colorName(youPlay)}.</p>}
+              {offer && (
+                <DrawOffer
+                  view={offer}
+                  disabled={sending}
+                  onCancel={() => sendChange(() => cancelDrawOffer(game.id))}
+                  onAccept={() => sendChange(() => acceptDraw(game.id))}
+                />
+              )}
+              {/* One row that wraps, the button that ends the game last. Once the game has ended, "New game" in the
+                  banner takes the place of these. */}
+              {buttons && (
+                <p className={styles.buttons}>
+                  {offer?.kind === 'noOffer' && (
+                    <button type="button" onClick={() => sendChange(() => offerDraw(game.id))} disabled={sending}>
+                      Offer draw
+                    </button>
+                  )}
+                  {undo && (
+                    <button type="button" onClick={handleUndo} disabled={sending}>
+                      Undo
+                    </button>
+                  )}
+                  {action && (
+                    <button type="button" className="danger" onClick={() => setConfirming(action)} disabled={sending}>
+                      {END_ACTIONS[action].label}
+                    </button>
+                  )}
+                </p>
+              )}
+            </div>
           )}
         </div>
       </div>

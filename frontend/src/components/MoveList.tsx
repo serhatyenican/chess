@@ -1,6 +1,7 @@
-import { type CSSProperties, useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import type { PlayedMove } from '../api/game'
 import { movePairs } from '../chess/movePairs'
+import styles from './MoveList.module.css'
 
 type MoveListProps = {
   /** The game's moves so far, in order, as the server sends them with every answer and push (#233). */
@@ -11,20 +12,10 @@ type MoveListProps = {
   onView: (ply: number | null) => void
 }
 
-/** A move drawn as text, although it is a button: clicking it shows the board after it. */
-const MOVE_BUTTON_STYLE: CSSProperties = {
-  background: 'none',
-  border: 'none',
-  padding: '0 2px',
-  font: 'inherit',
-  color: 'inherit',
-  cursor: 'pointer',
-}
-
 /**
  * The moves of the game so far, next to the board (#234), and the controls to look back at them (#235).
  *
- * One numbered line per pair of moves, "1. e4 e5", in chess notation; the `<ol>` numbers the lines itself. The move
+ * One numbered line per pair of moves, "1. e4 e5", in chess notation; the CSS numbers the lines. The move
  * whose position the board shows is marked with `aria-current`: the last one while the board follows the game. A click
  * on a move, the buttons under the list, or the ← and → keys show the board after another move; showing the last move
  * again, or "Back to the game", follows the game again. New moves don't change what is shown while looking back.
@@ -73,19 +64,19 @@ function MoveList({ moves, viewedPly, onView }: MoveListProps) {
 
   if (moves.length === 0) {
     return (
-      <section aria-labelledby={headingId} style={{ minWidth: 180 }}>
+      <section aria-labelledby={headingId} className={styles.moves}>
         <h2 id={headingId}>Moves</h2>
-        <p>No moves yet</p>
+        <p className={styles.empty}>No moves yet</p>
       </section>
     )
   }
 
   return (
-    <section aria-labelledby={headingId} style={{ minWidth: 180 }}>
+    <section aria-labelledby={headingId} className={styles.moves}>
       <h2 id={headingId}>Moves</h2>
-      <ol ref={listRef} style={{ maxHeight: 440, overflowY: 'auto', margin: 0, paddingRight: 8 }}>
+      <ol ref={listRef} className={styles.list}>
         {movePairs(moves).map(({ white, black }) => (
-          <li key={white.ply}>
+          <li key={white.ply} className={styles.line}>
             <MoveButton move={white} shown={white.ply === shownPly} onClick={() => show(white.ply)} />
             {black && (
               <>
@@ -96,7 +87,7 @@ function MoveList({ moves, viewedPly, onView }: MoveListProps) {
           </li>
         ))}
       </ol>
-      <p style={{ display: 'flex', gap: 4 }}>
+      <p className={styles.steps}>
         <button type="button" aria-label="First move" onClick={() => show(0)} disabled={shownPly === 0}>
           ⏮
         </button>
@@ -111,7 +102,7 @@ function MoveList({ moves, viewedPly, onView }: MoveListProps) {
         </button>
       </p>
       {viewedPly !== null && (
-        <p>
+        <p className={styles.back}>
           <button type="button" onClick={() => onView(null)}>
             Back to the game
           </button>
@@ -121,14 +112,14 @@ function MoveList({ moves, viewedPly, onView }: MoveListProps) {
   )
 }
 
-/** One move in SAN. The one the board shows is marked as the current step and drawn in bold. */
+/** One move in SAN. The one the board shows is marked as the current step, which the CSS highlights. */
 function MoveButton({ move, shown, onClick }: { move: PlayedMove; shown: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-current={shown ? 'step' : undefined}
-      style={{ ...MOVE_BUTTON_STYLE, fontWeight: shown ? 'bold' : 'normal' }}
+      className={styles.move}
     >
       {move.san}
     </button>

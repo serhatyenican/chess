@@ -21,8 +21,33 @@
   min-width: 0;
 }
 
+/* The side panel: a card with the moves, then the actions below a line. */
 .panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.youPlay {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+/* The buttons in one row that wraps. */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
 }
 
 /* The game's status: one strip above the board. */
