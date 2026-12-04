@@ -1,77 +1,55 @@
 # Chess
 
-An online chess web app where two players play each other from different devices
-(desktop or mobile browser). A learning project focused on modern development
+Play chess against another person from any browser, on a desktop or a phone. A learning project in modern development
 practices and AI-assisted workflows.
 
-> Status: v4, accounts and invites, is released. Next: v5, a bot.
-> See the GitHub milestones for the roadmap.
+| Start page | A game | On a phone |
+|---|---|---|
+| ![The start page: Play solo, Invite a player, and My games](docs/images/start-desktop.png) | ![A game in progress: the board between the two players' bars, the moves next to it](docs/images/game-desktop.png) | ![A game on a phone: the board at full width, the moves below it](docs/images/game-phone.png) |
 
-## What v1 can do
+## Features
 
-One person plays both sides on one board. The server checks every move.
+- **Accounts:** sign up with a username and password, and log in; a login lasts up to 30 days, also across deploys.
+- **Play solo:** one person moves both sides, and can take back moves with **Undo**.
+- **Invite a player** by username, or pick someone you played before. They **Join** or **Decline** it on their start
+  page. A game is seen only by its players and the user invited to it.
+- **Live:** moves appear on the other screen on their own, and each player sees whether the other has the game open.
+- **Clocks:** a friend game can be timed (3 + 2, 5 + 0, 10 + 0, 10 + 5 or 30 + 0). The server keeps the time, and a
+  player whose time runs out loses, also when nobody has the game open.
+- **Resign**, **offer a draw**, and **Rematch** at the end.
+- **The board** highlights the last move and check, and shows the captured pieces and each side's lead in points.
+- **Move history:** the moves in chess notation next to the board; click a move, or use ← and →, to see the board as
+  it was then.
+- **My games** on the start page: ongoing first, then finished, with opponent, time control and result.
+- **Light and dark mode** following the device, and a layout that fits a phone.
 
-- **New game** starts a game. Its URL is the game's link: opening it again, also after closing the browser, shows
-  the game where it was.
-- Move by dragging a piece, or by clicking it and then one of the marked squares. A pawn reaching the last rank asks
-  for the piece it becomes.
-- The page shows whose turn it is, check, the captured pieces with each side's lead in points, and how the game
-  ended: checkmate, stalemate, or left.
-- **Leave game** ends a game in progress. Its link still shows the final position.
+The server is the authority on the rules: our own chess engine checks every move. What came in which version is in
+the [GitHub Releases](https://github.com/serhatyenican/chess/releases).
 
-No accounts, no time limit and no mobile layout yet.
+## Architecture
 
-## What v2 adds
+```mermaid
+flowchart LR
+  B["Browser<br/>React + TypeScript"] -->|HTTPS| CF["CloudFront"]
+  CF -->|the app's files| S3[("S3<br/>React build")]
+  CF -->|"/api: REST and STOMP"| APP
+  subgraph EC2["EC2 server (Docker Compose)"]
+    APP["Spring Boot<br/>Java 25"] --> ENG["engine module<br/>pure Java rules"]
+    APP --> DB[("PostgreSQL<br/>Flyway")]
+  end
+  CI["GitHub Actions<br/>tests on every PR"] -->|app image via GHCR| APP
+```
 
-Two people play each other from their own devices.
+- **The browser** loads the React app and talks to Spring through the same CloudFront address: REST for every change
+  (start a game, move, resign), and a STOMP WebSocket that pushes each change to both players.
+- **Spring Boot** checks the login, the player and the move, stores the game in PostgreSQL, and then pushes it. The
+  chess rules live in their own Gradle module, `engine/`, without Spring.
+- **On AWS** each test session is created and removed with Terraform; the games outlive a session on a separate disk.
+  Locally, Vite serves the React app and forwards `/api` to Spring.
+- **Tests:** JUnit for the engine, Testcontainers with a real PostgreSQL for Spring and the database, Vitest and React
+  Testing Library for the frontend. GitHub Actions runs them on every pull request and builds the app image.
 
-- **Play a friend** starts a game and shows its link to send. The friend opens it and clicks **Join game** to play
-  the other color; anyone else with the link watches.
-- Moves appear on the other screens on their own, and each player sees whether the opponent has the game open.
-- **Resign** ends the game, and the opponent wins.
-- **Offer draw** asks the opponent, who can accept or decline it, or simply move, which declines it too. The offerer
-  can withdraw it until then.
-- A test session runs on AWS (see "Run on AWS" below).
-
-From v4, a game is started by inviting a player instead of sending its link, and nobody watches.
-
-## What v3 adds
-
-A friend game can be played against the clock.
-
-- Next to **Play a friend**, a time control: **No limit** (the default), 3 + 2, 5 + 0, 10 + 0, 10 + 5 or 30 + 0.
-  "3 + 2" means 3 minutes for each side, plus 2 seconds added after each of its moves. Solo games have no clock.
-- White's first move starts Black's clock; from then on, each move stops the mover's clock and starts the
-  opponent's. Players and watchers see both clocks count down.
-- A player whose time runs out loses, also when nobody has the game open: the server ends the game, and everyone
-  watching sees it at once.
-- **New game** after a timed game starts one with the same time control.
-
-And on the board:
-
-- The last move is highlighted, so a move that arrives from the opponent is easy to see.
-- **Undo** in a solo game takes back the last move, again and again back to the start, also after checkmate or
-  stalemate.
-
-## What v4 adds
-
-Players have accounts, and they invite each other by username instead of sending a link.
-
-- **Sign up** with a username (3–20 letters, digits or `_`, not case-sensitive) and a password (at least 8
-  characters), **log in** and **log out**. Nothing works without logging in; a game link opened while logged out
-  goes to the login page, then back to the game. A login lasts up to 30 days, also across restarts and deploys.
-- Your seat in a game belongs to your account, so you can continue a game on another device by logging in there.
-- **My games** on the start page lists your games, ongoing ones first, then the finished ones, newest first: the
-  opponent (or "Solo"), the time control, the result, and the time for today or else the date. A click opens the game.
-- **Invite a player** starts a game against one person: type their username, or pick someone you played before.
-  They find it under **Invites** on their start page and **Join** or **Decline** it; while it waits, you can cancel it.
-  At the end of a game, **Rematch** invites the same opponent again.
-- A game is seen only by its players and the user invited to it; anyone else gets "This game isn't yours".
-- **Moves** next to the board lists the game's moves in chess notation, "1. e4 e5 2. Nf3", and marks the last one.
-  Clicking a move, the ← and → keys, or the buttons under the list show the board as it was after that move; while
-  looking back, no move can be played, and **Back to the game** returns to the current position.
-- The games played before v4 were deleted, since they had no accounts. On AWS, the data disk loses them at the first
-  v4 deploy.
+Every significant decision, with its reasons and the options weighed, is an ADR in [`docs/adr/`](docs/adr/).
 
 ## Tech stack
 
@@ -86,7 +64,7 @@ Players have accounts, and they invite each other by username instead of sending
 
 The reasons behind each choice are in [`docs/adr/`](docs/adr/).
 
-## Run locally
+## Quick start
 
 Requirements: JDK 25, Docker, and Node.js in the LTS version from `frontend/.nvmrc`
 (a version manager such as [fnm](https://github.com/Schniz/fnm) or nvm picks it up from that file).
@@ -251,6 +229,15 @@ budget and the password too).
   Slow tests, such as deep perft counts, run with `./gradlew slowTest`.
 - Frontend, in `frontend/`: `npm test` for the tests, `npm run lint` for the linter, and `npm run build` for the
   type check and the production build.
+
+## Roadmap
+
+Each version has an issue with its goal and scope; the milestones hold its tasks.
+
+- [v6 · Refactoring](https://github.com/serhatyenican/chess/issues/262)
+- [v7 · Learning mode](https://github.com/serhatyenican/chess/issues/263)
+- [v8 · Play against a bot](https://github.com/serhatyenican/chess/issues/68)
+- [v9 · Mobile](https://github.com/serhatyenican/chess/issues/71)
 
 ## License
 

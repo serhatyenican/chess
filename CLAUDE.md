@@ -40,7 +40,7 @@ See `docs/adr/` for the reasoning behind each choice.
     (depends on `game`); joining, declining and cancelling stay in `game`
 
 ## Key decisions
-- Game types, in build order: solo (v1), two players via a shared link (v2), against a bot (v5).
+- Game types, in build order: solo (v1), two players via a shared link (v2), against a bot (v8).
 - No user accounts before v4: games are joined through a shareable link.
 - Accounts and login (ADR 0019, from v4): sign up and log in with a username (3–20 letters, digits or `_`, not
   case-sensitive) and a password (8+ characters, at most 72 bytes, bcrypt). JSON endpoints, no HTML form login:
@@ -108,6 +108,13 @@ See `docs/adr/` for the reasoning behind each choice.
   guards every route except `/login` and `/signup`. Tests render the app with `renderAt(url)`, logged in as
   `TEST_USER` unless they pass `{ loggedIn: null }` or `'ask'`. Tests that show the start page stub `listGames`,
   `listOpponents` and `listInvites` (the mocked API module returns `undefined` otherwise).
+- Styles (v5 · M2): shared colors, font, spacing and radius are CSS variables in `src/styles/global.css`, with dark
+  mode values under `prefers-color-scheme`; it also holds the base look of buttons with the classes `primary` and
+  `danger`, `.card`, the red of every `[role='alert']`, the phone rules (below 480px) and 44px tap targets on touch
+  screens (`pointer: coarse`). A component's own styles are in a `Component.module.css` next to it; no inline
+  `style={{…}}`, except react-chessboard's style objects in `boardStyles.ts`. A state that styles depend on is in the
+  DOM (`aria-current`, or `data-*` such as the clock's `data-running`), so CSS selects on it and tests check it: Vitest
+  doesn't load module CSS. Text and buttons keep at least 4.5:1 contrast in both modes.
 - Tests sit next to the code they test as `*.test.ts(x)`; shared test setup is in `src/test/setup.ts`.
   Import `describe`/`it`/`expect` from `vitest` (no globals). Tests run in UTC (`test.env.TZ` in `vite.config.ts`), so
   they can expect exact times of day; the app uses the browser's time zone.
@@ -148,8 +155,13 @@ tokens and the old games go), the start page lists their games, and they invite 
 the people they played, instead of sharing a link; the invited user joins or declines on the start page. Only a game's
 players see it, and they can step through a game move by move. Milestones: v4 · M1 Sign up and log in, v4 · M2 Your
 account is your seat, v4 · M3 My games, v4 · M4 Invites, v4 · M5 Move history.
+Version 5 ([#261 v5 · Clean structure and new look](https://github.com/serhatyenican/chess/issues/261)): the code is
+easy to find your way around, and the app looks good on desktop and on a phone, on the same API. The engine becomes its
+own Gradle module and `game` is split into sub-packages by topic; every page gets the new look (shared colors, font and
+spacing in `global.css`, CSS Modules per component, a top bar, light and dark mode), and every page fits a phone in
+portrait. The README shows screenshots and the architecture. Milestones: v5 · M1 Clear structure, v5 · M2 New look.
 Later versions (not detailed yet, each has a version issue that is planned when its turn comes), in build order:
-v5 bot (#68), v6 mobile (#71).
+v6 refactoring (#262), v7 learning mode (#263), v8 bot (#68), v9 mobile (#71).
 
 ## Working conventions
 - Small, focused changes with tests.
