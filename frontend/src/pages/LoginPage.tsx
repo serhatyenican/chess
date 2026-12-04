@@ -17,7 +17,7 @@ function LoginPage() {
     return <Navigate to={returnPath(location)} replace />
   }
   return (
-    <CredentialsForm action="Log in" submit={logIn} onLoggedIn={loggedIn}>
+    <CredentialsForm action="Log in" lead="Welcome back." submit={logIn} onLoggedIn={loggedIn}>
       <p>
         No account yet?{' '}
         <Link to="/signup" state={location.state} replace>
