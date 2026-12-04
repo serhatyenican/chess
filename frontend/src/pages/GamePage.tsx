@@ -250,7 +250,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
     <>
       <div className={styles.layout}>
         <div className={styles.boardColumn}>
-          <GameStatus game={game} viewer={viewer} />
+          <GameStatus game={game} viewer={viewer} onJoin={handleJoin} sending={sending} />
           {connection === 'lost' && (
             <p role="status" className={`${styles.notice} ${styles.connection}`}>
               Connection lost, reconnecting…
@@ -288,13 +288,6 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
         <div className={styles.panel}>
           <MoveList moves={game.moves} viewedPly={viewedPly} onView={setViewedPly} />
           {viewer.kind === 'player' && inProgress && <p>You play {colorName(viewer.color)}.</p>}
-          {viewer.kind === 'invited' && inProgress && game.waitingForOpponent && (
-            <p>
-              <button type="button" className="primary" onClick={handleJoin} disabled={sending}>
-                Join game
-              </button>
-            </p>
-          )}
           {offer && (
             <DrawOffer
               view={offer}
@@ -371,16 +364,33 @@ function SideClock({ game, color }: { game: Game; color: Color }) {
   return <Clock color={color} timeLeftMs={times[color]} running={game.runningClock === color} />
 }
 
+type GameStatusProps = {
+  game: Game
+  viewer: Viewer
+  /** Joins the game: the invited user's "Join game" button. */
+  onJoin: () => void
+  /** Whether a change is on its way to the server, so the button waits. */
+  sending: boolean
+}
+
 /**
  * While the game goes on: whose turn it is, and whether that side is in check, or that a friend game still waits for
  * its invited user. A player reads it as their own or their opponent's turn. Once it has ended: the result, and the
  * button for the next game. The board is locked by then, since a finished game has no legal moves.
+ * <p>
+ * The banner holds the next step where there is one, on a wide and a narrow screen alike: "Join game" for the invited
+ * user, "New game" or "Rematch" after the end.
  */
-function GameStatus({ game, viewer }: { game: Game; viewer: Viewer }) {
+function GameStatus({ game, viewer, onJoin, sending }: GameStatusProps) {
   if (game.status === 'IN_PROGRESS' && game.waitingForOpponent) {
     return (
       <div className={styles.banner}>
         <p>{waitingText(game, viewer)}</p>
+        {viewer.kind === 'invited' && (
+          <button type="button" className="primary" onClick={onJoin} disabled={sending}>
+            Join game
+          </button>
+        )}
       </div>
     )
   }
