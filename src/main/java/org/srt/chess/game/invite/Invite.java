@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.invite;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.srt.chess.game.clock.TimeControl;
@@ -10,7 +10,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 /**
  * A friend game that waits for the logged-in user to join it (#225, ADR 0021): only what the list of invites needs.
- * Opening the game loads the whole {@link GameResponse}.
+ * Opening the game loads the whole {@link org.srt.chess.game.GameResponse}.
  */
 public record Invite(
         @Schema(requiredMode = REQUIRED, description = "The game's id, also the last part of its URL")
@@ -27,9 +27,9 @@ public record Invite(
         Instant invitedAt) {
 
     /**
-     * Builds an invite from the columns that {@link GameRepository#findInvites} selects. A JPQL constructor expression
-     * can only pass columns, so the time control comes as its two stored numbers, both null for a game without a time
-     * limit.
+     * Builds an invite from the columns that {@link InviteRepository#findInvites} selects. A JPQL constructor
+     * expression can only pass columns, so the time control comes as its two stored numbers, both null for a game
+     * without a time limit.
      */
     Invite(UUID gameId, String invitedBy, Integer initialSeconds, Integer incrementSeconds, Instant invitedAt) {
         this(gameId, invitedBy,

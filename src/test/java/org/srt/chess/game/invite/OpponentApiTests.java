@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.invite;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
+import org.srt.chess.game.FriendGames;
 
 import java.util.List;
 
@@ -16,7 +17,7 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 
 /**
  * {@code GET /api/opponents} over real HTTP (#210). Which games count and in what order is tested on the query itself
- * in {@link GameRepositoryTests}, where users cost nothing; here each user is a sign-up with bcrypt.
+ * in {@link InviteRepositoryTests}, where users cost nothing; here each user is a sign-up with bcrypt.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @AutoConfigureRestTestClient

@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.invite;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +14,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.srt.chess.game.FriendGames;
+import org.srt.chess.game.GameResponse;
+import org.srt.chess.game.GameStatus;
 
 import java.util.List;
 import java.util.Map;

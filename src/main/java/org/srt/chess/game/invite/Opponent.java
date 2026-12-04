@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.invite;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 

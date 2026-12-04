@@ -33,6 +33,8 @@ See `docs/adr/` for the reasoning behind each choice.
   - `game.live`: STOMP live updates, presence and the subscription guard (depends on `game`, never the reverse)
   - `game.clock`: time controls and the clock state of a timed game (used by `game`, knows nothing of games);
     ending games on time stays in `game`
+  - `game.invite`: reading invites and recent opponents for the start page, with its own repository of `Game`
+    (depends on `game`); joining, declining and cancelling stay in `game`
 
 ## Key decisions
 - Game types, in build order: solo (v1), two players via a shared link (v2), against a bot (v5).
