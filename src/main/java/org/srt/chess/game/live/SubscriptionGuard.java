@@ -9,10 +9,10 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.stereotype.Component;
+import org.srt.chess.game.GameService;
 
 import java.util.Optional;
 import java.util.UUID;
-import org.srt.chess.game.GameService;
 
 /**
  * Lets a STOMP connection subscribe only to the live updates of a game its user may see: a player or the invited
