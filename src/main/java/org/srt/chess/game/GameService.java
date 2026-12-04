@@ -7,7 +7,6 @@ import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.User;
 import org.srt.chess.user.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
@@ -15,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -42,16 +40,6 @@ import java.util.random.RandomGenerator;
 @Service
 @Transactional
 public class GameService {
-
-    /**
-     * How many recent opponents {@link #recentOpponents} returns: enough to pick from on the start page.
-     */
-    static final int MAX_RECENT_OPPONENTS = 10;
-
-    /**
-     * How many invites {@link #invites} returns: the start page shows them without paging.
-     */
-    static final int MAX_INVITES = 20;
 
     private final GameRepository gameRepository;
 
@@ -175,27 +163,6 @@ public class GameService {
     GameListResponse list(UUID userId, int page, int size) {
         Slice<GameSummary> games = gameRepository.findSummaries(userId, PageRequest.of(page, size));
         return new GameListResponse(games.getContent(), games.hasNext());
-    }
-
-    /**
-     * Returns the users this user played a friend game with, the most recent first, at most
-     * {@value #MAX_RECENT_OPPONENTS} (#210).
-     */
-    @Transactional(readOnly = true)
-    OpponentListResponse recentOpponents(UUID userId) {
-        List<Opponent> opponents = gameRepository.findRecentOpponents(userId, Limit.of(MAX_RECENT_OPPONENTS)).stream()
-                .map(Opponent::new)
-                .toList();
-        return new OpponentListResponse(opponents);
-    }
-
-    /**
-     * Returns the friend games that wait for this user to join them, the newest first, at most
-     * {@value #MAX_INVITES} (#225).
-     */
-    @Transactional(readOnly = true)
-    InviteListResponse invites(UUID userId) {
-        return new InviteListResponse(gameRepository.findInvites(userId, Limit.of(MAX_INVITES)));
     }
 
     /**

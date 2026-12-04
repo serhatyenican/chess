@@ -203,7 +203,7 @@ public class Game {
      * @throws GameOverException               if the game has already ended
      * @throws StatusChangeNotAllowedException if this is a friend game with both players
      */
-    void leave(UUID userId) {
+    public void leave(UUID userId) {
         requirePlayer(userId);
         if (status != GameStatus.IN_PROGRESS) {
             throw new GameOverException(id, status);
@@ -226,7 +226,7 @@ public class Game {
      * @throws GameOverException               if the game has already ended
      * @throws StatusChangeNotAllowedException if the invited user has already joined
      */
-    void decline(UUID userId) {
+    public void decline(UUID userId) {
         // A solo game has no invited user, so nobody may decline it.
         if (invitedUser == null || !invitedUser.id().equals(userId)) {
             throw NotInvitedException.decline(id);
@@ -494,7 +494,7 @@ public class Game {
      * @throws GameOverException       if the game has ended
      * @throws NotInvitedException     if the game is meant for another user (ADR 0021)
      */
-    Color join(User user) {
+    public Color join(User user) {
         if (mode != GameMode.FRIEND) {
             throw JoinNotAllowedException.soloGame(id);
         }

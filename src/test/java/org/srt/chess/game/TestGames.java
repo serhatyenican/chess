@@ -12,7 +12,7 @@ import org.srt.chess.user.User;
  * {@link Game#addPlayer}, so each player gets the color the test asks for; tests about joining call {@link Game#join}
  * on a {@link #waitingFriendGame}.
  */
-final class TestGames {
+public final class TestGames {
 
     private TestGames() {
     }
@@ -24,7 +24,7 @@ final class TestGames {
      * @param creatorColor the creator's color
      * @param opponent     the user the game is meant for, its invited user, who hasn't joined
      */
-    static Game waitingFriendGame(User creator, Color creatorColor, User opponent) {
+    public static Game waitingFriendGame(User creator, Color creatorColor, User opponent) {
         return waitingFriendGame(creator, creatorColor, opponent, null);
     }
 
@@ -32,7 +32,7 @@ final class TestGames {
      * Returns a friend game with this time control (or none if {@code null}) in which the creator has taken a seat,
      * waiting for its opponent.
      */
-    static Game waitingFriendGame(User creator, Color creatorColor, User opponent, TimeControl timeControl) {
+    public static Game waitingFriendGame(User creator, Color creatorColor, User opponent, TimeControl timeControl) {
         Game game = friendGameWithoutPlayers(opponent, timeControl);
         game.addPlayer(creator, creatorColor);
         return game;
@@ -41,7 +41,7 @@ final class TestGames {
     /**
      * Returns a friend game without a time limit with both seats taken, started by White for Black.
      */
-    static Game friendGame(User white, User black) {
+    public static Game friendGame(User white, User black) {
         return friendGame(white, black, null);
     }
 
@@ -49,7 +49,7 @@ final class TestGames {
      * Returns a friend game with this time control (or none if {@code null}) with both seats taken, started by White
      * for Black.
      */
-    static Game friendGame(User white, User black, TimeControl timeControl) {
+    public static Game friendGame(User white, User black, TimeControl timeControl) {
         Game game = waitingFriendGame(white, Color.WHITE, black, timeControl);
         game.addPlayer(black, Color.BLACK);
         return game;
@@ -61,7 +61,7 @@ final class TestGames {
      *
      * @param opponent the user the game is meant for
      */
-    static Game friendGameWithoutPlayers(User opponent) {
+    public static Game friendGameWithoutPlayers(User opponent) {
         return friendGameWithoutPlayers(opponent, null);
     }
 
@@ -70,7 +70,7 @@ final class TestGames {
      *
      * @param opponent the user the game is meant for
      */
-    static Game friendGameWithoutPlayers(User opponent, TimeControl timeControl) {
+    public static Game friendGameWithoutPlayers(User opponent, TimeControl timeControl) {
         return timeControl == null ? Game.startFriendGame(opponent) : Game.startFriendGame(timeControl, opponent);
     }
 }
