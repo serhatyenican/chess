@@ -80,6 +80,13 @@ describe('login', () => {
     expect(signUp).toHaveBeenCalledWith('serhat', 'secret password')
   })
 
+  it('tells the rules for a new account at their fields, where screen readers read them', () => {
+    renderAt('/signup', { loggedIn: null })
+
+    expect(screen.getByLabelText('Username')).toHaveAccessibleDescription(/3–20 letters/)
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(/at least 8 characters/i)
+  })
+
   it('shows why the server refused a sign-up', async () => {
     vi.mocked(signUp).mockRejectedValue(new ApiError(409, 'Username taken', 'The username serhat is taken.'))
     const { user } = renderAt('/signup', { loggedIn: null })

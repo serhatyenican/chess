@@ -18,10 +18,12 @@ function SignUpPage() {
   return (
     <CredentialsForm
       action="Sign up"
+      lead="Create an account to play."
       submit={signUp}
       onLoggedIn={loggedIn}
       newPassword
-      hint={<p>Username: 3–20 letters, digits or _. Password: at least 8 characters.</p>}
+      usernameHint="3–20 letters, digits or _"
+      passwordHint="At least 8 characters"
     >
       <p>
         Already have an account?{' '}
