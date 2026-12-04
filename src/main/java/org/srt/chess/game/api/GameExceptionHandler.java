@@ -1,6 +1,5 @@
 package org.srt.chess.game.api;
 
-import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -8,6 +7,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.srt.chess.game.DrawOfferException;
+import org.srt.chess.game.GameConstraints;
 import org.srt.chess.game.GameNotFoundException;
 import org.srt.chess.game.GameOverException;
 import org.srt.chess.game.IllegalMoveException;
@@ -25,7 +25,6 @@ import org.srt.chess.game.TitledException;
 import org.srt.chess.game.UndoNotAllowedException;
 import org.srt.chess.game.WaitingForOpponentException;
 
-import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
@@ -40,22 +39,6 @@ import java.util.stream.Stream;
  */
 @RestControllerAdvice(basePackageClasses = GameExceptionHandler.class)
 public class GameExceptionHandler {
-
-    /**
-     * The unique constraint on {@code (game_id, ply)}. Two moves racing each other fail on it (ADR 0011).
-     */
-    public static final String ONE_MOVE_PER_PLY = "moves_one_per_ply";
-
-    /**
-     * The unique constraint on {@code (game_id, color)}. Two Joins racing each other fail on it (ADR 0015).
-     */
-    public static final String ONE_PLAYER_PER_COLOR = "players_one_per_color";
-
-    /**
-     * The unique constraint on {@code (game_id, user_id)}. Two Joins of the same user racing each other, such as a
-     * double click, may fail on it instead of on the color (ADR 0020).
-     */
-    public static final String ONE_SEAT_PER_USER = "players_one_seat_per_user";
 
     private static final String CHANGED_BY_ANOTHER_REQUEST =
             "The game was changed by another request. Load it again and retry.";
@@ -130,21 +113,12 @@ public class GameExceptionHandler {
      */
     @ExceptionHandler
     ProblemDetail constraintViolated(DataIntegrityViolationException exception) {
-        if (Stream.of(ONE_MOVE_PER_PLY, ONE_PLAYER_PER_COLOR, ONE_SEAT_PER_USER)
-                .noneMatch(constraint -> violates(exception, constraint))) {
+        if (Stream.of(GameConstraints.ONE_MOVE_PER_PLY, GameConstraints.ONE_PLAYER_PER_COLOR,
+                        GameConstraints.ONE_SEAT_PER_USER)
+                .noneMatch(constraint -> GameConstraints.violates(exception, constraint))) {
             throw exception;
         }
         return problem(HttpStatus.CONFLICT, "Conflict", CHANGED_BY_ANOTHER_REQUEST);
-    }
-
-    /**
-     * Returns whether the exception, or one of its causes, is Hibernate's report of a violation of this constraint.
-     */
-    public static boolean violates(DataIntegrityViolationException exception, String constraint) {
-        return Stream.<Throwable>iterate(exception, Objects::nonNull, Throwable::getCause)
-                .filter(ConstraintViolationException.class::isInstance)
-                .map(ConstraintViolationException.class::cast)
-                .anyMatch(violation -> constraint.equals(violation.getConstraintName()));
     }
 
     private static ProblemDetail problem(HttpStatus status, String title, String detail) {

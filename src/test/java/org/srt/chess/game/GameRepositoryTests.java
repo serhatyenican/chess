@@ -9,7 +9,6 @@ import org.srt.chess.TestcontainersConfiguration;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
-import org.srt.chess.game.api.GameExceptionHandler;
 import org.srt.chess.game.clock.GameClock;
 import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.User;
@@ -226,7 +225,7 @@ class GameRepositoryTests {
         game.join(black);
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOfSatisfying(DataIntegrityViolationException.class, exception ->
-                        assertThat(GameExceptionHandler.violates(exception, GameExceptionHandler.ONE_PLAYER_PER_COLOR))
+                        assertThat(GameConstraints.violates(exception, GameConstraints.ONE_PLAYER_PER_COLOR))
                                 .as("recognized as a race by the exception handler")
                                 .isTrue());
     }
@@ -276,7 +275,7 @@ class GameRepositoryTests {
         game.play(Move.of("e2e4"), owner.id(), NOW);
         assertThatThrownBy(() -> gameRepository.saveAndFlush(game))
                 .isInstanceOfSatisfying(DataIntegrityViolationException.class, exception ->
-                        assertThat(GameExceptionHandler.violates(exception, GameExceptionHandler.ONE_MOVE_PER_PLY))
+                        assertThat(GameConstraints.violates(exception, GameConstraints.ONE_MOVE_PER_PLY))
                                 .as("recognized as a race by the exception handler")
                                 .isTrue());
     }
