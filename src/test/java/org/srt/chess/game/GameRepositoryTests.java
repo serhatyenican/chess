@@ -451,6 +451,18 @@ class GameRepositoryTests {
     }
 
     @Test
+    void loadsADeclinedInvite() {
+        Game game = TestGames.waitingFriendGame(white, Color.WHITE, black);
+        game.decline(black.id());
+        gameRepository.saveAndFlush(game);
+        entityManager.clear();
+
+        Game loaded = gameRepository.findById(game.id()).orElseThrow();
+        assertThat(loaded.status()).isEqualTo(GameStatus.DECLINED);
+        assertThat(loaded.winner()).isEmpty();
+    }
+
+    @Test
     void loadsATimedFriendGameWithFullStoppedClocks() {
         Game game = gameRepository.saveAndFlush(TestGames.friendGameWithoutPlayers(black, new TimeControl(3, 2)));
         entityManager.clear();

@@ -6,7 +6,6 @@ import org.srt.chess.TestcontainersConfiguration;
 import org.srt.chess.engine.Color;
 import org.srt.chess.game.Game;
 import org.srt.chess.game.GameRepository;
-import org.srt.chess.game.GameStatus;
 import org.srt.chess.game.TestGames;
 import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.User;
@@ -132,19 +131,6 @@ class InviteRepositoryTests {
     }
 
     @Test
-    void loadsADeclinedInvite() {
-        Game game = TestGames.waitingFriendGame(white, Color.WHITE, black);
-        game.decline(black.id());
-        gameRepository.saveAndFlush(game);
-        entityManager.clear();
-
-        Game loaded = gameRepository.findById(game.id()).orElseThrow();
-        assertThat(loaded.status()).isEqualTo(GameStatus.DECLINED);
-        assertThat(loaded.winner()).isEmpty();
-        assertThat(invites(black)).isEmpty();
-    }
-
-    @Test
     void listsTheTimeControlOfAnInvite() {
         gameRepository.saveAndFlush(TestGames.waitingFriendGame(white, Color.WHITE, black, new TimeControl(3, 2)));
 
@@ -153,11 +139,15 @@ class InviteRepositoryTests {
 
     @Test
     void listsNoInviteThatWasJoinedOrLeft() {
-        Game joined = TestGames.waitingFriendGame(white, Color.WHITE, black);
-        joined.join(black);
-        Game left = TestGames.waitingFriendGame(white, Color.WHITE, black);
-        left.leave(white.id());
-        gameRepository.saveAllAndFlush(List.of(joined, left));
+        gameRepository.saveAllAndFlush(List.of(TestGames.joinedFriendGame(white, black),
+                TestGames.cancelledFriendGame(white, black)));
+
+        assertThat(invites(black)).isEmpty();
+    }
+
+    @Test
+    void listsNoDeclinedInvite() {
+        gameRepository.saveAndFlush(TestGames.declinedFriendGame(white, black));
 
         assertThat(invites(black)).isEmpty();
     }
