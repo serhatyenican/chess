@@ -1,4 +1,6 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
+
+import org.srt.chess.game.GameStatus;
 
 import java.util.UUID;
 
@@ -8,7 +10,7 @@ import java.util.UUID;
  */
 public class GameOverException extends RuntimeException {
 
-    GameOverException(UUID id, GameStatus status) {
+    public GameOverException(UUID id, GameStatus status) {
         super("Game " + id + " has already ended: " + (status == GameStatus.TIMEOUT ? "time ran out" : status));
     }
 }

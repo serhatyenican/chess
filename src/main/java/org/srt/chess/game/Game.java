@@ -23,6 +23,17 @@ import org.srt.chess.engine.Position;
 import org.srt.chess.engine.San;
 import org.srt.chess.game.clock.GameClock;
 import org.srt.chess.game.clock.TimeControl;
+import org.srt.chess.game.exception.DrawOfferException;
+import org.srt.chess.game.exception.GameOverException;
+import org.srt.chess.game.exception.IllegalMoveException;
+import org.srt.chess.game.exception.JoinNotAllowedException;
+import org.srt.chess.game.exception.MoveNotFoundException;
+import org.srt.chess.game.exception.NotAPlayerException;
+import org.srt.chess.game.exception.NotInvitedException;
+import org.srt.chess.game.exception.NotYourTurnException;
+import org.srt.chess.game.exception.StatusChangeNotAllowedException;
+import org.srt.chess.game.exception.UndoNotAllowedException;
+import org.srt.chess.game.exception.WaitingForOpponentException;
 import org.srt.chess.user.User;
 
 import java.time.Instant;

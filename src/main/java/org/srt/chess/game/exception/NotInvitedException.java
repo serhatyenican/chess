@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 import java.util.UUID;
 
@@ -13,11 +13,11 @@ public class NotInvitedException extends TitledException {
         super("Not invited", "Only the invited user may " + action + " game " + id);
     }
 
-    static NotInvitedException join(UUID id) {
+    public static NotInvitedException join(UUID id) {
         return new NotInvitedException(id, "join");
     }
 
-    static NotInvitedException decline(UUID id) {
+    public static NotInvitedException decline(UUID id) {
         return new NotInvitedException(id, "decline");
     }
 }

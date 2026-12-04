@@ -4,6 +4,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.srt.chess.game.exception.GameNotFoundException;
 
 import java.time.Instant;
 import java.util.UUID;

@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 import java.util.UUID;
 
@@ -13,11 +13,11 @@ public class NotAPlayerException extends TitledException {
         super("Not a player", message);
     }
 
-    static NotAPlayerException change(UUID id) {
+    public static NotAPlayerException change(UUID id) {
         return new NotAPlayerException("Only the players of game " + id + " may change it");
     }
 
-    static NotAPlayerException see(UUID id) {
+    public static NotAPlayerException see(UUID id) {
         return new NotAPlayerException("Only the players of game " + id + " and its invited user may see it");
     }
 }

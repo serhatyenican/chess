@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 import org.srt.chess.engine.Color;
 
@@ -11,7 +11,7 @@ import java.util.UUID;
  */
 public class NotYourTurnException extends TitledException {
 
-    NotYourTurnException(UUID id, Color sideToMove) {
+    public NotYourTurnException(UUID id, Color sideToMove) {
         super("Not your turn", "It is " + sideToMove + "'s turn in game " + id);
     }
 }

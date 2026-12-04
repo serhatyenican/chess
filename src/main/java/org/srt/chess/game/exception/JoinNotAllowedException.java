@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 import java.util.UUID;
 
@@ -14,15 +14,15 @@ public class JoinNotAllowedException extends TitledException {
         super("Cannot join", "Game " + id + " " + reason);
     }
 
-    static JoinNotAllowedException soloGame(UUID id) {
+    public static JoinNotAllowedException soloGame(UUID id) {
         return new JoinNotAllowedException(id, "is a solo game");
     }
 
-    static JoinNotAllowedException full(UUID id) {
+    public static JoinNotAllowedException full(UUID id) {
         return new JoinNotAllowedException(id, "already has two players");
     }
 
-    static JoinNotAllowedException ownGame(UUID id) {
+    public static JoinNotAllowedException ownGame(UUID id) {
         return new JoinNotAllowedException(id, "already has you as a player");
     }
 }

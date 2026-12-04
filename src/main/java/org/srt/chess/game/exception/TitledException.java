@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 /**
  * An exception with a short title for its kind of error, such as "Illegal move".

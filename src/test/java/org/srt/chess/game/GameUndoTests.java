@@ -3,6 +3,9 @@ package org.srt.chess.game;
 import org.junit.jupiter.api.Test;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
+import org.srt.chess.game.exception.MoveNotFoundException;
+import org.srt.chess.game.exception.NotAPlayerException;
+import org.srt.chess.game.exception.UndoNotAllowedException;
 import org.srt.chess.user.User;
 
 import java.time.Instant;

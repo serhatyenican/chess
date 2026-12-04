@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 /**
  * Thrown when a game is started with an opponent that doesn't fit its mode (ADR 0021): an opponent in a solo game, or a
@@ -12,11 +12,11 @@ public class OpponentRequestException extends TitledException {
         super("Invalid opponent", message);
     }
 
-    static OpponentRequestException soloGame() {
+    public static OpponentRequestException soloGame() {
         return new OpponentRequestException("Only friend games can have an opponent, not solo games");
     }
 
-    static OpponentRequestException missing() {
+    public static OpponentRequestException missing() {
         return new OpponentRequestException("A friend game needs an opponent: the username of the only user who may "
                 + "join it");
     }

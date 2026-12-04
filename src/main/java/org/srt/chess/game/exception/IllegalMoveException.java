@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 import org.srt.chess.engine.Move;
 
@@ -8,7 +8,7 @@ import org.srt.chess.engine.Move;
  */
 public class IllegalMoveException extends TitledException {
 
-    IllegalMoveException(Move move) {
+    public IllegalMoveException(Move move) {
         super("Illegal move", "The move " + move + " is not legal in this position");
     }
 }

@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 import org.srt.chess.game.clock.TimeControl;
 
@@ -13,12 +13,12 @@ public class InvalidTimeControlException extends TitledException {
         super("Invalid time control", message);
     }
 
-    static InvalidTimeControlException notAllowed(TimeControl timeControl) {
+    public static InvalidTimeControlException notAllowed(TimeControl timeControl) {
         return new InvalidTimeControlException(
                 timeControl + " is not one of the time controls: " + TimeControl.allowedAsText());
     }
 
-    static InvalidTimeControlException soloGame() {
+    public static InvalidTimeControlException soloGame() {
         return new InvalidTimeControlException("Only friend games can have a time control, not solo games");
     }
 }

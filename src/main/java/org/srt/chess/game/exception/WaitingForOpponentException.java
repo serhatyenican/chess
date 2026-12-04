@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 import java.util.UUID;
 
@@ -8,7 +8,7 @@ import java.util.UUID;
  */
 public class WaitingForOpponentException extends TitledException {
 
-    WaitingForOpponentException(UUID id) {
+    public WaitingForOpponentException(UUID id) {
         super("Waiting for opponent", "Game " + id + " still waits for its second player");
     }
 }
