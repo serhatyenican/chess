@@ -78,7 +78,7 @@ describe('InvitesList', () => {
     vi.mocked(listInvites).mockResolvedValue([])
     renderAt('/')
 
-    await screen.findByText('No games yet')
+    await screen.findByText(/No games yet/)
     expect(screen.queryByRole('heading', { name: 'Invites' })).not.toBeInTheDocument()
   })
 })

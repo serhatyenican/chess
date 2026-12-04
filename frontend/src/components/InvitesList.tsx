@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router'
 import { ApiError } from '../api/ApiError'
 import type { Invite } from '../api/game'
 import { declineGame, joinGame, listInvites } from '../api/games'
-import { inviteLine } from '../chess/gameLines'
+import { inviteLine, lineText } from '../chess/gameLines'
+import styles from './InvitesList.module.css'
 
 type State =
   | { kind: 'loading' }
@@ -72,40 +73,51 @@ function InvitesList() {
     return null
   }
   return (
-    <section aria-labelledby="invites">
+    <section className="card" aria-labelledby="invites">
       <h2 id="invites">Invites</h2>
       {state.kind === 'failed' ? (
-        <p role="alert">{state.message}</p>
+        <p role="alert" className={styles.error}>
+          {state.message}
+        </p>
       ) : (
-        <ul>
+        <ul className={styles.list}>
           {state.invites.map((invite) => {
             const line = inviteLine(invite, state.loadedAt)
+            const text = lineText(line)
             return (
-              <li key={invite.gameId}>
-                {line}{' '}
-                <button
-                  type="button"
-                  className="primary"
-                  aria-label={`Join: ${line}`}
-                  onClick={() => handleJoin(invite)}
-                  disabled={busy === invite.gameId}
-                >
-                  Join
-                </button>{' '}
-                <button
-                  type="button"
-                  aria-label={`Decline: ${line}`}
-                  onClick={() => handleDecline(invite)}
-                  disabled={busy === invite.gameId}
-                >
-                  Decline
-                </button>
+              <li key={invite.gameId} className={styles.row}>
+                <span>
+                  <strong>{line.who}</strong> · <span className={styles.details}>{line.details}</span>
+                </span>
+                <span className={styles.buttons}>
+                  <button
+                    type="button"
+                    className="primary"
+                    aria-label={`Join: ${text}`}
+                    onClick={() => handleJoin(invite)}
+                    disabled={busy === invite.gameId}
+                  >
+                    Join
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Decline: ${text}`}
+                    onClick={() => handleDecline(invite)}
+                    disabled={busy === invite.gameId}
+                  >
+                    Decline
+                  </button>
+                </span>
               </li>
             )
           })}
         </ul>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
     </section>
   )
 }

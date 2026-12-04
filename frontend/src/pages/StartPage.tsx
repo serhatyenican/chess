@@ -2,6 +2,7 @@ import InvitePlayerForm from '../components/InvitePlayerForm'
 import InvitesList from '../components/InvitesList'
 import MyGames from '../components/MyGames'
 import StartGameButton from '../components/StartGameButton'
+import styles from './StartPage.module.css'
 
 /**
  * The start page: "Play solo" starts a game where one person moves both sides, "Invite a player" one for an opponent
@@ -11,15 +12,22 @@ import StartGameButton from '../components/StartGameButton'
  */
 function StartPage() {
   return (
-    <section>
-      {/* A div, not a paragraph: the button shows its error in a <p> of its own, and a <p> can't contain another. */}
-      <div>
-        <StartGameButton>Play solo</StartGameButton>
+    <div className={styles.page}>
+      <div className={styles.start}>
+        <section className="card" aria-labelledby="play-solo">
+          <h2 id="play-solo">Play solo</h2>
+          <p className={styles.lead}>You move both sides.</p>
+          <StartGameButton>Play solo</StartGameButton>
+        </section>
+        <section className="card" aria-labelledby="invite-a-player">
+          <h2 id="invite-a-player">Invite a player</h2>
+          <p className={styles.lead}>Play someone by username.</p>
+          <InvitePlayerForm />
+        </section>
       </div>
-      <InvitePlayerForm />
       <InvitesList />
       <MyGames />
-    </section>
+    </div>
   )
 }
 

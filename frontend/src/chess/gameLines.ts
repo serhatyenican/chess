@@ -8,20 +8,32 @@ import { timeControlLabel } from './timeControls'
 const SEPARATOR = ' · '
 
 /**
+ * A line in two parts, so the page can show who it is about in bold and the details muted (#269): who, as
+ * "vs alice", and the rest, as "5 + 0 · You won · 1 Dec". The details are never empty: they always end with when.
+ */
+export type Line = {
+  who: string
+  details: string
+}
+
+/** The whole line as one text, as it is read out: "vs alice · 5 + 0 · You won · 1 Dec". */
+export function lineText(line: Line): string {
+  return line.who + SEPARATOR + line.details
+}
+
+/**
  * Returns the line for this game: who it is against, its time control (left out without one), how it stands from the
  * logged-in user's side, and when it last changed.
  *
  * @param now the current moment: a game that changed today shows the time, one from another year the year
  */
-export function gameLine(game: GameSummary, now: Date): string {
-  return [
-    opponentLabel(game),
+export function gameLine(game: GameSummary, now: Date): Line {
+  const details = [
     game.timeControl && timeControlLabel(game.timeControl),
     resultLabel(game),
     whenLabel(new Date(game.updatedAt), now),
   ]
-    .filter(Boolean)
-    .join(SEPARATOR)
+  return { who: opponentLabel(game), details: details.filter(Boolean).join(SEPARATOR) }
 }
 
 /**
@@ -30,14 +42,12 @@ export function gameLine(game: GameSummary, now: Date): string {
  *
  * @param now the current moment: an invite from today shows the time, one from another year the year
  */
-export function inviteLine(invite: Invite, now: Date): string {
-  return [
-    `${invite.invitedBy} invited you`,
+export function inviteLine(invite: Invite, now: Date): Line {
+  const details = [
     invite.timeControl && timeControlLabel(invite.timeControl),
     whenLabel(new Date(invite.invitedAt), now),
   ]
-    .filter(Boolean)
-    .join(SEPARATOR)
+  return { who: `${invite.invitedBy} invited you`, details: details.filter(Boolean).join(SEPARATOR) }
 }
 
 /**
