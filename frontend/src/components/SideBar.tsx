@@ -3,6 +3,7 @@ import type { Color } from '../api/game'
 import type { Captures } from '../chess/capturedPieces'
 import CapturedPieces from './CapturedPieces'
 import PresenceDot from './PresenceDot'
+import styles from './SideBar.module.css'
 
 type SideBarProps = {
   /** The side this row is about. */
@@ -24,15 +25,15 @@ type SideBarProps = {
 
 /**
  * One side's row next to the board, above it for the side at the top and below it for the side at the bottom: whether
- * its player is online, who plays it, its clock, and the pieces it has taken.
+ * its player is online, who plays it, the pieces it has taken, and its clock at the right end.
  */
 function SideBar({ color, name, online, captures, lead, clock }: SideBarProps) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, maxWidth: 560, minHeight: 32 }}>
+    <div className={styles.bar}>
       {online !== undefined && <PresenceDot color={color} online={online} />}
       {name !== undefined && <strong>{name}</strong>}
-      {clock}
       <CapturedPieces by={color} captures={captures} lead={lead} />
+      <span className={styles.clock}>{clock}</span>
     </div>
   )
 }

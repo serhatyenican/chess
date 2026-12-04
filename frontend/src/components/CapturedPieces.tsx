@@ -2,6 +2,7 @@ import { defaultPieces } from 'react-chessboard'
 import type { Color } from '../api/game'
 import type { Captures, PieceKind } from '../chess/capturedPieces'
 import { colorName, opponent, pieceLetter } from '../chess/colors'
+import styles from './CapturedPieces.module.css'
 
 const PIECE_NAMES: Record<PieceKind, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' }
 
@@ -22,23 +23,19 @@ function CapturedPieces({ by, captures, lead }: CapturedPiecesProps) {
   const taken = opponent(by)
 
   return (
-    <div
-      role="group"
-      aria-label={`Captured by ${colorName(by)}`}
-      style={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 28 }}
-    >
+    <div role="group" aria-label={`Captured by ${colorName(by)}`} className={styles.captured}>
       {captures.pieces.map((piece, index) => (
         <span
           // The same piece can appear several times, so its position in the list keeps the keys unique.
           key={`${piece}-${index}`}
           role="img"
           aria-label={`${colorName(taken)} ${PIECE_NAMES[piece]}`}
-          style={{ width: 24, height: 24 }}
+          className={styles.piece}
         >
           {defaultPieces[`${pieceLetter(taken)}${piece.toUpperCase()}`]()}
         </span>
       ))}
-      <span style={{ marginLeft: 6, fontWeight: 'bold' }}>{formatLead(lead)}</span>
+      <span className={styles.lead}>{formatLead(lead)}</span>
     </div>
   )
 }

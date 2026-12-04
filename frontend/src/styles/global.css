@@ -22,6 +22,10 @@
   --color-danger: #c0392b;
   --color-danger-hover: #a53125;
   --color-error: var(--color-danger);
+  /* A light tint of the accent, behind the result of a finished game. */
+  --color-accent-tint: #e3f1e8;
+  --color-online: #2e7d32;
+  --color-offline: #9e9e9e;
   --color-focus: #2f6fdb;
 
   --space-1: 4px;
@@ -51,6 +55,9 @@
     --color-danger-hover: #c94032;
     --color-link: #6cc58f;
     --color-error: #ff7b72;
+    --color-accent-tint: #1d3527;
+    --color-online: #4caf50;
+    --color-offline: #6b7179;
     --color-focus: #6ea0f0;
   }
 }

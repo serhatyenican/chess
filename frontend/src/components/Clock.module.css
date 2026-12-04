@@ -1,0 +1,26 @@
+.clock {
+  font-size: 1.25rem;
+  /* Every digit the same width, so the time doesn't jump sideways as it counts down. */
+  font-variant-numeric: tabular-nums;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+}
+
+.clock[data-running] {
+  font-weight: 700;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.clock[data-low] {
+  color: var(--color-error);
+}
+
+/* Running out: red behind white, since red text on the green would be hard to read. */
+.clock[data-running][data-low] {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-on-accent);
+}

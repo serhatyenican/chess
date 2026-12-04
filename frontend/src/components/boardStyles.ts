@@ -1,6 +1,20 @@
 import type { CSSProperties } from 'react'
 
-// The marks the board puts on squares. In their own module, so tests can find them on the page.
+// The board's own look and the marks it puts on squares. React-chessboard takes them as style objects, not CSS
+// classes. In their own module, so tests can find the marks on the page.
+
+/** The light squares: cream (#270). */
+export const LIGHT_SQUARE_STYLE: CSSProperties = { backgroundColor: '#f0e9d6' }
+
+/** The dark squares: a calm sage green, close to the app's accent (#270). */
+export const DARK_SQUARE_STYLE: CSSProperties = { backgroundColor: '#6f9a76' }
+
+/** The board as a whole: slightly rounded and lifted off the page. Inline styles can use the CSS variables too. */
+export const BOARD_STYLE: CSSProperties = {
+  borderRadius: 'var(--radius)',
+  overflow: 'hidden',
+  boxShadow: '0 2px 8px rgb(0 0 0 / 0.25)',
+}
 
 /** The two squares of the move played last, from and to. Paler than the selected piece's yellow. */
 export const LAST_MOVE_STYLE: CSSProperties = { background: 'rgba(255, 235, 59, 0.35)' }
