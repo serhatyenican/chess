@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 /**
  * Thrown when the text of a move can't be read, e.g. {@code "xyz"}. Its message is the one from
@@ -7,7 +7,7 @@ package org.srt.chess.game;
  */
 public class InvalidMoveException extends RuntimeException {
 
-    InvalidMoveException(IllegalArgumentException cause) {
+    public InvalidMoveException(IllegalArgumentException cause) {
         super(cause.getMessage(), cause);
     }
 }

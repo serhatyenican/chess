@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 import java.util.UUID;
 
@@ -8,7 +8,7 @@ import java.util.UUID;
  */
 public class GameNotFoundException extends RuntimeException {
 
-    GameNotFoundException(UUID id) {
+    public GameNotFoundException(UUID id) {
         super("No game with id " + id);
     }
 }

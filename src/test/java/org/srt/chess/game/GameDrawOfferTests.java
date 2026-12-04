@@ -3,6 +3,11 @@ package org.srt.chess.game;
 import org.junit.jupiter.api.Test;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Move;
+import org.srt.chess.game.exception.DrawOfferException;
+import org.srt.chess.game.exception.GameOverException;
+import org.srt.chess.game.exception.NotAPlayerException;
+import org.srt.chess.game.exception.StatusChangeNotAllowedException;
+import org.srt.chess.game.exception.WaitingForOpponentException;
 import org.srt.chess.user.User;
 
 import java.time.Instant;

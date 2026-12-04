@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 import java.util.UUID;
 
@@ -13,24 +13,24 @@ public class DrawOfferException extends TitledException {
         super("Draw offer", "Game " + id + " " + reason);
     }
 
-    static DrawOfferException soloGame(UUID id) {
+    public static DrawOfferException soloGame(UUID id) {
         return new DrawOfferException(id, "is a solo game, which has no draw offers");
     }
 
-    static DrawOfferException alreadyOffered(UUID id) {
+    public static DrawOfferException alreadyOffered(UUID id) {
         return new DrawOfferException(id, "already has your draw offer");
     }
 
-    static DrawOfferException offeredByOpponent(UUID id) {
+    public static DrawOfferException offeredByOpponent(UUID id) {
         return new DrawOfferException(id, "already has a draw offer from your opponent: accept it with "
                 + "{\"status\": \"DRAW_AGREED\"}");
     }
 
-    static DrawOfferException noOffer(UUID id) {
+    public static DrawOfferException noOffer(UUID id) {
         return new DrawOfferException(id, "has no open draw offer");
     }
 
-    static DrawOfferException ownOffer(UUID id) {
+    public static DrawOfferException ownOffer(UUID id) {
         return new DrawOfferException(id, "has only your own draw offer, which your opponent must accept");
     }
 }

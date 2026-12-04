@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 /**
  * Thrown when a friend game is started for an opponent who can't play it (ADR 0021): a username nobody has, or the
@@ -11,11 +11,11 @@ public class InvalidOpponentException extends TitledException {
         super(title, message);
     }
 
-    static InvalidOpponentException unknown(String username) {
+    public static InvalidOpponentException unknown(String username) {
         return new InvalidOpponentException("Unknown opponent", "There is no user named " + username);
     }
 
-    static InvalidOpponentException yourself() {
+    public static InvalidOpponentException yourself() {
         return new InvalidOpponentException("Cannot invite yourself", "The opponent must be another user");
     }
 }

@@ -2,6 +2,9 @@ package org.srt.chess.game;
 
 import org.junit.jupiter.api.Test;
 import org.srt.chess.engine.Color;
+import org.srt.chess.game.exception.GameOverException;
+import org.srt.chess.game.exception.NotInvitedException;
+import org.srt.chess.game.exception.StatusChangeNotAllowedException;
 import org.srt.chess.user.User;
 
 import static org.assertj.core.api.Assertions.assertThat;

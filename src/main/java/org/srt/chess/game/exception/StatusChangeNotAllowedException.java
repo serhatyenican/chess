@@ -1,4 +1,6 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
+
+import org.srt.chess.game.GameStatus;
 
 /**
  * Thrown when a request asks for a status change the rules don't allow: a status a client can never set, such as
@@ -9,14 +11,14 @@ public class StatusChangeNotAllowedException extends TitledException {
 
     private static final String TITLE = "Status change not allowed";
 
-    StatusChangeNotAllowedException(GameStatus requested) {
+    public StatusChangeNotAllowedException(GameStatus requested) {
         this("The status can only be changed to LEFT, RESIGNED, DRAW_AGREED or DECLINED, not to " + requested);
     }
 
     /**
      * For an allowed status that doesn't apply to this game; the detail says why, and what to do instead.
      */
-    StatusChangeNotAllowedException(String detail) {
+    public StatusChangeNotAllowedException(String detail) {
         super(TITLE, detail);
     }
 }

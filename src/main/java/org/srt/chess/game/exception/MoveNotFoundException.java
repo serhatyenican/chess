@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.exception;
 
 import java.util.UUID;
 
@@ -8,7 +8,7 @@ import java.util.UUID;
  */
 public class MoveNotFoundException extends RuntimeException {
 
-    MoveNotFoundException(UUID id, int ply) {
+    public MoveNotFoundException(UUID id, int ply) {
         super("Game " + id + " has no move " + ply);
     }
 }

@@ -4,6 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.srt.chess.engine.Color;
+import org.srt.chess.game.exception.GameOverException;
+import org.srt.chess.game.exception.JoinNotAllowedException;
+import org.srt.chess.game.exception.NotInvitedException;
 import org.srt.chess.user.User;
 
 

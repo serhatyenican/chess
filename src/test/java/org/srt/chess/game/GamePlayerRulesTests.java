@@ -6,6 +6,11 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
+import org.srt.chess.game.exception.GameOverException;
+import org.srt.chess.game.exception.NotAPlayerException;
+import org.srt.chess.game.exception.NotYourTurnException;
+import org.srt.chess.game.exception.StatusChangeNotAllowedException;
+import org.srt.chess.game.exception.WaitingForOpponentException;
 import org.srt.chess.user.User;
 
 import java.time.Instant;
