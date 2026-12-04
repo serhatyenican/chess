@@ -1,0 +1,49 @@
+/* Labels above their fields, the fields full width, one below the other. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  font-weight: normal;
+}
+
+/* The button keeps its own width instead of stretching. */
+.submit {
+  align-self: flex-start;
+}
+
+.recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.recentLabel {
+  width: 100%;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* A recent opponent: a small rounded "pill" in the neutral button look. */
+.pill {
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  font-size: 0.875rem;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-error);
+}

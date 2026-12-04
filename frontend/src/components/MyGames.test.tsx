@@ -110,7 +110,7 @@ describe('MyGames', () => {
     vi.mocked(listGames).mockResolvedValue(NO_GAMES)
     renderAt('/')
 
-    expect(await screen.findByText('No games yet')).toBeInTheDocument()
+    expect(await screen.findByText(/No games yet/)).toBeInTheDocument()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 

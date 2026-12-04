@@ -4,6 +4,7 @@ import { ApiError } from '../api/ApiError'
 import type { GameSummary } from '../api/game'
 import { listGames } from '../api/games'
 import { gameLine } from '../chess/gameLines'
+import styles from './MyGames.module.css'
 
 type State =
   | { kind: 'loading' }
@@ -36,7 +37,7 @@ function MyGames() {
   }, [])
 
   return (
-    <section aria-labelledby="my-games">
+    <section className="card" aria-labelledby="my-games">
       <h2 id="my-games">My games</h2>
       <MyGamesContent state={state} />
     </section>
@@ -46,12 +47,16 @@ function MyGames() {
 function MyGamesContent({ state }: { state: State }) {
   switch (state.kind) {
     case 'loading':
-      return <p>Loading your games…</p>
+      return <p className={styles.empty}>Loading your games…</p>
     case 'failed':
-      return <p role="alert">{state.message}</p>
+      return (
+        <p role="alert" className={styles.error}>
+          {state.message}
+        </p>
+      )
     case 'loaded': {
       if (state.games.length === 0) {
-        return <p>No games yet</p>
+        return <p className={styles.empty}>No games yet. Start one above.</p>
       }
       // The server sends the ongoing games first, each group newest first; the page only shows where they split.
       const ongoing = state.games.filter((game) => game.status === 'IN_PROGRESS')
@@ -74,14 +79,22 @@ function GameGroup({ title, games, loadedAt }: { title: string; games: GameSumma
   }
   return (
     <section aria-labelledby={headingId}>
-      <h3 id={headingId}>{title}</h3>
-      <ul>
-        {games.map((game) => (
-          <li key={game.id}>
-            {/* A real link, so a game can also be opened in a new tab. */}
-            <Link to={`/games/${game.id}`}>{gameLine(game, loadedAt)}</Link>
-          </li>
-        ))}
+      <h3 id={headingId} className={styles.group}>
+        {title}
+      </h3>
+      <ul className={styles.list}>
+        {games.map((game) => {
+          const line = gameLine(game, loadedAt)
+          return (
+            <li key={game.id} className={styles.row}>
+              {/* A real link, so a game can also be opened in a new tab. The " · " between the parts keeps the text
+                  of the whole line, which is how screen readers (and tests) name the link. */}
+              <Link to={`/games/${game.id}`} className={styles.link}>
+                <strong>{line.who}</strong> · <span className={styles.details}>{line.details}</span>
+              </Link>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

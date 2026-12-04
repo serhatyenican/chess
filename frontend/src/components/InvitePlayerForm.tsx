@@ -1,10 +1,11 @@
-import { type FormEvent, Fragment, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../api/ApiError'
 import type { Opponent } from '../api/game'
 import { listOpponents, startGame } from '../api/games'
 import { USERNAME_PATTERN } from '../api/user'
 import { TIME_CONTROLS, timeControlLabel } from '../chess/timeControls'
+import styles from './InvitePlayerForm.module.css'
 
 /** The value of the "No limit" option; the others are their index in TIME_CONTROLS. */
 const NO_LIMIT = ''
@@ -65,9 +66,9 @@ function InvitePlayerForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} aria-label="Invite a player">
-      <label>
-        Username{' '}
+    <form onSubmit={handleSubmit} aria-label="Invite a player" className={styles.form}>
+      <label className={styles.field}>
+        Username
         <input
           value={opponent}
           onChange={(e) => setOpponent(e.target.value)}
@@ -76,9 +77,9 @@ function InvitePlayerForm() {
           title="3–20 letters, digits or _"
           autoComplete="off"
         />
-      </label>{' '}
-      <label>
-        Time control{' '}
+      </label>
+      <label className={styles.field}>
+        Time control
         <select value={selected} onChange={(e) => setSelected(e.target.value)}>
           <option value={NO_LIMIT}>No limit</option>
           {TIME_CONTROLS.map((tc, index) => (
@@ -87,24 +88,31 @@ function InvitePlayerForm() {
             </option>
           ))}
         </select>
-      </label>{' '}
-      <button type="submit" className="primary" disabled={starting}>
+      </label>
+      <button type="submit" className={`primary ${styles.submit}`} disabled={starting}>
         Invite a player
       </button>
       {recent.length > 0 && (
-        <p>
-          Played before:{' '}
+        <p className={styles.recent}>
+          <span className={styles.recentLabel}>Recent opponents</span>
           {recent.map((recentOpponent) => (
-            <Fragment key={recentOpponent.username}>
-              {/* type="button", so a click fills in the field instead of sending the form. */}
-              <button type="button" onClick={() => setOpponent(recentOpponent.username)}>
-                {recentOpponent.username}
-              </button>{' '}
-            </Fragment>
+            // type="button", so a click fills in the field instead of sending the form.
+            <button
+              key={recentOpponent.username}
+              type="button"
+              className={styles.pill}
+              onClick={() => setOpponent(recentOpponent.username)}
+            >
+              {recentOpponent.username}
+            </button>
           ))}
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
     </form>
   )
 }
