@@ -16,8 +16,8 @@ type ConfirmDialogProps = {
 }
 
 /**
- * Asks to confirm an action that can't be undone, so its button has the danger look. Cancel has the focus, so pressing Enter by accident does nothing
- * harmful.
+ * Asks to confirm an action that can't be undone, so its button has the danger look. Cancel has the focus, so pressing
+ * Enter by accident does nothing harmful.
  */
 function ConfirmDialog({
   title,
