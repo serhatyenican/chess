@@ -56,6 +56,36 @@ public final class TestGames {
     }
 
     /**
+     * Returns a friend game started by White for Black, which Black has joined. Unlike {@link #friendGame}, Black takes
+     * the seat through {@link Game#join}, as in the app. For tests in other packages, which can't call {@code join}:
+     * changing a game is {@code GameService}'s, which also stamps the time and announces the change.
+     */
+    public static Game joinedFriendGame(User white, User black) {
+        Game game = waitingFriendGame(white, Color.WHITE, black);
+        game.join(black);
+        return game;
+    }
+
+    /**
+     * Returns a friend game started by White for Black, which Black has declined (status {@code DECLINED}).
+     */
+    public static Game declinedFriendGame(User white, User black) {
+        Game game = waitingFriendGame(white, Color.WHITE, black);
+        game.decline(black.id());
+        return game;
+    }
+
+    /**
+     * Returns a friend game started by White for Black, which White has cancelled by leaving it before Black joined
+     * (status {@code LEFT}).
+     */
+    public static Game cancelledFriendGame(User white, User black) {
+        Game game = waitingFriendGame(white, Color.WHITE, black);
+        game.leave(white.id());
+        return game;
+    }
+
+    /**
      * Returns a friend game without a time limit and without players, for tests of the database's constraints, which
      * add or change rows themselves.
      *
