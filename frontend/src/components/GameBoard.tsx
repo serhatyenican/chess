@@ -4,7 +4,15 @@ import type { Color, Game } from '../api/game'
 import { pieceLetter } from '../chess/colors'
 import { kingSquare } from '../chess/kingSquare'
 import { findMove, hasMoves, moveSquares, promotionsFor, targetsFrom } from '../chess/moves'
-import { CHECK_STYLE, LAST_MOVE_STYLE, SELECTED_STYLE, TARGET_STYLE } from './boardStyles'
+import {
+  BOARD_STYLE,
+  CHECK_STYLE,
+  DARK_SQUARE_STYLE,
+  LAST_MOVE_STYLE,
+  LIGHT_SQUARE_STYLE,
+  SELECTED_STYLE,
+  TARGET_STYLE,
+} from './boardStyles'
 import PromotionPicker from './PromotionPicker'
 
 type GameBoardProps = {
@@ -62,13 +70,16 @@ function GameBoard({ game, onMove, disabled, orientation }: GameBoardProps) {
   }
 
   return (
-    // The board fills the width of its container, so the container limits its size.
-    <div style={{ maxWidth: 560 }}>
+    // The board fills the width of its container: the page's board column limits its size.
+    <div>
       <Chessboard
         options={{
           id: 'game',
           position: game.fen,
           boardOrientation: orientation === 'WHITE' ? 'white' : 'black',
+          boardStyle: BOARD_STYLE,
+          lightSquareStyle: LIGHT_SQUARE_STYLE,
+          darkSquareStyle: DARK_SQUARE_STYLE,
           squareStyles: squareStyles(game, selected),
           canDragPiece: ({ piece, square }) => playable && canMove(piece, square),
           onPieceDrop: ({ sourceSquare, targetSquare }) => {

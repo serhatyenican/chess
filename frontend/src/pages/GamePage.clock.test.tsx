@@ -71,8 +71,8 @@ describe('the clocks', () => {
   it('highlight the running clock', async () => {
     await openGame(BLACK_TO_MOVE)
 
-    expect(clock('Black')).toHaveStyle({ fontWeight: '700' })
-    expect(clock('White')).toHaveStyle({ fontWeight: '400' })
+    expect(clock('Black')).toHaveAttribute('data-running')
+    expect(clock('White')).not.toHaveAttribute('data-running')
   })
 
   it('start over from the server\'s values when a move is pushed', async () => {
@@ -89,12 +89,12 @@ describe('the clocks', () => {
 
   it('show tenths and turn red under ten seconds', async () => {
     await openGame({ ...BLACK_TO_MOVE, blackTimeLeftMs: 10_500 })
-    expect(clock('Black')).not.toHaveStyle({ color: 'rgb(198, 40, 40)' })
+    expect(clock('Black')).not.toHaveAttribute('data-low')
 
     advance(600)
 
     expect(clock('Black')).toHaveTextContent('0:09.9')
-    expect(clock('Black')).toHaveStyle({ color: 'rgb(198, 40, 40)' })
+    expect(clock('Black')).toHaveAttribute('data-low')
   })
 
   it('stop at 0:00 and wait for the server to end the game', async () => {
@@ -113,7 +113,7 @@ describe('the clocks', () => {
 
     expect(clock('White')).toHaveTextContent('3:00')
     expect(clock('Black')).toHaveTextContent('0:00.0')
-    expect(clock('Black')).toHaveStyle({ fontWeight: '400' })
+    expect(clock('Black')).not.toHaveAttribute('data-running')
   })
 
   it('show the opponent\'s clock above the board and the player\'s own below', async () => {

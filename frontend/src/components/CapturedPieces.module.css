@@ -1,0 +1,19 @@
+/* Small and muted: the pieces matter less than the name and the clock in the same bar. */
+.captured {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.piece {
+  width: 20px;
+  height: 20px;
+}
+
+.lead {
+  margin-left: 6px;
+  font-weight: 600;
+}

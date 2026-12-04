@@ -38,6 +38,7 @@ import {
   type Viewer,
   viewerOf,
 } from './viewer'
+import styles from './GamePage.module.css'
 
 /**
  * What the page shows. One type with a case per situation, so impossible mixes such as "loading, but with an error"
@@ -243,24 +244,23 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
   const asked = confirming === action ? action : null
   const offer = drawOfferView(viewer, game)
 
-  // Each side's row next to its own side of the board, so they swap places when the board is turned.
+  // The board column: the status banner, then each side's bar next to its own side of the board, so the bars swap
+  // places when the board is turned. The side panel stands to its right, or below it on a narrow screen.
   return (
     <>
-      <GameStatus game={game} viewer={viewer} />
-      {viewer.kind === 'player' && inProgress && <p>You play {colorName(viewer.color)}.</p>}
-      {viewer.kind === 'invited' && inProgress && game.waitingForOpponent && (
-        <p>
-          <button type="button" className="primary" onClick={handleJoin} disabled={sending}>
-            Join game
-          </button>
-        </p>
-      )}
-      {connection === 'lost' && <p role="status">Connection lost, reconnecting…</p>}
-      {error && <p role="alert">{error}</p>}
-      {/* The move list stands to the right of the board, or below it when the window is too narrow for both. */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 24 }}>
-        {/* The board fills its container, so the column gets a width of its own: up to 560 pixels, at least 300. */}
-        <div style={{ flex: '1 1 300px', maxWidth: 560 }}>
+      <div className={styles.layout}>
+        <div className={styles.boardColumn}>
+          <GameStatus game={game} viewer={viewer} />
+          {connection === 'lost' && (
+            <p role="status" className={`${styles.notice} ${styles.connection}`}>
+              Connection lost, reconnecting…
+            </p>
+          )}
+          {error && (
+            <p role="alert" className={styles.notice}>
+              {error}
+            </p>
+          )}
           <SideBar
             color={top}
             name={nameOf(game, top)}
@@ -284,32 +284,43 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
             clock={<SideClock game={game} color={bottom} />}
           />
         </div>
-        <MoveList moves={game.moves} viewedPly={viewedPly} onView={setViewedPly} />
+        {/* The side panel: the moves and what the user can do. Its own look comes in #283. */}
+        <div className={styles.panel}>
+          <MoveList moves={game.moves} viewedPly={viewedPly} onView={setViewedPly} />
+          {viewer.kind === 'player' && inProgress && <p>You play {colorName(viewer.color)}.</p>}
+          {viewer.kind === 'invited' && inProgress && game.waitingForOpponent && (
+            <p>
+              <button type="button" className="primary" onClick={handleJoin} disabled={sending}>
+                Join game
+              </button>
+            </p>
+          )}
+          {offer && (
+            <DrawOffer
+              view={offer}
+              disabled={sending}
+              onOffer={() => sendChange(() => offerDraw(game.id))}
+              onCancel={() => sendChange(() => cancelDrawOffer(game.id))}
+              onAccept={() => sendChange(() => acceptDraw(game.id))}
+            />
+          )}
+          {canUndo(viewer, game) && (
+            <p>
+              <button type="button" onClick={handleUndo} disabled={sending}>
+                Undo
+              </button>
+            </p>
+          )}
+          {/* Once the game has ended, "New game" next to the result takes this button's place. */}
+          {action && (
+            <p>
+              <button type="button" className="danger" onClick={() => setConfirming(action)} disabled={sending}>
+                {END_ACTIONS[action].label}
+              </button>
+            </p>
+          )}
+        </div>
       </div>
-      {offer && (
-        <DrawOffer
-          view={offer}
-          disabled={sending}
-          onOffer={() => sendChange(() => offerDraw(game.id))}
-          onCancel={() => sendChange(() => cancelDrawOffer(game.id))}
-          onAccept={() => sendChange(() => acceptDraw(game.id))}
-        />
-      )}
-      {canUndo(viewer, game) && (
-        <p>
-          <button type="button" onClick={handleUndo} disabled={sending}>
-            Undo
-          </button>
-        </p>
-      )}
-      {/* Once the game has ended, "New game" next to the result takes this button's place. */}
-      {action && (
-        <p>
-          <button type="button" className="danger" onClick={() => setConfirming(action)} disabled={sending}>
-            {END_ACTIONS[action].label}
-          </button>
-        </p>
-      )}
       {asked && (
         <ConfirmDialog
           title={END_ACTIONS[asked].question}
@@ -367,22 +378,31 @@ function SideClock({ game, color }: { game: Game; color: Color }) {
  */
 function GameStatus({ game, viewer }: { game: Game; viewer: Viewer }) {
   if (game.status === 'IN_PROGRESS' && game.waitingForOpponent) {
-    return <p>{waitingText(game, viewer)}</p>
+    return (
+      <div className={styles.banner}>
+        <p>{waitingText(game, viewer)}</p>
+      </div>
+    )
   }
   if (game.status === 'IN_PROGRESS') {
+    // Only a player of a friend game has turns of their own: the owner of a solo game always moves.
+    const yourTurn = viewer.kind === 'player' && viewer.color === game.sideToMove
     return (
-      <p>
-        {turnText(game, viewer)}
-        {game.check && <strong> · Check</strong>}
-      </p>
+      <div className={yourTurn ? `${styles.banner} ${styles.yourTurn}` : styles.banner}>
+        <p>
+          {turnText(game, viewer)}
+          {game.check && <span className={styles.check}> · Check</span>}
+        </p>
+      </div>
     )
   }
   return (
-    <div>
-      <p role="status">
-        <strong>{resultText(game.status, game.winner, viewer)}</strong>
-      </p>
-      <NextGameButton game={game} viewer={viewer} />
+    <div className={`${styles.banner} ${styles.result}`}>
+      <p role="status">{resultText(game.status, game.winner, viewer)}</p>
+      {/* A div, not a paragraph: the button shows its error in a <p> of its own, and a <p> can't contain another. */}
+      <div>
+        <NextGameButton game={game} viewer={viewer} />
+      </div>
     </div>
   )
 }

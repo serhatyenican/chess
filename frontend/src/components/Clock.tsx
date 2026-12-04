@@ -1,6 +1,7 @@
 import type { Color } from '../api/game'
 import { formatClock, LOW_TIME_MS } from '../chess/clocks'
 import { colorName } from '../chess/colors'
+import styles from './Clock.module.css'
 
 type ClockProps = {
   /** The side whose time this is. */
@@ -11,10 +12,8 @@ type ClockProps = {
   running: boolean
 }
 
-const LOW_TIME = '#c62828'
-
 /**
- * One side's clock, e.g. "2:57" (ADR 0018). The running clock is bold on a shaded background, and a clock under ten
+ * One side's clock, e.g. "2:57" (ADR 0018). The running clock is white on the accent color, and a clock under ten
  * seconds is red. As a timer with the side's name, screen readers (and tests) know whose clock it is.
  */
 function Clock({ color, timeLeftMs, running }: ClockProps) {
@@ -23,15 +22,10 @@ function Clock({ color, timeLeftMs, running }: ClockProps) {
     <span
       role="timer"
       aria-label={`${colorName(color)}'s clock`}
-      style={{
-        fontFamily: 'monospace',
-        fontSize: '1.25em',
-        padding: '2px 8px',
-        borderRadius: 4,
-        fontWeight: running ? 700 : 400,
-        backgroundColor: running ? 'var(--color-hover)' : 'transparent',
-        color: low ? LOW_TIME : 'inherit',
-      }}
+      className={styles.clock}
+      // Its state as attributes, which the CSS styles and the tests check: running, and low on time.
+      data-running={running || undefined}
+      data-low={low || undefined}
     >
       {formatClock(timeLeftMs)}
     </span>

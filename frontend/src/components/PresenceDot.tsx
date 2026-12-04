@@ -1,5 +1,6 @@
 import type { Color } from '../api/game'
 import { colorName } from '../chess/colors'
+import styles from './PresenceDot.module.css'
 
 type PresenceDotProps = {
   /** The player this is about. */
@@ -8,9 +9,6 @@ type PresenceDotProps = {
   online: boolean
 }
 
-const ONLINE = '#2e7d32'
-const OFFLINE = '#9e9e9e'
-
 /**
  * Whether a player has the game open: "Black · online" with a green dot, or "Black · offline" with a grey one
  * (ADR 0016). The word says it too, so it doesn't depend on telling colors apart, and screen readers read the text
@@ -18,17 +16,8 @@ const OFFLINE = '#9e9e9e'
  */
 function PresenceDot({ color, online }: PresenceDotProps) {
   return (
-    <p style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '4px 0' }}>
-      <span
-        aria-hidden="true"
-        style={{
-          display: 'inline-block',
-          width: 10,
-          height: 10,
-          borderRadius: '50%',
-          backgroundColor: online ? ONLINE : OFFLINE,
-        }}
-      />
+    <p className={styles.presence}>
+      <span aria-hidden="true" className={online ? `${styles.dot} ${styles.online}` : styles.dot} />
       {colorName(color)} · {online ? 'online' : 'offline'}
     </p>
   )
