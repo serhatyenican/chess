@@ -30,7 +30,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 /**
  * Checks how {@link GameExceptionHandler} answers errors that a real race between two requests would cause. A race
  * over HTTP depends on timing, so here the service is a mock that throws the errors directly. That the database
- * really raises them is shown in {@link org.srt.chess.game.GameRepositoryTests}.
+ * really raises them is shown in {@code GameRepositoryTests}.
  * <p>
  * {@code @WebMvcTest} starts only the web layer: the controller and the exception handler, without a database. It
  * doesn't load our security setup by itself, hence the import. The requests come from a made-up logged-in user
