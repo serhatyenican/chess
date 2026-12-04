@@ -14,11 +14,14 @@
   --color-muted: #5f6670;
   --color-border: #d4d8de;
   --color-hover: #e6e9ed;
+  /* White on the accent and danger colors is 5:1 or more, as WCAG asks for normal text (4.5:1), in both modes. */
   --color-accent: #2f7d4f;
   --color-accent-hover: #276a43;
   --color-on-accent: #ffffff;
+  --color-link: var(--color-accent);
   --color-danger: #c0392b;
   --color-danger-hover: #a53125;
+  --color-error: var(--color-danger);
   --color-focus: #2f6fdb;
 
   --space-1: 4px;
@@ -42,10 +45,12 @@
     --color-muted: #9aa1aa;
     --color-border: #3a3e44;
     --color-hover: #2a2d31;
-    --color-accent: #3f9a64;
-    --color-accent-hover: #4aab72;
-    --color-danger: #d9534f;
-    --color-danger-hover: #e26662;
+    /* The buttons keep their light-mode colors, which read well on a dark page too; hover makes them lighter, still
+       at 4.5:1 or more. Links and error texts need a lighter green and red of their own on the dark background. */
+    --color-accent-hover: #358453;
+    --color-danger-hover: #c94032;
+    --color-link: #6cc58f;
+    --color-error: #ff7b72;
     --color-focus: #6ea0f0;
   }
 }
@@ -59,7 +64,7 @@ body {
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--color-link);
 }
 
 /* The page area below the top bar: centered, wide enough for the board and the move panel. */
