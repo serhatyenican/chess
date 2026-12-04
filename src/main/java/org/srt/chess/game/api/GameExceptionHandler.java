@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.api;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -7,6 +7,23 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.srt.chess.game.DrawOfferException;
+import org.srt.chess.game.GameNotFoundException;
+import org.srt.chess.game.GameOverException;
+import org.srt.chess.game.IllegalMoveException;
+import org.srt.chess.game.InvalidMoveException;
+import org.srt.chess.game.InvalidOpponentException;
+import org.srt.chess.game.InvalidTimeControlException;
+import org.srt.chess.game.JoinNotAllowedException;
+import org.srt.chess.game.MoveNotFoundException;
+import org.srt.chess.game.NotAPlayerException;
+import org.srt.chess.game.NotInvitedException;
+import org.srt.chess.game.NotYourTurnException;
+import org.srt.chess.game.OpponentRequestException;
+import org.srt.chess.game.StatusChangeNotAllowedException;
+import org.srt.chess.game.TitledException;
+import org.srt.chess.game.UndoNotAllowedException;
+import org.srt.chess.game.WaitingForOpponentException;
 
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -22,23 +39,23 @@ import java.util.stream.Stream;
  * violations, and rethrow them as a 500 before their own handler could answer.
  */
 @RestControllerAdvice(basePackageClasses = GameExceptionHandler.class)
-class GameExceptionHandler {
+public class GameExceptionHandler {
 
     /**
      * The unique constraint on {@code (game_id, ply)}. Two moves racing each other fail on it (ADR 0011).
      */
-    static final String ONE_MOVE_PER_PLY = "moves_one_per_ply";
+    public static final String ONE_MOVE_PER_PLY = "moves_one_per_ply";
 
     /**
      * The unique constraint on {@code (game_id, color)}. Two Joins racing each other fail on it (ADR 0015).
      */
-    static final String ONE_PLAYER_PER_COLOR = "players_one_per_color";
+    public static final String ONE_PLAYER_PER_COLOR = "players_one_per_color";
 
     /**
      * The unique constraint on {@code (game_id, user_id)}. Two Joins of the same user racing each other, such as a
      * double click, may fail on it instead of on the color (ADR 0020).
      */
-    static final String ONE_SEAT_PER_USER = "players_one_seat_per_user";
+    public static final String ONE_SEAT_PER_USER = "players_one_seat_per_user";
 
     private static final String CHANGED_BY_ANOTHER_REQUEST =
             "The game was changed by another request. Load it again and retry.";
@@ -123,7 +140,7 @@ class GameExceptionHandler {
     /**
      * Returns whether the exception, or one of its causes, is Hibernate's report of a violation of this constraint.
      */
-    static boolean violates(DataIntegrityViolationException exception, String constraint) {
+    public static boolean violates(DataIntegrityViolationException exception, String constraint) {
         return Stream.<Throwable>iterate(exception, Objects::nonNull, Throwable::getCause)
                 .filter(ConstraintViolationException.class::isInstance)
                 .map(ConstraintViolationException.class::cast)

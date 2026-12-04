@@ -1,10 +1,11 @@
 package org.srt.chess.game;
 
 /**
- * An exception with a short title for its kind of error, such as "Illegal move". {@link GameExceptionHandler} uses
- * the title for the problem detail, so one handler can answer several exceptions that share an HTTP status.
+ * An exception with a short title for its kind of error, such as "Illegal move".
+ * {@link org.srt.chess.game.api.GameExceptionHandler} uses the title for the problem detail, so one handler can answer
+ * several exceptions that share an HTTP status.
  */
-abstract class TitledException extends RuntimeException {
+public abstract class TitledException extends RuntimeException {
 
     private final String title;
 
@@ -13,7 +14,7 @@ abstract class TitledException extends RuntimeException {
         this.title = title;
     }
 
-    String title() {
+    public String title() {
         return title;
     }
 }

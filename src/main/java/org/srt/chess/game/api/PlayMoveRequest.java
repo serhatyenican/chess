@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.api;
 
 import jakarta.validation.constraints.NotBlank;
 

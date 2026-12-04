@@ -4,9 +4,9 @@ import java.util.UUID;
 
 /**
  * Thrown when someone tries to move in a friend game that still waits for its second player. No moves can be played
- * until both have joined (ADR 0015). {@link GameExceptionHandler} turns it into a 409.
+ * until both have joined (ADR 0015). {@link org.srt.chess.game.api.GameExceptionHandler} turns it into a 409.
  */
-class WaitingForOpponentException extends TitledException {
+public class WaitingForOpponentException extends TitledException {
 
     WaitingForOpponentException(UUID id) {
         super("Waiting for opponent", "Game " + id + " still waits for its second player");

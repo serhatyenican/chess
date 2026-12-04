@@ -1,9 +1,11 @@
-package org.srt.chess.game;
+package org.srt.chess.game.api;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.srt.chess.game.Game;
+import org.srt.chess.game.GameService;
 import org.srt.chess.security.SecurityConfiguration;
 import org.srt.chess.user.WithAuthenticatedUser;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,7 +30,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 /**
  * Checks how {@link GameExceptionHandler} answers errors that a real race between two requests would cause. A race
  * over HTTP depends on timing, so here the service is a mock that throws the errors directly. That the database
- * really raises them is shown in {@link GameRepositoryTests}.
+ * really raises them is shown in {@link org.srt.chess.game.GameRepositoryTests}.
  * <p>
  * {@code @WebMvcTest} starts only the web layer: the controller and the exception handler, without a database. It
  * doesn't load our security setup by itself, hence the import. The requests come from a made-up logged-in user

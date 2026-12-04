@@ -3,9 +3,9 @@ package org.srt.chess.game;
 /**
  * Thrown when a request asks for a status change the rules don't allow: a status a client can never set, such as
  * {@code CHECKMATE}, which only comes from playing moves, or an allowed status in a game where it doesn't apply, such
- * as resigning a solo game. {@link GameExceptionHandler} turns it into a 422.
+ * as resigning a solo game. {@link org.srt.chess.game.api.GameExceptionHandler} turns it into a 422.
  */
-class StatusChangeNotAllowedException extends TitledException {
+public class StatusChangeNotAllowedException extends TitledException {
 
     private static final String TITLE = "Status change not allowed";
 

@@ -5,10 +5,10 @@ import java.util.UUID;
 /**
  * Thrown when someone tries to join a game that has no free seat for them: a solo game, a friend game that already has
  * both players, or their own friend game, since one account can't take both seats (ADR 0020).
- * {@link GameExceptionHandler} turns it into a 409. Joining a game that has ended is a {@link GameOverException}
- * instead.
+ * {@link org.srt.chess.game.api.GameExceptionHandler} turns it into a 409. Joining a game that has ended is a
+ * {@link GameOverException} instead.
  */
-class JoinNotAllowedException extends TitledException {
+public class JoinNotAllowedException extends TitledException {
 
     private JoinNotAllowedException(UUID id, String reason) {
         super("Cannot join", "Game " + id + " " + reason);

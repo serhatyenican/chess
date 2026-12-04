@@ -75,7 +75,7 @@ public class GameService {
      * @throws OpponentRequestException    if a solo game is given an opponent, or a friend game none
      * @throws InvalidOpponentException    if no user has the opponent's username, or it is the caller's own
      */
-    GameResponse start(UUID userId, GameMode mode, TimeControl timeControl, String opponent) {
+    public GameResponse start(UUID userId, GameMode mode, TimeControl timeControl, String opponent) {
         User user = user(userId);
         return switch (mode) {
             case SOLO -> startSoloGame(user, timeControl, opponent);
@@ -131,7 +131,7 @@ public class GameService {
      *                                 player
      * @throws GameOverException       if the game has ended
      */
-    GameResponse join(UUID userId, UUID id) {
+    public GameResponse join(UUID userId, UUID id) {
         Instant now = now();
         Game game = find(id);
         game.join(user(userId));
@@ -146,7 +146,7 @@ public class GameService {
      * @throws NotAPlayerException   if the user is neither a player nor the invited user
      */
     @Transactional(readOnly = true)
-    GameResponse get(UUID userId, UUID id) {
+    public GameResponse get(UUID userId, UUID id) {
         Game game = find(id);
         game.requireVisibleTo(userId);
         return GameResponse.forCaller(game, userId, now());
@@ -160,7 +160,7 @@ public class GameService {
      * @param size the number of games per page
      */
     @Transactional(readOnly = true)
-    GameListResponse list(UUID userId, int page, int size) {
+    public GameListResponse list(UUID userId, int page, int size) {
         Slice<GameSummary> games = gameRepository.findSummaries(userId, PageRequest.of(page, size));
         return new GameListResponse(games.getContent(), games.hasNext());
     }
@@ -197,7 +197,7 @@ public class GameService {
      * @throws NotYourTurnException        if it is the other player's turn
      * @throws IllegalMoveException        if the move is not legal in the game's position
      */
-    GameResponse play(UUID userId, UUID id, String text) {
+    public GameResponse play(UUID userId, UUID id, String text) {
         Instant now = now();
         Game game = findInTime(id, now);
         game.play(readMove(text), userId, now);
@@ -224,7 +224,7 @@ public class GameService {
      * @throws WaitingForOpponentException     if a player resigns a friend game that still waits for its second player
      * @throws DrawOfferException              if a player agrees to a draw without an open offer from the opponent
      */
-    GameResponse changeStatus(UUID userId, UUID id, GameStatus requested) {
+    public GameResponse changeStatus(UUID userId, UUID id, GameStatus requested) {
         Instant now = now();
         Consumer<Game> change = switch (requested) {
             case LEFT -> game -> game.leave(userId);
@@ -248,7 +248,7 @@ public class GameService {
      *                                     ends it on time
      * @throws WaitingForOpponentException if it still waits for its second player
      */
-    GameResponse offerDraw(UUID userId, UUID id) {
+    public GameResponse offerDraw(UUID userId, UUID id) {
         Instant now = now();
         Game game = findInTime(id, now);
         game.offerDraw(userId);
@@ -265,7 +265,7 @@ public class GameService {
      * @throws GameOverException     if the game has already ended, or the running clock has reached zero, which ends
      *                               it on time
      */
-    GameResponse cancelDrawOffer(UUID userId, UUID id) {
+    public GameResponse cancelDrawOffer(UUID userId, UUID id) {
         Instant now = now();
         Game game = findInTime(id, now);
         game.cancelDrawOffer(userId);
@@ -282,7 +282,7 @@ public class GameService {
      * @throws NotAPlayerException     if the user is not the game's owner
      * @throws MoveNotFoundException   if the game has no move with this number
      */
-    GameResponse undo(UUID userId, UUID id, int ply) {
+    public GameResponse undo(UUID userId, UUID id, int ply) {
         Instant now = now();
         Game game = find(id);
         game.undo(ply, userId);

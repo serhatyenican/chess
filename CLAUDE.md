@@ -29,7 +29,8 @@ See `docs/adr/` for the reasoning behind each choice.
   - `engine`: the chess rules (Gradle module `engine/`)
   - `security`: Spring Security setup, login sessions in Postgres
   - `user`: accounts, sign-up, logging in and out
-  - `game`: games, players, moves and their REST API
+  - `game`: games, players, moves, `GameService`, and the answers (`GameResponse`) sent over REST and STOMP
+  - `game.api`: the REST controller, request bodies and `GameExceptionHandler` (depends on `game`)
   - `game.live`: STOMP live updates, presence and the subscription guard (depends on `game`, never the reverse)
   - `game.clock`: time controls and the clock state of a timed game (used by `game`, knows nothing of games);
     ending games on time stays in `game`

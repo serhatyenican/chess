@@ -4,9 +4,9 @@ import java.util.UUID;
 
 /**
  * Thrown when a move can't be taken back (#176): the game is a friend game, it was left, or the move is not the last
- * one. {@link GameExceptionHandler} turns it into a 409.
+ * one. {@link org.srt.chess.game.api.GameExceptionHandler} turns it into a 409.
  */
-class UndoNotAllowedException extends TitledException {
+public class UndoNotAllowedException extends TitledException {
 
     private UndoNotAllowedException(UUID id, String reason) {
         super("Undo not allowed", "Game " + id + " " + reason);

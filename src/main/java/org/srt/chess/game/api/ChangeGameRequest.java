@@ -1,7 +1,8 @@
-package org.srt.chess.game;
+package org.srt.chess.game.api;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
+import org.srt.chess.game.GameStatus;
 
 /**
  * The body of {@code PATCH /api/games/{id}}. A status that doesn't exist fails when the body is read (400), while an

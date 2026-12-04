@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.api;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -26,6 +26,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.srt.chess.game.GameListResponse;
+import org.srt.chess.game.GameMode;
+import org.srt.chess.game.GameResponse;
+import org.srt.chess.game.GameService;
 import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.AuthenticatedUser;
 
