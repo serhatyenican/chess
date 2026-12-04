@@ -23,7 +23,7 @@ function DrawOffer({ view, disabled, onCancel, onAccept }: DrawOfferProps) {
   // The same elements with or without an offer, so React keeps the status line instead of drawing a new one: a screen
   // reader announces changes to a status region it already knows, not a new one.
   return (
-    <div className={view.kind === 'noOffer' ? undefined : styles.notice}>
+    <div className={view.kind === 'noOffer' ? styles.none : styles.notice}>
       <p role="status" className={styles.status}>
         {offerText(view)}
       </p>
