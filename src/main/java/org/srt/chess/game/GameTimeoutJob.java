@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.srt.chess.game.clock.GameClock;
 
 import java.time.Clock;
 import java.time.Instant;

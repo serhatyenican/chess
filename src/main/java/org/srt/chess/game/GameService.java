@@ -2,6 +2,8 @@ package org.srt.chess.game;
 
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Move;
+import org.srt.chess.game.clock.GameClock;
+import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.User;
 import org.srt.chess.user.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;

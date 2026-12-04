@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.clock;
 
 import jakarta.persistence.Embeddable;
 import org.srt.chess.engine.Color;
@@ -11,7 +11,7 @@ import java.util.Optional;
 
 /**
  * The clocks of a timed game, stored in the game's own row (ADR 0018). A game without a time limit has none: when all
- * these columns are null, Hibernate leaves {@link Game}'s field null.
+ * these columns are null, Hibernate leaves {@link org.srt.chess.game.Game}'s field null.
  * <p>
  * The time left is stored as it was <em>at the start of the current turn</em>; the running side's time left right now
  * is computed from {@code turnStartedAt}. So the row only changes on a move or when the game ends, and every clock
@@ -21,7 +21,7 @@ import java.util.Optional;
  * instead of storing it a second time.
  */
 @Embeddable
-class GameClock {
+public class GameClock {
 
     private int initialSeconds;
 
@@ -52,7 +52,7 @@ class GameClock {
      * Returns the current time from this clock, cut to milliseconds: the clocks count in milliseconds, and the
      * database keeps only microseconds, so a finer time would read back a little different from what was computed.
      */
-    static Instant now(Clock clock) {
+    public static Instant now(Clock clock) {
         return clock.instant().truncatedTo(ChronoUnit.MILLIS);
     }
 
@@ -60,7 +60,7 @@ class GameClock {
      * Returns the clocks of a new game with this time control: both sides have the full time, and no clock runs yet,
      * because the first one only starts after White's first move.
      */
-    static GameClock start(TimeControl timeControl) {
+    public static GameClock start(TimeControl timeControl) {
         return new GameClock(timeControl);
     }
 
@@ -70,7 +70,7 @@ class GameClock {
      * White's first move only starts Black's clock: White hasn't used any time and gets no increment. Every later
      * move charges the mover the time since their turn started, adds the increment, and starts the opponent's clock.
      */
-    void afterMove(Color mover, Instant now) {
+    public void afterMove(Color mover, Instant now) {
         if (isRunning()) {
             setTimeLeftMs(mover, runningTimeLeftMs(mover, now) + incrementSeconds * 1000L);
         }
@@ -83,7 +83,7 @@ class GameClock {
      * Stops the clocks when the game ends: the running side is charged the time it has used, and no clock runs any
      * more. Does nothing if no clock runs.
      */
-    void stop(Color running, Instant now) {
+    public void stop(Color running, Instant now) {
         if (!isRunning()) {
             return;
         }
@@ -92,7 +92,7 @@ class GameClock {
         clockDeadline = null;
     }
 
-    TimeControl timeControl() {
+    public TimeControl timeControl() {
         return TimeControl.ofStored(initialSeconds, incrementSeconds);
     }
 
@@ -102,7 +102,7 @@ class GameClock {
      *
      * @param sideToMove the side to move, whose clock runs if any does
      */
-    long timeLeftMs(Color color, Color sideToMove, Instant now) {
+    public long timeLeftMs(Color color, Color sideToMove, Instant now) {
         return isRunning() && color == sideToMove ? runningTimeLeftMs(color, now) : storedTimeLeftMs(color);
     }
 
@@ -110,21 +110,21 @@ class GameClock {
      * Returns the side whose clock runs: the side to move, once White has made the first move and until the game
      * ends.
      */
-    Optional<Color> running(Color sideToMove) {
+    public Optional<Color> running(Color sideToMove) {
         return isRunning() ? Optional.of(sideToMove) : Optional.empty();
     }
 
     /**
      * Returns whether the running clock has reached zero at this moment. A stopped clock never has.
      */
-    boolean hasRunOut(Instant now) {
+    public boolean hasRunOut(Instant now) {
         return clockDeadline != null && !now.isBefore(clockDeadline);
     }
 
     /**
      * Returns when the running clock reaches zero, if one runs.
      */
-    Optional<Instant> deadline() {
+    public Optional<Instant> deadline() {
         return Optional.ofNullable(clockDeadline);
     }
 

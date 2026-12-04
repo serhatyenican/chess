@@ -2,6 +2,7 @@ package org.srt.chess.game;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Pattern;
+import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.User;
 
 /**

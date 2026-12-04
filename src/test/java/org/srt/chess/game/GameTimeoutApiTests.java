@@ -16,6 +16,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.game.live.GameBroadcaster;
 import org.srt.chess.game.live.StompTestClient;
 import tools.jackson.databind.json.JsonMapper;

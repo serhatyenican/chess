@@ -1,6 +1,7 @@
 package org.srt.chess.game;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.srt.chess.game.clock.TimeControl;
 
 import java.time.Instant;
 import java.util.UUID;

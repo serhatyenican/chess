@@ -3,6 +3,8 @@ package org.srt.chess.game;
 import org.junit.jupiter.api.Test;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Move;
+import org.srt.chess.game.clock.GameClock;
+import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.User;
 
 import java.time.Instant;

@@ -9,6 +9,8 @@ import org.srt.chess.TestcontainersConfiguration;
 import org.srt.chess.engine.Color;
 import org.srt.chess.engine.Fen;
 import org.srt.chess.engine.Move;
+import org.srt.chess.game.clock.GameClock;
+import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.User;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;

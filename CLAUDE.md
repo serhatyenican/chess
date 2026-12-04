@@ -31,6 +31,8 @@ See `docs/adr/` for the reasoning behind each choice.
   - `user`: accounts, sign-up, logging in and out
   - `game`: games, players, moves and their REST API
   - `game.live`: STOMP live updates, presence and the subscription guard (depends on `game`, never the reverse)
+  - `game.clock`: time controls and the clock state of a timed game (used by `game`, knows nothing of games);
+    ending games on time stays in `game`
 
 ## Key decisions
 - Game types, in build order: solo (v1), two players via a shared link (v2), against a bot (v5).

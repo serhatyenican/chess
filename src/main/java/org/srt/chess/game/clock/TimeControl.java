@@ -1,5 +1,6 @@
-package org.srt.chess.game;
+package org.srt.chess.game.clock;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -33,7 +34,7 @@ public record TimeControl(
     /**
      * The time controls a game can be started with, in the order the frontend offers them.
      */
-    static final List<TimeControl> ALLOWED = List.of(
+    public static final List<TimeControl> ALLOWED = List.of(
             new TimeControl(3, 2),
             new TimeControl(5, 0),
             new TimeControl(10, 0),
@@ -42,15 +43,19 @@ public record TimeControl(
 
     /**
      * Returns whether a game may be started with this time control.
+     * <p>
+     * Public for {@code org.srt.chess.game}, which checks a start request. {@code @JsonIgnore}, because Jackson and
+     * springdoc would otherwise take this public {@code is} method for an {@code allowed} property of the JSON.
      */
-    boolean isAllowed() {
+    @JsonIgnore
+    public boolean isAllowed() {
         return ALLOWED.contains(this);
     }
 
     /**
      * Returns the time control of a stored game, whose start time is stored in seconds.
      */
-    static TimeControl ofStored(int initialSeconds, int incrementSeconds) {
+    public static TimeControl ofStored(int initialSeconds, int incrementSeconds) {
         return new TimeControl(initialSeconds / 60, incrementSeconds);
     }
 
@@ -64,7 +69,7 @@ public record TimeControl(
     /**
      * Returns the allowed time controls as text, for error messages, e.g. {@code "3+2, 5+0, 10+0, 10+5, 30+0"}.
      */
-    static String allowedAsText() {
+    public static String allowedAsText() {
         return ALLOWED.stream().map(TimeControl::toString).collect(Collectors.joining(", "));
     }
 

@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.clock;
 
 import org.junit.jupiter.api.Test;
 import org.srt.chess.engine.Color;
