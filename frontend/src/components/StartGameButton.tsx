@@ -39,7 +39,8 @@ function StartGameButton({ children, ...options }: Props) {
 
   return (
     <>
-      <button type="button" onClick={handleStart} disabled={starting}>
+      {/* Starting a game is the main action wherever this button is. */}
+      <button type="button" className="primary" onClick={handleStart} disabled={starting}>
         {children}
       </button>
       {error && <p role="alert">{error}</p>}

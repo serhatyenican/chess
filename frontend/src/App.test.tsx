@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getGame, listGames, listInvites, listOpponents } from './api/games'
 import { NEW_GAME, NO_GAMES } from './test/games'
-import { renderAt } from './test/renderAt'
+import { renderAt, TEST_USER } from './test/renderAt'
 
 vi.mock('./api/games')
 
@@ -17,6 +17,19 @@ describe('App', () => {
     renderAt('/')
 
     expect(screen.getByRole('heading', { level: 1, name: 'Chess' })).toBeInTheDocument()
+  })
+
+  it('shows who is logged in in the top bar, whose app name leads to the start page', async () => {
+    vi.mocked(getGame).mockResolvedValue(NEW_GAME)
+    const { user } = renderAt(`/games/${NEW_GAME.id}`)
+    await screen.findByText('White to move')
+
+    expect(screen.getByText(TEST_USER.username)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Chess' }))
+
+    expect(screen.getByRole('button', { name: 'Play solo' })).toBeInTheDocument()
   })
 
   it('opens the start page at /', () => {

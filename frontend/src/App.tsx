@@ -1,7 +1,7 @@
 import { Route, Routes, useLocation } from 'react-router'
 import ErrorBoundary from './components/ErrorBoundary'
+import TopBar from './components/TopBar'
 import RequireLogin from './login/RequireLogin'
-import UserMenu from './login/UserMenu'
 import GamePage from './pages/GamePage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
@@ -15,12 +15,9 @@ function App() {
 
   return (
     <>
-      <header>
-        <h1>Chess</h1>
-        <UserMenu />
-      </header>
+      <TopBar />
       <main>
-        {/* A render error shows an error page here, below the header. Keyed by the path, so a navigation (the
+        {/* A render error shows an error page here, below the top bar. Keyed by the path, so a navigation (the
             error page's link, or the browser's back button) starts with a fresh boundary instead of the error. */}
         <ErrorBoundary key={location.pathname}>
           <Routes>

@@ -85,6 +85,7 @@ function InvitesList() {
                 {line}{' '}
                 <button
                   type="button"
+                  className="primary"
                   aria-label={`Join: ${line}`}
                   onClick={() => handleJoin(invite)}
                   disabled={busy === invite.gameId}

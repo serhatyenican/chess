@@ -250,7 +250,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
       {viewer.kind === 'player' && inProgress && <p>You play {colorName(viewer.color)}.</p>}
       {viewer.kind === 'invited' && inProgress && game.waitingForOpponent && (
         <p>
-          <button type="button" onClick={handleJoin} disabled={sending}>
+          <button type="button" className="primary" onClick={handleJoin} disabled={sending}>
             Join game
           </button>
         </p>
@@ -305,7 +305,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
       {/* Once the game has ended, "New game" next to the result takes this button's place. */}
       {action && (
         <p>
-          <button type="button" onClick={() => setConfirming(action)} disabled={sending}>
+          <button type="button" className="danger" onClick={() => setConfirming(action)} disabled={sending}>
             {END_ACTIONS[action].label}
           </button>
         </p>
