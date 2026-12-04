@@ -47,9 +47,11 @@
   color: inherit;
 }
 
-/* The move the board shows, as marked for screen readers: on an accent tint. */
+/* The move the board shows, as marked for screen readers: white on the accent, like the running clock, so it stands
+   out from the shaded lines in both modes. */
 .move[aria-current='step'] {
-  background: var(--color-accent-tint);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-weight: 600;
 }
 

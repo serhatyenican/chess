@@ -4,6 +4,12 @@
   margin: 0;
 }
 
+/* No offer: only the empty status line is left. It takes no room, but the wrapper still is an item of the actions'
+   column, so this cancels the gap the column puts before it. */
+.none {
+  margin-top: calc(-1 * var(--space-3));
+}
+
 /* An open offer: a small notice with an accent stripe, its text and its buttons. */
 .notice {
   display: flex;
