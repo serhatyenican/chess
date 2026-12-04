@@ -1,24 +1,15 @@
 plugins {
-    id 'java'
+    id 'chess.java-conventions'
     id 'org.springframework.boot' version '4.2.0'
     id 'io.spring.dependency-management' version '1.1.7'
 }
 
-group = 'org.srt'
-version = '0.0.1-SNAPSHOT'
 description = 'chess'
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
-    }
-}
-
-repositories {
-    mavenCentral()
-}
-
 dependencies {
+    // The chess engine, its own module (ADR 0022)
+    implementation project(':engine')
+
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -43,23 +34,5 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-postgresql'
-    // Not in Spring Boot's dependency management, so the version is set here (ADR 0009).
-    testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-tasks.named('test') {
-    useJUnitPlatform {
-        excludeTags 'slow'
-    }
-}
-
-tasks.register('slowTest', Test) {
-    description = 'Runs the slow tests, such as the deep perft counts.'
-    group = 'verification'
-    testClassesDirs = sourceSets.test.output.classesDirs
-    classpath = sourceSets.test.runtimeClasspath
-    useJUnitPlatform {
-        includeTags 'slow'
-    }
 }

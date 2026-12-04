@@ -1,1 +1,4 @@
 rootProject.name = 'chess'
+
+// The chess engine, pure Java (ADR 0022). The root project stays the Spring Boot app.
+include 'engine'

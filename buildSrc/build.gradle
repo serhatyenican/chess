@@ -1,0 +1,4 @@
+// Build logic shared by the app and the engine module (ADR 0022): the convention plugins in src/main/groovy.
+plugins {
+    id 'groovy-gradle-plugin'
+}
