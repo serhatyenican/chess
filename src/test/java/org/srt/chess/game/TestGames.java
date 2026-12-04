@@ -1,6 +1,7 @@
 package org.srt.chess.game;
 
 import org.srt.chess.engine.Color;
+import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.User;
 
 /**

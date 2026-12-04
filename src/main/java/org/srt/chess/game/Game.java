@@ -21,6 +21,8 @@ import org.srt.chess.engine.GameResult;
 import org.srt.chess.engine.Move;
 import org.srt.chess.engine.Position;
 import org.srt.chess.engine.San;
+import org.srt.chess.game.clock.GameClock;
+import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.User;
 
 import java.time.Instant;

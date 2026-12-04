@@ -2,6 +2,7 @@ package org.srt.chess.game;
 
 import org.springframework.http.MediaType;
 import org.srt.chess.LoggedInClient;
+import org.srt.chess.game.clock.TimeControl;
 
 import java.util.HashMap;
 import java.util.Map;
