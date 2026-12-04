@@ -38,7 +38,6 @@ function ModalDialog({ label, onCancel, children }: ModalDialogProps) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onCancel()
       }}
-      style={{ padding: 0, border: 'none', borderRadius: 8 }}
     >
       {children}
     </dialog>

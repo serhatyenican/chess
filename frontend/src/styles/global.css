@@ -1,0 +1,145 @@
+/*
+ * The app's shared look (#268): named values (CSS variables) for colors, font, spacing and corner radius, the page
+ * layout and the base look of buttons. Components style themselves in a Component.module.css next to them and use
+ * these variables, so a color is changed here, in one place.
+ */
+
+:root {
+  /* The system font: native on every device, nothing to download. */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-bg: #f2f3f5;
+  --color-surface: #ffffff;
+  --color-text: #1d1f23;
+  --color-muted: #5f6670;
+  --color-border: #d4d8de;
+  --color-hover: #e6e9ed;
+  --color-accent: #2f7d4f;
+  --color-accent-hover: #276a43;
+  --color-on-accent: #ffffff;
+  --color-danger: #c0392b;
+  --color-danger-hover: #a53125;
+  --color-focus: #2f6fdb;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius: 8px;
+
+  /* Lets the browser draw its own parts (form fields, scroll bars) in the light or dark look. */
+  color-scheme: light dark;
+}
+
+/* Dark mode follows the device's setting: the same names, other values. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #121314;
+    --color-surface: #1e2023;
+    --color-text: #e6e7e9;
+    --color-muted: #9aa1aa;
+    --color-border: #3a3e44;
+    --color-hover: #2a2d31;
+    --color-accent: #3f9a64;
+    --color-accent-hover: #4aab72;
+    --color-danger: #d9534f;
+    --color-danger-hover: #e26662;
+    --color-focus: #6ea0f0;
+  }
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  line-height: 1.5;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+a {
+  color: var(--color-accent);
+}
+
+/* The page area below the top bar: centered, wide enough for the board and the move panel. */
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4);
+}
+
+input,
+select {
+  font: inherit;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* The base look of every button. Two variants as classes: "primary" for a page's main action, "danger" for one that
+   ends something. */
+button {
+  font: inherit;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+/* Only for the keyboard: a mouse click doesn't draw the ring. */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+button.danger {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-on-accent);
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--color-danger-hover);
+  border-color: var(--color-danger-hover);
+}
+
+/* The modal dialogs (confirmation, promotion): a card in the page's colors, also in dark mode. */
+dialog {
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}

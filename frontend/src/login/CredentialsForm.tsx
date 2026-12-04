@@ -78,7 +78,7 @@ function CredentialsForm({ action, submit, onLoggedIn, newPassword = false, hint
           </label>
         </p>
         {hint}
-        <button type="submit" disabled={sending}>
+        <button type="submit" className="primary" disabled={sending}>
           {action}
         </button>
         {error && <p role="alert">{error}</p>}

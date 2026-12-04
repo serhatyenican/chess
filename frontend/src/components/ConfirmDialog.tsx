@@ -1,3 +1,4 @@
+import styles from './ConfirmDialog.module.css'
 import ModalDialog from './ModalDialog'
 
 type ConfirmDialogProps = {
@@ -15,7 +16,7 @@ type ConfirmDialogProps = {
 }
 
 /**
- * Asks to confirm an action that can't be undone. Cancel has the focus, so pressing Enter by accident does nothing
+ * Asks to confirm an action that can't be undone, so its button has the danger look. Cancel has the focus, so pressing Enter by accident does nothing
  * harmful.
  */
 function ConfirmDialog({
@@ -28,16 +29,16 @@ function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <ModalDialog label={title} onCancel={onCancel}>
-      <div style={{ padding: 16 }}>
+      <div className={styles.content}>
         <p>
           <strong>{title}</strong>
         </p>
         <p>{message}</p>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <div className={styles.buttons}>
           <button type="button" onClick={onCancel} autoFocus>
             {cancelLabel}
           </button>
-          <button type="button" onClick={onConfirm}>
+          <button type="button" className="danger" onClick={onConfirm}>
             {confirmLabel}
           </button>
         </div>

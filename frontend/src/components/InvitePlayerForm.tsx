@@ -88,7 +88,7 @@ function InvitePlayerForm() {
           ))}
         </select>
       </label>{' '}
-      <button type="submit" disabled={starting}>
+      <button type="submit" className="primary" disabled={starting}>
         Invite a player
       </button>
       {recent.length > 0 && (
