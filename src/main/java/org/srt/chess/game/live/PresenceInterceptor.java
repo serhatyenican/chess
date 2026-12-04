@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.live;
 
 import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.Message;
@@ -9,6 +9,7 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ExecutorChannelInterceptor;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
+import org.srt.chess.game.GameService;
 import org.srt.chess.user.AuthenticatedUser;
 
 import java.util.Optional;

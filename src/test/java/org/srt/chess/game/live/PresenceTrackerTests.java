@@ -1,8 +1,8 @@
-package org.srt.chess.game;
+package org.srt.chess.game.live;
 
 import org.junit.jupiter.api.Test;
 import org.srt.chess.engine.Color;
-import org.srt.chess.game.PresenceTracker.Seat;
+import org.srt.chess.game.live.PresenceTracker.Seat;
 
 import java.util.UUID;
 

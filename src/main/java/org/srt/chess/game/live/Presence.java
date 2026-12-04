@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.live;
 
 /**
  * Which players of a friend game have it open right now, as pushed to {@code /topic/games/{id}/presence}

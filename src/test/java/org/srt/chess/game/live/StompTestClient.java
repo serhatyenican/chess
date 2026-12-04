@@ -1,4 +1,4 @@
-package org.srt.chess.game;
+package org.srt.chess.game.live;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.converter.StringMessageConverter;
@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * One STOMP connection to the app under test, like one browser tab, for tests of what the server pushes (ADR 0016).
  * Messages are read as raw text, so a test can also check that something is not in them at all.
  */
-final class StompTestClient implements AutoCloseable {
+public final class StompTestClient implements AutoCloseable {
 
     /**
      * The marker the server sends to a topic until a new subscription receives it; see {@link #subscribe}.
@@ -100,7 +100,7 @@ final class StompTestClient implements AutoCloseable {
      * @param cookieHeader the session and CSRF cookies of a logged-in user ({@code LoggedInClient.cookieHeader()}):
      *                     the handshake is an ordinary HTTP request and needs login (ADR 0019)
      */
-    static StompTestClient connect(int port, String cookieHeader, SimpMessagingTemplate messagingTemplate,
+    public static StompTestClient connect(int port, String cookieHeader, SimpMessagingTemplate messagingTemplate,
             JsonMapper jsonMapper) throws Exception {
         return new StompTestClient(port, handshakeHeaders(cookieHeader), new StompHeaders(), messagingTemplate,
                 jsonMapper);
@@ -144,7 +144,7 @@ final class StompTestClient implements AutoCloseable {
      * be missed. The simple broker sends no receipts, so the server sends a marker to the topic until it arrives.
      * Markers never reach the messages a test reads, also those meant for other subscribers of the same topic.
      */
-    Subscription subscribe(String destination) throws InterruptedException {
+    public Subscription subscribe(String destination) throws InterruptedException {
         BlockingQueue<String> received = new LinkedBlockingQueue<>();
         CountDownLatch active = new CountDownLatch(1);
         StompSession.Subscription subscription = session.subscribe(destination, new StompFrameHandler() {
@@ -226,7 +226,7 @@ final class StompTestClient implements AutoCloseable {
     /**
      * The messages of one subscription, in the order they arrived.
      */
-    static final class Subscription {
+    public static final class Subscription {
 
         private final StompSession.Subscription subscription;
 
@@ -250,7 +250,7 @@ final class StompTestClient implements AutoCloseable {
             return message;
         }
 
-        <T> T next(Class<T> type) throws InterruptedException {
+        public <T> T next(Class<T> type) throws InterruptedException {
             return jsonMapper.readValue(next(), type);
         }
 

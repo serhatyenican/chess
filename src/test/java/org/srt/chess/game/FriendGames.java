@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * user who may join it (ADR 0021).
  * Tests about the request itself ({@link StartFriendGameApiTests}, {@link TimedGameApiTests}) send their own.
  */
-final class FriendGames {
+public final class FriendGames {
 
     private FriendGames() {
     }
@@ -27,7 +27,7 @@ final class FriendGames {
      * @param opponent the user the game is meant for, the only one who may join it (ADR 0021)
      * @return the game as the creator sees it
      */
-    static GameResponse start(LoggedInClient creator, LoggedInClient opponent) {
+    public static GameResponse start(LoggedInClient creator, LoggedInClient opponent) {
         return start(creator, opponent, null);
     }
 
@@ -39,7 +39,7 @@ final class FriendGames {
      * @param opponent the user the game is meant for, who may join it later
      * @return the game as the creator sees it
      */
-    static GameResponse start(LoggedInClient creator, LoggedInClient opponent, TimeControl timeControl) {
+    public static GameResponse start(LoggedInClient creator, LoggedInClient opponent, TimeControl timeControl) {
         Map<String, Object> body = new HashMap<>();
         body.put("mode", GameMode.FRIEND);
         body.put("opponent", opponent.username());
@@ -63,7 +63,7 @@ final class FriendGames {
      *
      * @return the game as the opponent sees it after joining
      */
-    static GameResponse startAndJoin(LoggedInClient creator, LoggedInClient opponent) {
+    public static GameResponse startAndJoin(LoggedInClient creator, LoggedInClient opponent) {
         return startAndJoin(creator, opponent, null);
     }
 
@@ -73,7 +73,7 @@ final class FriendGames {
      *
      * @return the game as the opponent sees it after joining
      */
-    static GameResponse startAndJoin(LoggedInClient creator, LoggedInClient opponent, TimeControl timeControl) {
+    public static GameResponse startAndJoin(LoggedInClient creator, LoggedInClient opponent, TimeControl timeControl) {
         return join(opponent, start(creator, opponent, timeControl).id());
     }
 
@@ -82,7 +82,7 @@ final class FriendGames {
      *
      * @return the game as the joiner sees it
      */
-    static GameResponse join(LoggedInClient joiner, UUID id) {
+    public static GameResponse join(LoggedInClient joiner, UUID id) {
         GameResponse game = joiner.client().post().uri("/api/games/{id}/players", id)
                 .exchange()
                 .expectStatus().isCreated()
