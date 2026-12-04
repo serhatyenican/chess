@@ -4,10 +4,10 @@ import java.util.UUID;
 
 /**
  * Thrown when a draw offer can't be made, withdrawn, declined or accepted in the game's current state, for example
- * because there is no open offer or one is already open (ADR 0017). {@link GameExceptionHandler} turns it into a 409.
- * A game that has ended is a {@link GameOverException} instead.
+ * because there is no open offer or one is already open (ADR 0017). {@link org.srt.chess.game.api.GameExceptionHandler}
+ * turns it into a 409. A game that has ended is a {@link GameOverException} instead.
  */
-class DrawOfferException extends TitledException {
+public class DrawOfferException extends TitledException {
 
     private DrawOfferException(UUID id, String reason) {
         super("Draw offer", "Game " + id + " " + reason);
