@@ -37,7 +37,8 @@ flowchart LR
     APP["Spring Boot<br/>Java 25"] --> ENG["engine module<br/>pure Java rules"]
     APP --> DB[("PostgreSQL<br/>Flyway")]
   end
-  CI["GitHub Actions<br/>tests on every PR"] -->|app image via GHCR| APP
+  CI["GitHub Actions<br/>tests on every PR"] -->|pushes app image| GHCR[("GHCR")]
+  GHCR -->|"pulled at deploy<br/>(infra/deploy.sh)"| APP
 ```
 
 - **The browser** loads the React app and talks to Spring through the same CloudFront address: REST for every change
@@ -47,7 +48,8 @@ flowchart LR
 - **On AWS** each test session is created and removed with Terraform; the games outlive a session on a separate disk.
   Locally, Vite serves the React app and forwards `/api` to Spring.
 - **Tests:** JUnit for the engine, Testcontainers with a real PostgreSQL for Spring and the database, Vitest and React
-  Testing Library for the frontend. GitHub Actions runs them on every pull request and builds the app image.
+  Testing Library for the frontend. GitHub Actions runs them on every pull request and pushes the app image to GHCR.
+  Deploys run from a laptop with `infra/deploy.sh`, so GitHub holds no AWS credentials (ADR 0013).
 
 Every significant decision, with its reasons and the options weighed, is an ADR in [`docs/adr/`](docs/adr/).
 
