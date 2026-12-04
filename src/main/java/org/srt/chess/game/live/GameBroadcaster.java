@@ -13,7 +13,7 @@ import java.util.UUID;
  * <p>
  * A {@code @TransactionalEventListener} runs after the transaction that published the event has committed, so nobody
  * is told about a change that is then rolled back, and a rejected request sends nothing. This keeps
- * {@link GameService} free of messaging: it only publishes a {@link GameChanged}.
+ * {@link org.srt.chess.game.GameService} free of messaging: it only publishes a {@link GameChanged}.
  */
 @Component
 public class GameBroadcaster {
