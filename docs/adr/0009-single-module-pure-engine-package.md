@@ -1,6 +1,6 @@
 # 0009. Single Gradle module, engine package without Spring
 
-- Status: Accepted
+- Status: Superseded by [0022](0022-engine-as-separate-gradle-module.md)
 - Date: 2026-11-22
 
 ## Context

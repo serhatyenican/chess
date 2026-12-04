@@ -7,6 +7,10 @@ WORKDIR /workspace
 
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
+# The shared build logic and the engine module (ADR 0022), then the app's code.
+COPY buildSrc buildSrc
+COPY engine/build.gradle engine/
+COPY engine/src/main engine/src/main
 COPY src/main src/main
 
 # Tests are CI's job. This step runs again whenever the code changes. What saves the downloads (the Gradle

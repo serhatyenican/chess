@@ -76,6 +76,7 @@ Players have accounts, and they invite each other by username instead of sending
 ## Tech stack
 
 - Backend: Java 25, Spring Boot 4 (Spring MVC on virtual threads), Gradle, our own chess engine in pure Java
+  (its own Gradle module, `engine/`)
 - Database: PostgreSQL with Flyway, via Docker Compose for local development
 - API: REST, documented with OpenAPI and Swagger UI (springdoc); WebSockets with STOMP push game changes and presence
 - Security: Spring Security with username and password, sessions stored in Postgres by Spring Session JDBC

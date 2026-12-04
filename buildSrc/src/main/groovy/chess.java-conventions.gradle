@@ -1,0 +1,24 @@
+// Settings every Java project of this build shares (ADR 0022). Apply with `id 'chess.java-conventions'`.
+plugins {
+    id 'java'
+}
+
+group = 'org.srt'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Slow tests (@Tag("slow")) are left out of `test`; a project that has them registers a `slowTest` task.
+tasks.named('test') {
+    useJUnitPlatform {
+        excludeTags 'slow'
+    }
+}

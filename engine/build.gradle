@@ -1,0 +1,26 @@
+// The chess engine: pure Java, no Spring (ADR 0022). Spring isn't on this module's classpath, so a Spring import
+// doesn't compile.
+plugins {
+    id 'chess.java-conventions'
+    id 'java-library'
+}
+
+description = 'chess engine'
+
+// Spring Boot's dependency management doesn't apply here, so the versions are set here.
+dependencies {
+    testImplementation platform('org.junit:junit-bom:6.1.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.assertj:assertj-core:3.27.7'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.register('slowTest', Test) {
+    description = 'Runs the slow tests, such as the deep perft counts.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'slow'
+    }
+}
