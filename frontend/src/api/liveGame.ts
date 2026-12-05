@@ -11,7 +11,7 @@ import type { Game, Presence } from './game'
 
 /** What a connection to a game reports. */
 export interface LiveGameListener {
-  /** The game, pushed after each change: as anyone sees it, with `yourColor` always null and `youPlay` false. */
+  /** The game, pushed after each change: as anyone sees it, with `yourColor` always null. */
   onGame(game: Game): void
   /** Which players have the game open, pushed whenever that changes and right after subscribing. */
   onPresence(presence: Presence): void

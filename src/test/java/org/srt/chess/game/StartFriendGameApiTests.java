@@ -70,7 +70,6 @@ class StartFriendGameApiTests {
         assertThat(game.waitingForOpponent()).isTrue();
         assertThat(game.legalMoves()).as("no moves until both players have joined").isEmpty();
         assertThat(game.yourColor()).isEqualTo(Color.WHITE);
-        assertThat(game.youPlay()).isTrue();
         assertThat(game.whitePlayer()).isEqualTo(username);
         assertThat(game.blackPlayer()).as("free until someone joins").isNull();
     }
@@ -122,8 +121,7 @@ class StartFriendGameApiTests {
                 .jsonPath("$.mode").isEqualTo("FRIEND")
                 .jsonPath("$.waitingForOpponent").isEqualTo(true)
                 .jsonPath("$.legalMoves.length()").isEqualTo(0)
-                .jsonPath("$.yourColor").isEqualTo("WHITE")
-                .jsonPath("$.youPlay").isEqualTo(true);
+                .jsonPath("$.yourColor").isEqualTo("WHITE");
     }
 
     private GameResponse startFriendGame() {

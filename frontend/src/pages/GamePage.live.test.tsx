@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 /** After 1. e4, as pushed to everyone: a push never says who is looking. */
-const PUSHED_AFTER_E4: Game = { ...GAME_AFTER_E4, yourColor: null, youPlay: false }
+const PUSHED_AFTER_E4: Game = { ...GAME_AFTER_E4, yourColor: null }
 
 describe('the live connection', () => {
   it('watches the game the page shows, until the page goes away', async () => {

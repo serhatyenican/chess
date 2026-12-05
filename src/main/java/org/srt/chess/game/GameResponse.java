@@ -112,33 +112,29 @@ public record GameResponse(
 
         @Schema(requiredMode = REQUIRED, nullable = true, description = "The color the logged-in user plays in "
                 + "this friend game; null in a solo game, whose owner plays both sides, in the answer to the invited "
-                + "user's decline, and in every pushed update")
-        Color yourColor,
-
-        @Schema(requiredMode = REQUIRED, description = "Whether the logged-in user is a player of this game: its "
-                + "owner, or a player of a friend game. False in the answer to the invited user's decline, and in "
-                + "every pushed update, which is the same for everyone; keep the value from the last REST answer")
-        boolean youPlay) {
+                + "user's decline, and in every pushed update, which is the same for everyone; keep the value from the "
+                + "last REST answer")
+        Color yourColor) {
 
     /**
-     * Returns the game as nobody's own view: no color, not a player. Pushed updates use it, because every subscriber
+     * Returns the game as nobody's own view, without a color. Pushed updates use it, because every subscriber
      * gets the same message (ADR 0016); each browser reads its own view with {@code GET}.
      * <p>
      * Every answer takes the moment it describes: the running clock's time left is computed for it (ADR 0018).
      */
     static GameResponse of(Game game, Instant now) {
-        return of(game, now, null, false);
+        return of(game, now, null);
     }
 
     /**
-     * Returns the game for the logged-in user with this id: {@code yourColor} and {@code youPlay} say whether and
-     * which side they play (ADR 0020).
+     * Returns the game for the logged-in user with this id: {@code yourColor} says which side they play in a friend
+     * game (ADR 0020). Only players see a game (ADR 0023), so there is no need to say whether they play it (#295).
      */
     static GameResponse forCaller(Game game, UUID userId, Instant now) {
-        return of(game, now, game.colorOf(userId).orElse(null), game.isPlayer(userId));
+        return of(game, now, game.colorOf(userId).orElse(null));
     }
 
-    private static GameResponse of(Game game, Instant now, Color yourColor, boolean youPlay) {
+    private static GameResponse of(Game game, Instant now, Color yourColor) {
         Position position = Fen.parse(game.fen());
         List<String> legalMoves = game.status() == GameStatus.IN_PROGRESS && !game.waitingForOpponent()
                 ? position.legalMoves().stream().map(Move::toString).toList()
@@ -165,7 +161,6 @@ public record GameResponse(
                 game.lastMove().map(Move::toString).orElse(null),
                 game.playedMoves(),
                 legalMoves,
-                yourColor,
-                youPlay);
+                yourColor);
     }
 }

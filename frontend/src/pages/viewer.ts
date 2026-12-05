@@ -6,8 +6,8 @@ import { opponent } from '../chess/colors'
  * page can't mix them up, e.g. offer a draw in a solo game.
  *
  * Only a game's players may see it (ADR 0023): there are no watchers, and the invited user joins from the start page
- * before opening the game. It comes from the game alone: the server answers every request with `youPlay` and
- * `yourColor` for the logged-in user.
+ * before opening the game. It comes from the game alone: the server answers every request with `yourColor` for the
+ * logged-in user.
  */
 export type Viewer =
   /** The owner of a solo game, who moves both sides. */
@@ -17,8 +17,7 @@ export type Viewer =
 
 export function viewerOf(game: Game): Viewer {
   if (game.mode === 'SOLO') {
-    // The server shows a solo game only to its owner, so anything else is our own mistake.
-    if (!game.youPlay) throw new Error('A solo game seen by someone who does not own it')
+    // The server shows a solo game only to its owner.
     return { kind: 'solo' }
   }
   // The server shows a friend game only to its players, who each have a color.

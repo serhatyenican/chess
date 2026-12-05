@@ -20,12 +20,8 @@ describe('viewerOf', () => {
     expect(viewerOf(game)).toEqual(viewer)
   })
 
-  it("refuses someone else's solo game, which the server never shows them (ADR 0021)", () => {
-    expect(() => viewerOf({ ...NEW_GAME, youPlay: false })).toThrow()
-  })
-
   it('refuses a friend game the user does not play, which the server never shows them (ADR 0023)', () => {
-    expect(() => viewerOf({ ...FRIEND_GAME_WAITING, invitedUser: 'serhat', yourColor: null, youPlay: false })).toThrow()
+    expect(() => viewerOf({ ...FRIEND_GAME_WAITING, invitedUser: 'serhat', yourColor: null })).toThrow()
   })
 })
 
