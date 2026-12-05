@@ -101,7 +101,7 @@ describe('GamePage', () => {
 
   it("says a game isn't yours when the server refuses it, with the way back (ADR 0021)", async () => {
     vi.mocked(getGame).mockRejectedValue(
-      new ApiError(403, 'Not a player', `Only the players of game ${GAME_AFTER_E4.id} and its invited user may see it`),
+      new ApiError(403, 'Not a player', `Only the players of game ${GAME_AFTER_E4.id} may see it`),
     )
 
     renderAt(`/games/${GAME_AFTER_E4.id}`)

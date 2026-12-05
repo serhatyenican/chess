@@ -1,6 +1,6 @@
 # 0021. Start a friend game for one named opponent, without a friends list and without watchers
 
-- Status: Accepted
+- Status: Accepted; the invited user's view of a game removed by [0023](0023-only-players-see-a-game.md)
 - Date: 2026-12-02
 
 ## Context

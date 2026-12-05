@@ -6,7 +6,6 @@ import {
   acceptDraw,
   cancelDrawOffer,
   getGame,
-  joinGame,
   leaveGame,
   offerDraw,
   playMove,
@@ -58,7 +57,7 @@ type PageState =
 const NOT_FOUND_STATUSES: (number | null)[] = [400, 404]
 
 /**
- * The game is someone else's: only its players and its invited user may see it (ADR 0021). Loading a game sends nothing
+ * The game is someone else's: only its players may see it (ADR 0023). Loading a game sends nothing
  * but the id, so a 403 can't mean anything else.
  */
 const NOT_YOURS_STATUS = 403
@@ -143,7 +142,7 @@ function GameContent({ state }: { state: PageState }) {
       return (
         <>
           <h2>This game isn't yours</h2>
-          <p>Only its players and the invited user can open it.</p>
+          <p>Only its players can open it.</p>
         </>
       )
     case 'failed':
@@ -181,7 +180,6 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
 
   const { connection, presence } = useLiveGame({
     gameId: game.id,
-    yourColor: game.yourColor,
     onPush: (pushed) => showGame(pushed, 'push'),
     onCatchUp: (loaded) => showGame(loaded, 'rest'),
   })
@@ -223,12 +221,6 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
     return sendChange(() => undoMove(game.id, pliesPlayed(game.fen)))
   }
 
-  // Only the invited user can join (ADR 0021). A 409 here means the same user joined in another tab first: the message
-  // is shown and the reloaded game makes them a player.
-  function handleJoin() {
-    return sendChange(() => joinGame(game.id))
-  }
-
   const viewer = viewerOf(game)
   const bottom = boardSide(viewer)
   const top = opponent(bottom)
@@ -253,7 +245,7 @@ function LoadedGame({ initialGame }: { initialGame: Game }) {
     <>
       <div className={styles.layout}>
         <div className={styles.boardColumn}>
-          <GameStatus game={game} viewer={viewer} onJoin={handleJoin} sending={sending} />
+          <GameStatus game={game} viewer={viewer} />
           {connection === 'lost' && (
             <p role="status" className={`${styles.notice} ${styles.connection}`}>
               Connection lost, reconnecting…
@@ -376,33 +368,20 @@ function SideClock({ game, color }: { game: Game; color: Color }) {
   return <Clock color={color} timeLeftMs={times[color]} running={game.runningClock === color} />
 }
 
-type GameStatusProps = {
-  game: Game
-  viewer: Viewer
-  /** Joins the game: the invited user's "Join game" button. */
-  onJoin: () => void
-  /** Whether a change is on its way to the server, so the button waits. */
-  sending: boolean
-}
-
 /**
  * While the game goes on: whose turn it is, and whether that side is in check, or that a friend game still waits for
  * its invited user. A player reads it as their own or their opponent's turn. Once it has ended: the result, and the
  * button for the next game. The board is locked by then, since a finished game has no legal moves.
  * <p>
- * The banner holds the next step where there is one, on a wide and a narrow screen alike: "Join game" for the invited
- * user, "New game" or "Rematch" after the end.
+ * The banner holds the next step where there is one, on a wide and a narrow screen alike: "New game" or "Rematch"
+ * after the end.
  */
-function GameStatus({ game, viewer, onJoin, sending }: GameStatusProps) {
+function GameStatus({ game, viewer }: { game: Game; viewer: Viewer }) {
   if (game.status === 'IN_PROGRESS' && game.waitingForOpponent) {
+    // Only the creator sees a waiting game (ADR 0023): the invited user joins from the start page.
     return (
       <div className={styles.banner}>
-        <p>{waitingText(game, viewer)}</p>
-        {viewer.kind === 'invited' && (
-          <button type="button" className="primary" onClick={onJoin} disabled={sending}>
-            Join game
-          </button>
-        )}
+        <p>Waiting for {game.invitedUser} to join</p>
       </div>
     )
   }
@@ -430,21 +409,9 @@ function GameStatus({ game, viewer, onJoin, sending }: GameStatusProps) {
 }
 
 /**
- * Whom a friend game waits for: the invited user is told who invited them, the creator whom it waits for (ADR 0021).
- */
-function waitingText(game: Game, viewer: Viewer): string {
-  if (viewer.kind === 'invited') {
-    // A waiting game has exactly one player, its creator, in one of the two seats.
-    return `${game.whitePlayer ?? game.blackPlayer} invited you`
-  }
-  return `Waiting for ${game.invitedUser} to join`
-}
-
-/**
  * The button after a game has ended. The owner of a solo game starts another one. A player of a friend game invites
  * the same opponent again, with the same time control: "Rematch" after a game they played, "Invite again" when the
- * invite was declined or cancelled before anyone joined. The invited user who never joined gets none: the game wasn't
- * theirs to start, and the start page is a link away.
+ * invite was declined or cancelled before anyone joined.
  */
 function NextGameButton({ game, viewer }: { game: Game; viewer: Viewer }) {
   switch (viewer.kind) {
@@ -461,8 +428,6 @@ function NextGameButton({ game, viewer }: { game: Game; viewer: Viewer }) {
           {game.waitingForOpponent ? 'Invite again' : 'Rematch'}
         </StartGameButton>
       )
-    case 'invited':
-      return null
   }
 }
 
@@ -477,7 +442,6 @@ function turnText(game: Game, viewer: Viewer): string {
     case 'player':
       return viewer.color === game.sideToMove ? 'Your turn' : "Opponent's turn"
     case 'solo':
-    case 'invited':
       return `${colorName(game.sideToMove)} to move`
   }
 }

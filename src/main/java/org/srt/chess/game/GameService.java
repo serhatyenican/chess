@@ -155,11 +155,11 @@ public class GameService {
     }
 
     /**
-     * Returns the game with this id, saying whether and which side the logged-in user plays. Only its players and its
-     * invited user may see it (ADR 0021).
+     * Returns the game with this id, saying whether and which side the logged-in user plays. Only its players may see
+     * it (ADR 0023).
      *
      * @throws GameNotFoundException if there is none
-     * @throws NotAPlayerException   if the user is neither a player nor the invited user
+     * @throws NotAPlayerException   if the user is not a player of the game
      */
     @Transactional(readOnly = true)
     public GameResponse get(UUID userId, UUID id) {
@@ -182,12 +182,12 @@ public class GameService {
     }
 
     /**
-     * Returns whether this user may see the game with this id, and so subscribe to its live updates (ADR 0021): a
-     * player or its invited user. False for an unknown game.
+     * Returns whether this user may see the game with this id, and so subscribe to its live updates: only a player
+     * may (ADR 0023). False for an unknown game.
      */
     @Transactional(readOnly = true)
     public boolean canSee(UUID userId, UUID id) {
-        return gameRepository.findById(id).map(game -> game.isVisibleTo(userId)).orElse(false);
+        return gameRepository.findById(id).map(game -> game.isPlayer(userId)).orElse(false);
     }
 
     /**

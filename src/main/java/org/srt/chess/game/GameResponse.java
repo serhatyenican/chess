@@ -111,13 +111,13 @@ public record GameResponse(
         List<String> legalMoves,
 
         @Schema(requiredMode = REQUIRED, nullable = true, description = "The color the logged-in user plays in "
-                + "this friend game; null in a solo game, whose owner plays both sides, for the invited user before "
-                + "they join, and in every pushed update")
+                + "this friend game; null in a solo game, whose owner plays both sides, in the answer to the invited "
+                + "user's decline, and in every pushed update")
         Color yourColor,
 
         @Schema(requiredMode = REQUIRED, description = "Whether the logged-in user is a player of this game: its "
-                + "owner, or a player of a friend game. False for the invited user before they join, and in every "
-                + "pushed update, which is the same for everyone; keep the value from the last REST answer")
+                + "owner, or a player of a friend game. False in the answer to the invited user's decline, and in "
+                + "every pushed update, which is the same for everyone; keep the value from the last REST answer")
         boolean youPlay) {
 
     /**

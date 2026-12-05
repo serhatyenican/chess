@@ -11,8 +11,8 @@ export type UpdateSource = 'rest' | 'push'
  *   arrives twice with the same version, from the answer and from the push; the first one is kept.
  * - Who the page's user is (`yourColor`, `youPlay`) is not part of that rule. Only a REST answer knows it, since a push
  *   is the same for every subscriber and always says null and false. So a push never changes it, and a REST answer
- *   sets it, even when its game state is older. Without that, a joiner whose join was pushed before their own answer
- *   arrived would stay merely invited, and the first push would lock a solo game's board for its owner.
+ *   sets it, even when its game state is older. Without that, the first push would lock a solo game's board for its
+ *   owner.
  * - A REST answer that says the user doesn't play doesn't undo a known seat: nobody ever gives up a seat (ADR 0020),
  *   so such an answer can only be an older one, e.g. a catch-up started before the join.
  *

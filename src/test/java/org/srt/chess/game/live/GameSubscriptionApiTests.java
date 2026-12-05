@@ -25,8 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 /**
- * Who may subscribe to a game's live updates over STOMP (#239, ADR 0021): only its players and its invited user, the
- * same rule as {@code GET /api/games/{id}}. Everyone else, and every destination that isn't a game's topic, gets an
+ * Who may subscribe to a game's live updates over STOMP (#239, #293, ADR 0023): only its players, the same rule as
+ * {@code GET /api/games/{id}}. Everyone else, and every destination that isn't a game's topic, gets an
  * {@code ERROR} frame.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
@@ -78,20 +78,29 @@ class GameSubscriptionApiTests {
     }
 
     @Test
-    void letsTheInvitedUserSubscribeBeforeJoiningAndAfterDeclining() throws Exception {
-        connect(invited).subscribe(GameBroadcaster.topic(id));
-        changeStatus(invited, "DECLINED");
-
-        connect(invited).subscribe(GameBroadcaster.topic(id));
-        connect(invited).subscribe(GameBroadcaster.presenceTopic(id));
-    }
-
-    @Test
     void refusesAStrangerBothTopics() throws Exception {
-        String notAPlayer = "Only the players of game " + id + " and its invited user may see it";
+        String notAPlayer = "Only the players of game " + id + " may see it";
 
         assertThat(connect(stranger).subscribeRefused(GameBroadcaster.topic(id))).isEqualTo(notAPlayer);
         assertThat(connect(stranger).subscribeRefused(GameBroadcaster.presenceTopic(id))).isEqualTo(notAPlayer);
+    }
+
+    @Test
+    void refusesTheInvitedUserBeforeJoiningAndAfterDeclining() throws Exception {
+        String notAPlayer = "Only the players of game " + id + " may see it";
+
+        assertThat(connect(invited).subscribeRefused(GameBroadcaster.topic(id))).isEqualTo(notAPlayer);
+        changeStatus(invited, "DECLINED");
+        assertThat(connect(invited).subscribeRefused(GameBroadcaster.topic(id))).isEqualTo(notAPlayer);
+    }
+
+    @Test
+    void letsTheInvitedUserSubscribeOnceTheyJoin() throws Exception {
+        FriendGames.join(invited, id);
+
+        StompTestClient connection = connect(invited);
+        connection.subscribe(GameBroadcaster.topic(id));
+        connection.subscribe(GameBroadcaster.presenceTopic(id));
     }
 
     @Test
@@ -99,7 +108,7 @@ class GameSubscriptionApiTests {
         UUID unknown = UUID.randomUUID();
 
         assertThat(connect(creator).subscribeRefused(GameBroadcaster.topic(unknown)))
-                .isEqualTo("Only the players of game " + unknown + " and its invited user may see it");
+                .isEqualTo("Only the players of game " + unknown + " may see it");
     }
 
     @Test

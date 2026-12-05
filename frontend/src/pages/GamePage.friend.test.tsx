@@ -1,15 +1,14 @@
 import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../api/ApiError'
 import type { Game } from '../api/game'
-import { getGame, joinGame, playMove, startGame } from '../api/games'
+import { playMove, startGame } from '../api/games'
 import { SELECTED_STYLE } from '../components/boardStyles'
 import { hasMark, square, topLeftSquare } from '../test/board'
 import { FRIEND_GAME_WAITING, GAME_AFTER_E4, GAME_LEFT } from '../test/games'
 import { liveGame } from '../test/liveGame'
 import { openGame } from '../test/openGame'
 
-// What the game page offers each viewer of a friend game (ADR 0020, ADR 0021): its players and its invited user.
+// What the game page offers the players of a friend game (ADR 0020, ADR 0023), the only ones who see it.
 // Solo games are covered by the other GamePage tests, which stay as they were.
 // The turn is matched as text, not by role: dnd-kit, which react-chessboard drags with, has hidden texts of its own.
 
@@ -47,61 +46,6 @@ describe('the creator while the game waits for the friend', () => {
     liveGame.push({ ...FULL, yourColor: null })
 
     expect(await screen.findByText('Your turn')).toBeInTheDocument()
-  })
-})
-
-describe('the invited user (ADR 0021)', () => {
-  // TEST_USER (serhat) is the invited user here; anna started the game and plays White.
-  const INVITED: Game = {
-    ...FRIEND_GAME_WAITING,
-    whitePlayer: 'anna',
-    invitedUser: 'serhat',
-    yourColor: null,
-    youPlay: false,
-  }
-  const JOINED: Game = { ...FULL, whitePlayer: 'anna', blackPlayer: 'serhat', invitedUser: 'serhat' }
-
-  it('sees who invited them, joins, and then plays the other color from their side of the board', async () => {
-    const { user } = await openGame(INVITED)
-    expect(screen.getByText('anna invited you')).toBeInTheDocument()
-    vi.mocked(joinGame).mockResolvedValue({ ...JOINED, yourColor: 'BLACK' })
-
-    await user.click(screen.getByRole('button', { name: 'Join game' }))
-
-    expect(joinGame).toHaveBeenCalledExactlyOnceWith(INVITED.id)
-    expect(await screen.findByText('You play Black.')).toBeInTheDocument()
-    expect(screen.getByText("Opponent's turn")).toBeInTheDocument()
-    expect(topLeftSquare()).toBe('h1')
-    expect(screen.queryByRole('button', { name: 'Join game' })).not.toBeInTheDocument()
-  })
-
-  it('sees the message and then plays if they already joined in another tab', async () => {
-    const { user } = await openGame(INVITED)
-    vi.mocked(joinGame).mockRejectedValue(
-      new ApiError(409, 'Cannot join', `Game ${INVITED.id} already has two players`),
-    )
-    vi.mocked(getGame).mockResolvedValue({ ...JOINED, yourColor: 'BLACK' })
-
-    await user.click(screen.getByRole('button', { name: 'Join game' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('already has two players')
-    expect(await screen.findByText('You play Black.')).toBeInTheDocument()
-  })
-
-  it('cannot move or leave before joining', async () => {
-    const { user } = await openGame(INVITED)
-
-    await user.click(square('e2'))
-
-    expect(hasMark('e2', SELECTED_STYLE)).toBe(false)
-    expect(screen.queryByRole('button', { name: 'Leave game' })).not.toBeInTheDocument()
-  })
-
-  it('still sees the game after declining, with its result and no buttons', async () => {
-    await openGame({ ...INVITED, status: 'DECLINED' })
-
-    expect(screen.getByText('The invitation was declined.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Join game|New game|Rematch|Invite again/ })).not.toBeInTheDocument()
   })
 })
 

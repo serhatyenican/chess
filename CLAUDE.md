@@ -54,27 +54,26 @@ See `docs/adr/` for the reasoning behind each choice.
 - Players are accounts (ADR 0020, from v4 · M2; replaces the player tokens of ADR 0015): a `players` row is
   (game, color, user). A solo game has one player, its owner, with no color, who moves both sides; a friend game has
   one per color, and one user can't take both seats (joining your own game answers 409). Who may change a game is
-  decided by the logged-in user; a logged-in user who may not gets 403 ("Not a player", "Not your turn"). Only the
-  players and the invited user may read a game or subscribe to it (ADR 0021; 403 "Not a player", or a STOMP
-  `ERROR` frame). `GameResponse` has `yourColor` (null in a solo game and for the invited user before
-  they join), `youPlay` and the usernames `whitePlayer`/`blackPlayer`. Presence is tracked by the user of the STOMP
-  connection. The migration to accounts deleted all games stored before v4.
+  decided by the logged-in user; a logged-in user who may not gets 403 ("Not a player", "Not your turn"). Only a
+  game's players may read it or subscribe to it (ADR 0023; 403 "Not a player", or a STOMP `ERROR` frame).
+  `GameResponse` has `yourColor` (null in a solo game), `youPlay` and the usernames `whitePlayer`/`blackPlayer`.
+  Presence is tracked by the user of the STOMP connection. The migration to accounts deleted all games stored before v4.
 - Game invites (ADR 0021, v4 · M4): no friends list. Every friend game is started for one opponent,
   `opponent` (a username, any letter case; required for a friend game, 400 without it) in `POST /api/games`, stored
   as `games.invited_user_id` and shown as `GameResponse.invitedUser`; only that user may join (403 "Not invited");
   an unknown user or yourself is 422. The invited user finds the waiting game in `GET /api/invites` and joins it, or
   declines with `PATCH` status `DECLINED`; the creator cancels by leaving (`LEFT`). `GET /api/opponents` lists recent
   opponents, read from `players`. No push, no notifications, no expiry; anyone may invite anyone. No watchers (#238
-  REST, #239 STOMP, #240 browser): a game is visible only to its players and its invited user (whatever its status);
-  everyone else gets 403. "Friend game" and `mode: FRIEND` stay in code and API and mean "a game against another
-  person"; the start page says "Invite a player".
+  REST, #239 STOMP, #240 browser): a game is visible only to its players, whatever its status, and not to its invited
+  user before they join (ADR 0023, #293); everyone else gets 403. "Friend game" and `mode: FRIEND` stay in code and
+  API and mean "a game against another person"; the start page says "Invite a player".
 - The server is the authority on chess rules and validates every move.
 - REST endpoints handle the game lifecycle and moves; from v2, WebSockets push moves to the opponent.
 - Live updates (ADR 0016): STOMP at `/api/ws` with the simple broker. After each change commits, the whole game goes to
   `/topic/games/{id}` (as nobody's own view: `yourColor` null, `youPlay` false); browsers order updates by the game's
   `version` and catch up with `GET` after every (re)connect. Moves stay on REST. Presence goes to
-  `/topic/games/{id}/presence` and counts only players. `SubscriptionGuard` lets only a game's players and its invited
-  user subscribe to these two topics, and refuses every other destination with an `ERROR` frame.
+  `/topic/games/{id}/presence` and counts only players. `SubscriptionGuard` lets only a game's players subscribe to
+  these two topics, and refuses every other destination with an `ERROR` frame.
 - Game clocks (ADR 0018, from v3): only friend games can be timed, from a fixed list (no limit, 3+2, 5+0, 10+0, 10+5,
   30+0). The clock state lives on the `games` row (time left at the start of the turn, `turn_started_at`,
   `clock_deadline`), so clock changes raise `version` and are pushed like any change. The server's clock is the truth
