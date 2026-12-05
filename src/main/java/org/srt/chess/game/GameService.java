@@ -147,9 +147,9 @@ public class GameService {
      *                                 player
      * @throws GameOverException       if the game has ended
      */
-    public GameResponse join(UUID userId, UUID id) {
+    public GameResponse join(UUID userId, UUID gameId) {
         Instant now = now();
-        Game game = find(id);
+        Game game = find(gameId);
         game.join(user(userId));
         return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
@@ -162,8 +162,8 @@ public class GameService {
      * @throws NotAPlayerException   if the user is not a player of the game
      */
     @Transactional(readOnly = true)
-    public GameResponse get(UUID userId, UUID id) {
-        Game game = find(id);
+    public GameResponse get(UUID userId, UUID gameId) {
+        Game game = find(gameId);
         game.requireVisibleTo(userId);
         return GameResponse.forCaller(game, userId, now());
     }
@@ -186,8 +186,8 @@ public class GameService {
      * may (ADR 0023). False for an unknown game.
      */
     @Transactional(readOnly = true)
-    public boolean canSee(UUID userId, UUID id) {
-        return gameRepository.findById(id).map(game -> game.isPlayer(userId)).orElse(false);
+    public boolean canSee(UUID userId, UUID gameId) {
+        return gameRepository.findById(gameId).map(game -> game.isPlayer(userId)).orElse(false);
     }
 
     /**
@@ -195,8 +195,8 @@ public class GameService {
      * game, and a user who isn't one of the game's players.
      */
     @Transactional(readOnly = true)
-    public Optional<Color> colorOf(UUID userId, UUID id) {
-        return gameRepository.findById(id).flatMap(game -> game.colorOf(userId));
+    public Optional<Color> colorOf(UUID userId, UUID gameId) {
+        return gameRepository.findById(gameId).flatMap(game -> game.colorOf(userId));
     }
 
     /**
@@ -213,9 +213,9 @@ public class GameService {
      * @throws NotYourTurnException        if it is the other player's turn
      * @throws IllegalMoveException        if the move is not legal in the game's position
      */
-    public GameResponse play(UUID userId, UUID id, String text) {
+    public GameResponse play(UUID userId, UUID gameId, String text) {
         Instant now = now();
-        Game game = findInTime(id, now);
+        Game game = findInTime(gameId, now);
         game.play(readMove(text), userId, now);
         return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
@@ -240,7 +240,7 @@ public class GameService {
      * @throws WaitingForOpponentException     if a player resigns a friend game that still waits for its second player
      * @throws DrawOfferException              if a player agrees to a draw without an open offer from the opponent
      */
-    public GameResponse changeStatus(UUID userId, UUID id, GameStatus requested) {
+    public GameResponse changeStatus(UUID userId, UUID gameId, GameStatus requested) {
         Instant now = now();
         Consumer<Game> change = switch (requested) {
             case LEFT -> game -> game.leave(userId);
@@ -249,7 +249,7 @@ public class GameService {
             case DECLINED -> game -> game.decline(userId);
             case IN_PROGRESS, CHECKMATE, STALEMATE, TIMEOUT -> throw new StatusChangeNotAllowedException(requested);
         };
-        Game game = findInTime(id, now);
+        Game game = findInTime(gameId, now);
         change.accept(game);
         return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
@@ -264,9 +264,9 @@ public class GameService {
      *                                     ends it on time
      * @throws WaitingForOpponentException if it still waits for its second player
      */
-    public GameResponse offerDraw(UUID userId, UUID id) {
+    public GameResponse offerDraw(UUID userId, UUID gameId) {
         Instant now = now();
-        Game game = findInTime(id, now);
+        Game game = findInTime(gameId, now);
         game.offerDraw(userId);
         return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
@@ -281,9 +281,9 @@ public class GameService {
      * @throws GameOverException     if the game has already ended, or the running clock has reached zero, which ends
      *                               it on time
      */
-    public GameResponse cancelDrawOffer(UUID userId, UUID id) {
+    public GameResponse cancelDrawOffer(UUID userId, UUID gameId) {
         Instant now = now();
-        Game game = findInTime(id, now);
+        Game game = findInTime(gameId, now);
         game.cancelDrawOffer(userId);
         return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
@@ -298,9 +298,9 @@ public class GameService {
      * @throws NotAPlayerException     if the user is not the game's owner
      * @throws MoveNotFoundException   if the game has no move with this number
      */
-    public GameResponse undo(UUID userId, UUID id, int ply) {
+    public GameResponse undo(UUID userId, UUID gameId, int ply) {
         Instant now = now();
-        Game game = find(id);
+        Game game = find(gameId);
         game.undo(ply, userId);
         return GameResponse.forCaller(saveChanged(game, now), userId, now);
     }
@@ -332,8 +332,8 @@ public class GameService {
         return GameClock.now(clock);
     }
 
-    private Game find(UUID id) {
-        return gameRepository.findById(id).orElseThrow(() -> new GameNotFoundException(id));
+    private Game find(UUID gameId) {
+        return gameRepository.findById(gameId).orElseThrow(() -> new GameNotFoundException(gameId));
     }
 
     /**
@@ -349,11 +349,11 @@ public class GameService {
      * The time is checked before who the caller is, so even someone who isn't a player learns that the time has run
      * out, as the job would tell everyone within a second anyway.
      */
-    private Game findInTime(UUID id, Instant now) {
-        Game game = find(id);
+    private Game findInTime(UUID gameId, Instant now) {
+        Game game = find(gameId);
         if (game.isOutOfTime(now)) {
-            gameTimeouts.endOnTime(id, now);
-            throw new GameOverException(id, GameStatus.TIMEOUT);
+            gameTimeouts.endOnTime(gameId, now);
+            throw new GameOverException(gameId, GameStatus.TIMEOUT);
         }
         return game;
     }
