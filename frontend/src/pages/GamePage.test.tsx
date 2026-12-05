@@ -99,7 +99,7 @@ describe('GamePage', () => {
     expect(consoleError).toHaveBeenCalledWith(bug)
   })
 
-  it("says a game isn't yours when the server refuses it, with the way back (ADR 0021)", async () => {
+  it("says a game isn't yours when the server refuses it, with the way back (ADR 0023)", async () => {
     vi.mocked(getGame).mockRejectedValue(
       new ApiError(403, 'Not a player', `Only the players of game ${GAME_AFTER_E4.id} may see it`),
     )
@@ -108,6 +108,8 @@ describe('GamePage', () => {
 
     expect(await screen.findByRole('heading', { name: "This game isn't yours" })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to the start page' })).toHaveAttribute('href', '/')
+    // An invited user who opens the link before joining is shown where to join.
+    expect(screen.getByRole('link', { name: 'start page' })).toHaveAttribute('href', '/')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

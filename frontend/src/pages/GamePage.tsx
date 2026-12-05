@@ -142,7 +142,9 @@ function GameContent({ state }: { state: PageState }) {
       return (
         <>
           <h2>This game isn't yours</h2>
-          <p>Only its players can open it.</p>
+          <p>
+            Only its players can open it. If you were invited, join it from the <Link to="/">start page</Link>.
+          </p>
         </>
       )
     case 'failed':
