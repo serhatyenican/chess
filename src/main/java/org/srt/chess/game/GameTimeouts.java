@@ -38,8 +38,8 @@ class GameTimeouts {
      * @throws GameNotFoundException if there is no such game
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    boolean endOnTime(UUID id, Instant now) {
-        Game game = gameRepository.findById(id).orElseThrow(() -> new GameNotFoundException(id));
+    boolean endOnTime(UUID gameId, Instant now) {
+        Game game = gameRepository.findById(gameId).orElseThrow(() -> new GameNotFoundException(gameId));
         if (!game.endOnTime(now)) {
             return false;
         }
