@@ -78,9 +78,9 @@ class GameController {
             headers = @Header(name = "Location", description = "The game's URL",
                     schema = @Schema(type = "string", format = "uri")),
             content = @Content(schema = @Schema(implementation = GameResponse.class)))
-    @ApiResponse(responseCode = "400", description = "A missing body or mode, an unknown mode, another field in the body, a time control "
-            + "that isn't one of the allowed ones or lacks a field, a friend game without an opponent, an opponent "
-            + "that can't be a username, or a time control or an opponent on a solo game",
+    @ApiResponse(responseCode = "400", description = "A missing body or mode, an unknown mode, another field in the "
+            + "body, a time control that isn't one of the allowed ones or lacks a field, a friend game without an "
+            + "opponent, an opponent that can't be a username, or a time control or an opponent on a solo game",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "422", description = "No user has the opponent's username, or it is the caller's own",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
