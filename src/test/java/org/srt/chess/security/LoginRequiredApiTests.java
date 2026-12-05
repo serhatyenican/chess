@@ -11,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import java.util.Map;
 import java.util.UUID;
 
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
@@ -53,6 +54,8 @@ class LoginRequiredApiTests {
     @Test
     void letsALoggedInUserStartAGame() {
         LoggedInClient.sharedFor(anonymousClient).client().post().uri("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("mode", "SOLO"))
                 .exchange()
                 .expectStatus().isCreated();
     }

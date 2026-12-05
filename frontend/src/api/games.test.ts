@@ -50,11 +50,16 @@ function sentRequest() {
 }
 
 describe('the game endpoints', () => {
-  it('startGame posts to the games collection', async () => {
+  it('startGame posts the mode to the games collection', async () => {
     respondWith(201, GAME)
 
-    await expect(startGame()).resolves.toEqual(GAME)
-    expect(sentRequest()).toMatchObject({ url: '/api/games', method: 'POST', body: undefined })
+    await expect(startGame({ mode: 'SOLO' })).resolves.toEqual(GAME)
+    expect(sentRequest()).toEqual({
+      url: '/api/games',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"mode":"SOLO"}',
+    })
   })
 
   it('getGame loads the game by its id', async () => {
@@ -275,7 +280,7 @@ describe('errors', () => {
     const cause = new TypeError('Failed to fetch')
     fetchMock.mockRejectedValue(cause)
 
-    await expect(startGame()).rejects.toMatchObject({ status: null, title: 'Network error', cause })
+    await expect(startGame({ mode: 'SOLO' })).rejects.toMatchObject({ status: null, title: 'Network error', cause })
   })
 
   it('a successful answer that is not JSON becomes an ApiError', async () => {

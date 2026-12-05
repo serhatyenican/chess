@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.net.URI;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,8 @@ import static org.springframework.boot.test.context.SpringBootTest.WebEnvironmen
 @AutoConfigureRestTestClient
 @Import(TestcontainersConfiguration.class)
 class GameApiTests {
+
+    private static final Map<String, GameMode> SOLO = Map.of("mode", GameMode.SOLO);
 
     @Autowired
     RestTestClient anonymousClient;
@@ -47,6 +50,8 @@ class GameApiTests {
     @Test
     void startsAGameInTheStartingPosition() {
         EntityExchangeResult<GameResponse> result = client.post().uri("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(SOLO)
                 .exchange()
                 .expectStatus().isCreated()
                 .expectHeader().contentType(MediaType.APPLICATION_JSON)
@@ -73,26 +78,18 @@ class GameApiTests {
         assertThat(game.blackPlayer()).isEqualTo(username);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"{}", "{\"mode\": null}", "{\"mode\": \"SOLO\"}"})
-    void startsASoloGameWithoutAMode(String body) {
-        GameResponse game = client.post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
+    @Test
+    void refusesAStartWithoutABody() {
+        client.post().uri("/api/games")
                 .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
-
-        assertThat(game).isNotNull();
-        assertThat(game.mode()).isEqualTo(GameMode.SOLO);
-        assertThat(game.youPlay()).isTrue();
+                .expectStatus().isBadRequest()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"mode\": \"BOT\"}", "{\"color\": \"WHITE\"}"})
-    void rejectsAnUnknownModeOrField(String body) {
+    @ValueSource(strings = {"{}", "{\"mode\": null}", "{\"mode\": \"BOT\"}",
+            "{\"mode\": \"SOLO\", \"color\": \"WHITE\"}"})
+    void rejectsAMissingOrUnknownModeOrAnUnknownField(String body) {
         client.post().uri("/api/games")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
@@ -108,6 +105,8 @@ class GameApiTests {
         // from the browser; an HTTP client in a test can't set it.)
         EntityExchangeResult<GameResponse> result = client.post().uri("/api/games")
                 .header("Forwarded", "proto=https")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(SOLO)
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(GameResponse.class)
@@ -123,6 +122,8 @@ class GameApiTests {
     void writesEveryFieldOfTheGame() {
         // The JSON shape is the contract with the frontend, so the field names and a null winner are checked too.
         client.post().uri("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(SOLO)
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
@@ -148,6 +149,8 @@ class GameApiTests {
     @Test
     void opensAStartedGameByItsLink() {
         EntityExchangeResult<GameResponse> started = client.post().uri("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(SOLO)
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(GameResponse.class)

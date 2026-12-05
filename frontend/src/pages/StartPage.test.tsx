@@ -36,7 +36,7 @@ describe('StartPage', () => {
     await user.click(screen.getByRole('button', { name: 'Play solo' }))
 
     // No mode, so no request body: the server starts a solo game, as in v1.
-    expect(startGame).toHaveBeenCalledExactlyOnceWith({})
+    expect(startGame).toHaveBeenCalledExactlyOnceWith({ mode: 'SOLO' })
     await expectGamePageOf(GAME.id)
   })
 
@@ -143,7 +143,7 @@ describe('StartPage', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Time control' }), '3 + 2')
     await user.click(screen.getByRole('button', { name: 'Play solo' }))
 
-    expect(startGame).toHaveBeenCalledExactlyOnceWith({})
+    expect(startGame).toHaveBeenCalledExactlyOnceWith({ mode: 'SOLO' })
     await expectGamePageOf(GAME.id)
   })
 

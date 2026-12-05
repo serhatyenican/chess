@@ -89,13 +89,13 @@ class TimedGameApiTests {
             "{\"mode\": \"FRIEND\"}",
             "{\"mode\": \"FRIEND\", \"timeControl\": null}",
             "{\"mode\": \"SOLO\"}",
-            "''",
     })
     void showsNoClocksWithoutATimeLimit(String body) {
-        var request = client.post().uri("/api/games").contentType(MediaType.APPLICATION_JSON);
-        var spec = body.isEmpty() ? request.exchange() : request.body(withOpponent(body)).exchange();
-
-        spec.expectStatus().isCreated()
+        client.post().uri("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(withOpponent(body))
+                .exchange()
+                .expectStatus().isCreated()
                 .expectBody()
                 .jsonPath("$.timeControl").isEmpty()
                 .jsonPath("$.whiteTimeLeftMs").isEmpty()
@@ -123,14 +123,6 @@ class TimedGameApiTests {
                 {"mode": "SOLO", "timeControl": {"minutes": 3, "incrementSeconds": 2}}""")
                 .jsonPath("$.title").isEqualTo("Invalid time control")
                 .jsonPath("$.detail").isEqualTo("Only friend games can have a time control, not solo games");
-    }
-
-    @Test
-    void rejectsATimeControlWithoutAMode() {
-        // Without a mode the game is solo, as in v1.
-        rejects("""
-                {"timeControl": {"minutes": 3, "incrementSeconds": 2}}""")
-                .jsonPath("$.title").isEqualTo("Invalid time control");
     }
 
     @ParameterizedTest

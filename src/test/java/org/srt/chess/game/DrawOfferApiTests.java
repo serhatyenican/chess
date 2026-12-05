@@ -225,13 +225,7 @@ class DrawOfferApiTests {
 
     @Test
     void rejectsAnOfferInASoloGame() {
-        UUID solo = client.post().uri("/api/games")
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody()
-                .id();
+        UUID solo = SoloGames.start(client).id();
 
         expectDrawOfferConflict(client.post().uri("/api/games/{id}/draw-offer", solo).exchange(),
                 "Game " + solo + " is a solo game, which has no draw offers");

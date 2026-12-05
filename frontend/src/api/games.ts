@@ -19,10 +19,10 @@ import { type Init, jsonBody, send } from './http'
 // server knows who is asking from the login, so `yourColor` and `youPlay` in each answer are about the logged-in user
 // (ADR 0020).
 
-/** What to start: everything left out means a solo game. */
+/** What to start: the mode always, the rest only for a friend game. */
 export type StartGameOptions = {
-  /** The kind of game; without one, the server starts a solo game. */
-  mode?: GameMode
+  /** The kind of game, also for a solo game: the server requires it (#291). */
+  mode: GameMode
   /** The time control of a friend game (ADR 0018); without one, the game has no time limit. */
   timeControl?: TimeControl
   /** The username of the only user who may join a friend game (ADR 0021). */
@@ -30,15 +30,11 @@ export type StartGameOptions = {
 }
 
 /**
- * Starts a new game: `POST /api/games`. Without a mode it sends no body, which the server takes as a solo game.
- * A friend game may have a time control (ADR 0018) and an opponent, the only user who may join it (ADR 0021). The
- * logged-in user becomes the game's first player: the owner of a solo game, or a player of a friend game with a random
- * color.
+ * Starts a new game: `POST /api/games`. A friend game may have a time control (ADR 0018) and an opponent, the only
+ * user who may join it (ADR 0021). The logged-in user becomes the game's first player: the owner of a solo game, or a
+ * player of a friend game with a random color.
  */
-export function startGame({ mode, timeControl, opponent }: StartGameOptions = {}): Promise<Game> {
-  if (mode === undefined) {
-    return request('/api/games', { method: 'POST' })
-  }
+export function startGame({ mode, timeControl, opponent }: StartGameOptions): Promise<Game> {
   // JSON.stringify leaves out fields that are undefined, so only the ones given are sent.
   return request('/api/games', jsonBody('POST', { mode, timeControl, opponent } satisfies StartGameRequest))
 }

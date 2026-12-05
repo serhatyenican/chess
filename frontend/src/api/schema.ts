@@ -67,7 +67,7 @@ export interface paths {
         put?: never;
         /**
          * Start a game
-         * @description Without a body, starts a solo game. With `{"mode": "FRIEND", "opponent": "anna"}`, starts a game that only that user may join: the caller becomes the first player and gets `yourColor`. A friend game may have a `timeControl`; without one it has no time limit.
+         * @description With `{"mode": "SOLO"}`, starts a solo game. With `{"mode": "FRIEND", "opponent": "anna"}`, starts a game that only that user may join: the caller becomes the first player and gets `yourColor`. A friend game may have a `timeControl`; without one it has no time limit.
          */
         post: operations["start"];
         delete?: never;
@@ -274,10 +274,9 @@ export interface components {
         StartGameRequest: {
             /**
              * @description SOLO: one person moves both sides. FRIEND: two players, and the answer makes the caller the first of them
-             * @default SOLO
-             * @enum {string|null}
+             * @enum {string}
              */
-            mode: "SOLO" | "FRIEND" | null;
+            mode: "SOLO" | "FRIEND";
             /** @description Only for FRIEND games: the time control, one of 3+2, 5+0, 10+0, 10+5 and 30+0. Null or missing for no time limit */
             timeControl?: components["schemas"]["TimeControl"] | null;
             /** @description Only for FRIEND games, and required there: the username of the only user who may join, in any letter case */
@@ -696,7 +695,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["StartGameRequest"];
             };
@@ -713,7 +712,7 @@ export interface operations {
                     "application/json": components["schemas"]["GameResponse"];
                 };
             };
-            /** @description An unknown mode, another field in the body, a time control that isn't one of the allowed ones or lacks a field, a friend game without an opponent, an opponent that can't be a username, or a time control or an opponent on a solo game */
+            /** @description A missing body or mode, an unknown mode, another field in the body, a time control that isn't one of the allowed ones or lacks a field, a friend game without an opponent, an opponent that can't be a username, or a time control or an opponent on a solo game */
             400: {
                 headers: {
                     [name: string]: unknown;

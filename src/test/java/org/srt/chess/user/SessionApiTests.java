@@ -187,6 +187,8 @@ class SessionApiTests {
                 .cookie(SESSION_COOKIE, session)
                 .cookie("XSRF-TOKEN", newToken)
                 .header("X-XSRF-TOKEN", newToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("mode", "SOLO"))
                 .exchange()
                 .expectStatus().isCreated();
     }
