@@ -184,14 +184,7 @@ class UndoMoveApiTests {
     }
 
     private UUID startSoloGame() {
-        GameResponse game = client.post().uri("/api/games")
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
-        assertThat(game).isNotNull();
-        return game.id();
+        return SoloGames.start(client).id();
     }
 
     private GameResponse play(UUID id, String move) {

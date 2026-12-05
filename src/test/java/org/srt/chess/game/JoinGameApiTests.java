@@ -149,7 +149,7 @@ class JoinGameApiTests {
 
     @Test
     void rejectsJoiningASoloGame() {
-        UUID id = start("{}").id();
+        UUID id = SoloGames.start(client).id();
 
         expectConflict(id, "Cannot join", "Game " + id + " is a solo game");
     }
@@ -202,19 +202,6 @@ class JoinGameApiTests {
 
     private GameResponse startFriendGame() {
         return FriendGames.start(creator, joiner);
-    }
-
-    private GameResponse start(String body) {
-        GameResponse game = client.post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
-        assertThat(game).isNotNull();
-        return game;
     }
 
     private RestTestClient.ResponseSpec join(UUID id) {

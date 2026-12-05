@@ -165,14 +165,15 @@ class OpenApiDocsTests {
     }
 
     @Test
-    void makesTheBodyForStartingAGameOptional() {
+    void makesTheBodyAndModeForStartingAGameRequired() {
         client.get().uri("/v3/api-docs")
                 .exchange()
                 .expectBody()
-                // A request body without "required" is optional in OpenAPI, so the generated type makes it optional.
-                .jsonPath("$.paths['/api/games'].post.requestBody").exists()
-                .jsonPath("$.paths['/api/games'].post.requestBody.required").doesNotExist()
-                .jsonPath("$.components.schemas.StartGameRequest.required").doesNotExist();
+                // Every start names its mode (#291), also a solo game.
+                .jsonPath("$.paths['/api/games'].post.requestBody.required").isEqualTo(true)
+                .jsonPath("$.components.schemas.StartGameRequest.required").value((List<String> required) ->
+                        assertThat(required).containsExactly("mode"))
+                .jsonPath("$.components.schemas.StartGameRequest.properties.mode.nullable").doesNotExist();
     }
 
     @Test

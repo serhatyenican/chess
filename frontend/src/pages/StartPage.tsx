@@ -17,7 +17,7 @@ function StartPage() {
         <section className="card" aria-labelledby="play-solo">
           <h2 id="play-solo">Play solo</h2>
           <p className={styles.lead}>You move both sides.</p>
-          <StartGameButton>Play solo</StartGameButton>
+          <StartGameButton mode="SOLO">Play solo</StartGameButton>
         </section>
         <section className="card" aria-labelledby="invite-a-player">
           <h2 id="invite-a-player">Invite a player</h2>

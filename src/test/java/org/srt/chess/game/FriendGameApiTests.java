@@ -191,13 +191,7 @@ class FriendGameApiTests {
 
     @Test
     void letsOnlyTheOwnerMoveInASoloGame() {
-        UUID solo = white.post().uri("/api/games")
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody()
-                .id();
+        UUID solo = SoloGames.start(white).id();
 
         expectNotAPlayer(stranger.post().uri("/api/games/{id}/moves", solo)
                 .contentType(MediaType.APPLICATION_JSON)

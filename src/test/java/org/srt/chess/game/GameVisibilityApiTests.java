@@ -43,13 +43,7 @@ class GameVisibilityApiTests {
 
     @Test
     void showsASoloGameOnlyToItsOwner() {
-        UUID solo = creator.client().post().uri("/api/games")
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody()
-                .id();
+        UUID solo = SoloGames.start(creator.client()).id();
 
         read(creator, solo).expectStatus().isOk();
         expectNotAPlayer(read(invited, solo), solo);

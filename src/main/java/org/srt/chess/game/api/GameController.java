@@ -27,21 +27,18 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.srt.chess.game.GameListResponse;
-import org.srt.chess.game.GameMode;
 import org.srt.chess.game.GameResponse;
 import org.srt.chess.game.GameService;
-import org.srt.chess.game.clock.TimeControl;
 import org.srt.chess.user.AuthenticatedUser;
 
 import java.net.URI;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
  * The game resource (ADR 0010). It only maps HTTP to {@link GameService} and back.
  * <p>
  * Errors are problem details. {@link GameExceptionHandler} maps the game's own errors. Spring MVC reports malformed
- * requests as 400 by itself: an id that is not a UUID, a missing body, or a blank {@code move}.
+ * requests as 400 by itself: an id that is not a UUID, a missing body, a missing mode, or a blank {@code move}.
  * <p>
  * Every endpoint needs login (ADR 0019), and the logged-in user is who the game's rules ask about: whether they are a
  * player, and which side they play (ADR 0020). A logged-in user who may not make a change gets 403; 401 is left to
@@ -68,12 +65,12 @@ class GameController {
     /**
      * Starts a game. Answers 201 with the game, and its URL in the {@code Location} header.
      * <p>
-     * The body is optional, so a request without one starts a solo game, owned by the caller. A friend game names its
+     * The body names the mode: {@code {"mode": "SOLO"}} starts a solo game, owned by the caller. A friend game names its
      * opponent, the only user who may join it (ADR 0021), e.g. {@code {"mode": "FRIEND", "opponent": "anna"}}: the
      * caller becomes its first player, and the answer carries their color. It may have a time control, e.g.
      * {@code "timeControl": {"minutes": 3, "incrementSeconds": 2}} (ADR 0018).
      */
-    @Operation(summary = "Start a game", description = "Without a body, starts a solo game. With "
+    @Operation(summary = "Start a game", description = "With `{\"mode\": \"SOLO\"}`, starts a solo game. With "
             + "`{\"mode\": \"FRIEND\", \"opponent\": \"anna\"}`, starts a game that only that user may join: the "
             + "caller becomes the first player and gets `yourColor`. A friend game may have a `timeControl`; without "
             + "one it has no time limit.")
@@ -81,7 +78,7 @@ class GameController {
             headers = @Header(name = "Location", description = "The game's URL",
                     schema = @Schema(type = "string", format = "uri")),
             content = @Content(schema = @Schema(implementation = GameResponse.class)))
-    @ApiResponse(responseCode = "400", description = "An unknown mode, another field in the body, a time control "
+    @ApiResponse(responseCode = "400", description = "A missing body or mode, an unknown mode, another field in the body, a time control "
             + "that isn't one of the allowed ones or lacks a field, a friend game without an opponent, an opponent "
             + "that can't be a username, or a time control or an opponent on a solo game",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
@@ -89,11 +86,8 @@ class GameController {
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping
     ResponseEntity<GameResponse> start(@AuthenticationPrincipal AuthenticatedUser user,
-            @Valid @RequestBody(required = false) StartGameRequest request) {
-        GameMode mode = Optional.ofNullable(request).map(StartGameRequest::mode).orElse(GameMode.SOLO);
-        TimeControl timeControl = Optional.ofNullable(request).map(StartGameRequest::timeControl).orElse(null);
-        String opponent = Optional.ofNullable(request).map(StartGameRequest::opponent).orElse(null);
-        GameResponse game = gameService.start(user.id(), mode, timeControl, opponent);
+            @Valid @RequestBody StartGameRequest request) {
+        GameResponse game = gameService.start(user.id(), request.mode(), request.timeControl(), request.opponent());
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(game.id())

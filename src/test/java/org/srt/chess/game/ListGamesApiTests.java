@@ -48,7 +48,7 @@ class ListGamesApiTests {
 
     @Test
     void listsMyGamesInProgressFirstThenTheOneThatChangedLastFirst() {
-        UUID left = start(me, "{}");
+        UUID left = SoloGames.start(me).id();
         UUID joined = FriendGames.start(myAccount, friend, new TimeControl(3, 2)).id();
         UUID waiting = FriendGames.start(myAccount, friend).id();
         // Joining changes the game after the waiting one was started, and leaving changes the solo game last.
@@ -76,8 +76,8 @@ class ListGamesApiTests {
 
     @Test
     void doesNotListTheGamesOfOthers() {
-        UUID mine = start(me, "{}");
-        start(friend.client(), "{}");
+        UUID mine = SoloGames.start(me).id();
+        SoloGames.start(friend.client());
         UUID watched = FriendGames.start(friend, myAccount).id();
         me.get().uri("/api/games/{id}", watched).exchange().expectStatus().isOk();
 
@@ -94,9 +94,9 @@ class ListGamesApiTests {
 
     @Test
     void splitsTheGamesIntoPages() {
-        UUID oldest = start(me, "{}");
-        UUID middle = start(me, "{}");
-        UUID newest = start(me, "{}");
+        UUID oldest = SoloGames.start(me).id();
+        UUID middle = SoloGames.start(me).id();
+        UUID newest = SoloGames.start(me).id();
 
         GameListResponse first = list(me, "/api/games?size=2");
         GameListResponse second = list(me, "/api/games?page=1&size=2");
@@ -121,19 +121,6 @@ class ListGamesApiTests {
         anonymousClient.get().uri("/api/games")
                 .exchange()
                 .expectStatus().isUnauthorized();
-    }
-
-    private static UUID start(RestTestClient client, String body) {
-        GameResponse game = client.post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(GameResponse.class)
-                .returnResult()
-                .getResponseBody();
-        assertThat(game).isNotNull();
-        return game.id();
     }
 
     private static GameListResponse list(RestTestClient client, String uri) {
