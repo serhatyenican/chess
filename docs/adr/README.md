@@ -27,7 +27,7 @@ To start a new one, copy [`template.md`](template.md) and give it the next numbe
 | [0017](0017-resign-and-draw-offers.md) | Resign and agree draws with `PATCH` of the status, draw offers as a sub-resource | Accepted, winner rule widened by [0018](0018-game-clocks.md) |
 | [0018](0018-game-clocks.md) | Keep game clocks on the game row, end games on time with a scheduled job | Accepted |
 | [0019](0019-accounts-and-login-sessions.md) | Accounts with username and password, logged in by a session cookie stored in Postgres | Accepted |
-| [0020](0020-players-are-accounts.md) | A player of a game is an account, player tokens and the old games go | Accepted, watchers and open friend games removed by [0021](0021-game-invites.md) |
+| [0020](0020-players-are-accounts.md) | A player of a game is an account, player tokens and the old games go | Accepted, watchers and open friend games removed by [0021](0021-game-invites.md), `youPlay` removed by #295 |
 | [0021](0021-game-invites.md) | Start a friend game for one named opponent, without a friends list and without watchers | Accepted, the invited user's view removed by [0023](0023-only-players-see-a-game.md) |
 | [0022](0022-engine-as-separate-gradle-module.md) | Make the engine a Gradle module of its own | Accepted |
 | [0023](0023-only-players-see-a-game.md) | Show a game only to its players, not to its invited user before they join | Accepted |
