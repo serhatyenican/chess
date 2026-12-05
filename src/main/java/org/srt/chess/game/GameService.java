@@ -316,11 +316,16 @@ public class GameService {
     }
 
     /**
-     * Returns the logged-in user as a reference, without loading the row: a new player only needs its id. Its
-     * username is loaded when an answer reads it, in the same transaction.
+     * Loads the logged-in user. A reference from {@code getReferenceById} would save no query (#297): Hibernate loads
+     * the row on the first call to {@code id()}, which it doesn't know as the id getter, and the answer reads the
+     * username anyway.
+     *
+     * @throws IllegalStateException if there is no such account: the session belongs to an account, and accounts
+     *                               can't be deleted, so that is our own mistake
      */
     private User user(UUID userId) {
-        return userRepository.getReferenceById(userId);
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalStateException("No account with id " + userId));
     }
 
     private Instant now() {
