@@ -1,6 +1,7 @@
 # 0020. A player of a game is an account, player tokens and the old games go
 
-- Status: Accepted; watchers and open friend games removed by [0021](0021-game-invites.md)
+- Status: Accepted; watchers and open friend games removed by [0021](0021-game-invites.md); `youPlay` removed from
+  `GameResponse` by #295, since only players see a game ([0023](0023-only-players-see-a-game.md))
 - Date: 2026-12-01
 
 ## Context
