@@ -51,6 +51,22 @@ flowchart LR
   Testing Library for the frontend. GitHub Actions runs them on every pull request and pushes the app image to GHCR.
   Deploys run from a laptop with `infra/deploy.sh`, so GitHub holds no AWS credentials (ADR 0013).
 
+### One instance only
+
+The app runs as a single Spring Boot instance, and some parts of it only work within one JVM. Behind a load balancer
+with several instances:
+
+| Part | With several instances |
+|---|---|
+| Live updates | **Break.** A change is announced as a Spring event, which only reaches its own JVM, and the in-memory STOMP broker only knows its own WebSocket connections. A player connected to another instance doesn't see the opponent's move until their page reconnects and loads the game again. |
+| Presence | **Breaks.** Who has a game open is counted in memory (`PresenceTracker`), so each instance only sees its own connections, and a player on another instance shows as offline. |
+| Ending games on time | **Works, twice over.** `GameTimeoutJob` runs on every instance; optimistic locking turns down the second ending, so a game still ends once. |
+| Login and REST | **Work.** Sessions are stored in PostgreSQL (Spring Session JDBC), and every game change is checked against the game's `version`. |
+
+To run several instances, live updates would go through an external broker that every instance relays to (RabbitMQ
+or ActiveMQ), or through a channel between instances such as PostgreSQL `LISTEN`/`NOTIFY`. Presence would need a
+shared store. [ADR 0016](docs/adr/0016-live-game-updates.md) names this as the point to revisit.
+
 Every significant decision, with its reasons and the options weighed, is an ADR in [`docs/adr/`](docs/adr/).
 
 ## Tech stack
