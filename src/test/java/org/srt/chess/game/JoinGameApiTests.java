@@ -85,7 +85,6 @@ class JoinGameApiTests {
 
         assertThat(game).isNotNull();
         assertThat(game.yourColor()).isEqualTo(Color.BLACK);
-        assertThat(game.youPlay()).isTrue();
         assertThat(game.waitingForOpponent()).isFalse();
         assertThat(game.legalMoves()).as("white can move now").hasSize(20);
         assertThat(game.whitePlayer()).isEqualTo(creatorName);
@@ -108,7 +107,6 @@ class JoinGameApiTests {
                 .jsonPath("$.waitingForOpponent").isEqualTo(false)
                 .jsonPath("$.legalMoves.length()").isEqualTo(20)
                 .jsonPath("$.yourColor").isEqualTo("WHITE")
-                .jsonPath("$.youPlay").isEqualTo(true)
                 .jsonPath("$.whitePlayer").isEqualTo(creatorName)
                 .jsonPath("$.blackPlayer").isEqualTo(opponentName);
     }

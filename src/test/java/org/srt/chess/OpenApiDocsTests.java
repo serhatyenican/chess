@@ -74,7 +74,7 @@ class OpenApiDocsTests {
                                 "id", "version", "fen", "sideToMove", "check", "status", "mode", "waitingForOpponent",
                                 "whitePlayer", "blackPlayer", "invitedUser", "winner", "drawOfferedBy", "timeControl",
                                 "whiteTimeLeftMs", "blackTimeLeftMs", "runningClock", "lastMove", "moves",
-                                "legalMoves", "yourColor", "youPlay"));
+                                "legalMoves", "yourColor"));
     }
 
     @Test

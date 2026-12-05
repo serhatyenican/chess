@@ -56,7 +56,7 @@ See `docs/adr/` for the reasoning behind each choice.
   one per color, and one user can't take both seats (joining your own game answers 409). Who may change a game is
   decided by the logged-in user; a logged-in user who may not gets 403 ("Not a player", "Not your turn"). Only a
   game's players may read it or subscribe to it (ADR 0023; 403 "Not a player", or a STOMP `ERROR` frame).
-  `GameResponse` has `yourColor` (null in a solo game), `youPlay` and the usernames `whitePlayer`/`blackPlayer`.
+  `GameResponse` has `yourColor` (null in a solo game) and the usernames `whitePlayer`/`blackPlayer`.
   Presence is tracked by the user of the STOMP connection. The migration to accounts deleted all games stored before v4.
 - Game invites (ADR 0021, v4 · M4): no friends list. Every friend game is started for one opponent,
   `opponent` (a username, any letter case; required for a friend game, 400 without it) in `POST /api/games`, stored
@@ -70,7 +70,7 @@ See `docs/adr/` for the reasoning behind each choice.
 - The server is the authority on chess rules and validates every move.
 - REST endpoints handle the game lifecycle and moves; from v2, WebSockets push moves to the opponent.
 - Live updates (ADR 0016): STOMP at `/api/ws` with the simple broker. After each change commits, the whole game goes to
-  `/topic/games/{id}` (as nobody's own view: `yourColor` null, `youPlay` false); browsers order updates by the game's
+  `/topic/games/{id}` (as nobody's own view: `yourColor` null); browsers order updates by the game's
   `version` and catch up with `GET` after every (re)connect. Moves stay on REST. Presence goes to
   `/topic/games/{id}/presence` and counts only players. `SubscriptionGuard` lets only a game's players subscribe to
   these two topics, and refuses every other destination with an `ERROR` frame.

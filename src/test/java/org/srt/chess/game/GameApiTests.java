@@ -73,7 +73,6 @@ class GameApiTests {
         assertThat(game.legalMoves()).hasSize(20).contains("e2e4", "g1f3");
         assertThat(game.moves()).isEmpty();
         assertThat(game.yourColor()).as("the owner plays both sides").isNull();
-        assertThat(game.youPlay()).isTrue();
         assertThat(game.whitePlayer()).as("the owner plays both sides").isEqualTo(username);
         assertThat(game.blackPlayer()).isEqualTo(username);
     }
@@ -138,7 +137,6 @@ class GameApiTests {
                           "winner": null,
                           "drawOfferedBy": null,
                           "yourColor": null,
-                          "youPlay": true,
                           "moves": []
                         }
                         """)

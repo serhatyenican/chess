@@ -133,7 +133,6 @@ describe('looking back at earlier moves', () => {
       sideToMove: 'WHITE',
       lastMove: 'b8c6',
       yourColor: null,
-      youPlay: false,
       moves: [...GAME.moves, { ply: 4, uci: 'b8c6', san: 'Nc6', fen: AFTER_NC6 }],
     })
 
@@ -145,7 +144,7 @@ describe('looking back at earlier moves', () => {
   it('follows the game again for good once the move looked at is taken back', async () => {
     const { user } = await openGame(GAME)
     await user.click(screen.getByRole('button', { name: 'e4' }))
-    const pushed = { ...GAME, yourColor: null, youPlay: false }
+    const pushed = { ...GAME, yourColor: null }
 
     // Two moves taken back: e4, the move looked at, is now the newest, so the board follows the game.
     liveGame.push({ ...pushed, version: 4, fen: AFTER_E4, sideToMove: 'BLACK', moves: GAME.moves.slice(0, 1) })

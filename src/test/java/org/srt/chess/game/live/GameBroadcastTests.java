@@ -169,9 +169,7 @@ class GameBroadcastTests {
 
         // The joiner and the mover each got their own color in their answer, but a push goes to everyone.
         for (int i = 0; i < 2; i++) {
-            assertThat(game.next())
-                    .contains("\"yourColor\":null")
-                    .contains("\"youPlay\":false");
+            assertThat(game.next()).contains("\"yourColor\":null");
         }
     }
 

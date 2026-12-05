@@ -73,7 +73,7 @@ class GameVisibilityApiTests {
         FriendGames.join(invited, id);
 
         read(invited, id).expectStatus().isOk()
-                .expectBody().jsonPath("$.youPlay").isEqualTo(true);
+                .expectBody().jsonPath("$.yourColor").isNotEmpty();
     }
 
     @Test

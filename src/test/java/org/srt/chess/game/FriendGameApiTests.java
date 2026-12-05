@@ -77,7 +77,6 @@ class FriendGameApiTests {
                 .getResponseBody();
         assertThat(afterWhite).isNotNull();
         assertThat(afterWhite.yourColor()).isEqualTo(Color.WHITE);
-        assertThat(afterWhite.youPlay()).isTrue();
         assertThat(afterWhite.sideToMove()).isEqualTo(Color.BLACK);
 
         move(black, "e7e5").expectStatus().isCreated();
@@ -117,8 +116,6 @@ class FriendGameApiTests {
     void showsEachPlayerTheirColor() {
         assertThat(get(white).yourColor()).isEqualTo(Color.WHITE);
         assertThat(get(black).yourColor()).isEqualTo(Color.BLACK);
-        assertThat(get(white).youPlay()).isTrue();
-        assertThat(get(black).youPlay()).isTrue();
     }
 
     @Test
@@ -203,8 +200,7 @@ class FriendGameApiTests {
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
-                .jsonPath("$.yourColor").isEmpty()
-                .jsonPath("$.youPlay").isEqualTo(true);
+                .jsonPath("$.yourColor").isEmpty();
     }
 
     private RestTestClient.ResponseSpec move(RestTestClient caller, String move) {

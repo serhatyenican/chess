@@ -118,13 +118,11 @@ class GameController {
 
     /**
      * Returns the game, so its link opens it again, also from another device. Only its players may read it, whatever
-     * its status, not the invited user before they join (ADR 0023); {@code youPlay} and {@code yourColor} say whether
-     * and which side the caller plays. An unknown id answers 404 before anyone is refused: ids are random, so that
-     * reveals nothing.
+     * its status, not the invited user before they join (ADR 0023); {@code yourColor} says which side the caller plays
+     * in a friend game. An unknown id answers 404 before anyone is refused: ids are random, so that reveals nothing.
      */
     @Operation(summary = "Get a game", description = "Only the game's players may see it, not the invited user "
-            + "before they join. `youPlay` says whether the caller is a player of the game, `yourColor` which side "
-            + "they play in a friend game.")
+            + "before they join. `yourColor` says which side the caller plays in a friend game.")
     @ApiResponse(responseCode = "200", description = "The game")
     @ApiResponse(responseCode = "400", description = "The id is not a UUID", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))

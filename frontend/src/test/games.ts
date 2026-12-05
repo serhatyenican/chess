@@ -39,7 +39,6 @@ export const NEW_GAME: Game = {
   moves: [],
   legalMoves: ['e2e4', 'g1f3'],
   yourColor: null,
-  youPlay: true,
 }
 
 /** A friend game just started for 'friend', as its creator sees it: they play White, and it waits for the friend. */
