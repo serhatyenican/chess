@@ -21,7 +21,7 @@ type GameBoardProps = {
   onMove: (move: string) => void
   /** True while the board takes no moves: while one is being sent, or when it isn't the viewer's turn. */
   disabled: boolean
-  /** The side at the bottom of the board: a player's own color, White in a solo game or for the invited user. */
+  /** The side at the bottom of the board: a player's own color, White in a solo game. */
   orientation: Color
 }
 

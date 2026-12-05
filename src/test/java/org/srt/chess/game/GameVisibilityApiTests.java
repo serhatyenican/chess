@@ -17,8 +17,8 @@ import java.util.UUID;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 /**
- * Who may read a game with {@code GET /api/games/{id}} (#238, ADR 0021): only its players and its invited user,
- * whatever its status. Everyone else who is logged in gets 403, and there are no watchers any more.
+ * Who may read a game with {@code GET /api/games/{id}} (#238, #293, ADR 0023): only its players, whatever its status.
+ * Everyone else who is logged in gets 403, also the invited user before they join; there are no watchers.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -59,32 +59,41 @@ class GameVisibilityApiTests {
     }
 
     @Test
-    void showsAWaitingGameToItsInvitedUserBeforeTheyJoin() {
+    void showsAWaitingGameOnlyToItsCreatorNotToItsInvitedUserBeforeTheyJoin() {
         UUID id = FriendGames.start(creator, invited).id();
 
-        read(invited, id).expectStatus().isOk()
-                .expectBody()
-                .jsonPath("$.youPlay").isEqualTo(false)
-                .jsonPath("$.invitedUser").isEqualTo(invited.username());
+        read(creator, id).expectStatus().isOk();
+        expectNotAPlayer(read(invited, id), id);
         expectNotAPlayer(read(stranger, id), id);
     }
 
     @Test
-    void stillShowsTheGameToTheInvitedUserAfterTheyDeclined() {
+    void showsTheGameToTheInvitedUserOnceTheyJoin() {
         UUID id = FriendGames.start(creator, invited).id();
-        changeStatus(invited, id, "DECLINED");
+        FriendGames.join(invited, id);
 
         read(invited, id).expectStatus().isOk()
-                .expectBody().jsonPath("$.status").isEqualTo("DECLINED");
+                .expectBody().jsonPath("$.youPlay").isEqualTo(true);
     }
 
     @Test
-    void stillShowsTheGameToTheInvitedUserAfterTheCreatorCancelled() {
+    void showsADeclinedGameOnlyToItsCreator() {
+        UUID id = FriendGames.start(creator, invited).id();
+        changeStatus(invited, id, "DECLINED");
+
+        read(creator, id).expectStatus().isOk()
+                .expectBody().jsonPath("$.status").isEqualTo("DECLINED");
+        expectNotAPlayer(read(invited, id), id);
+    }
+
+    @Test
+    void showsACancelledGameOnlyToItsCreator() {
         UUID id = FriendGames.start(creator, invited).id();
         changeStatus(creator, id, "LEFT");
 
-        read(invited, id).expectStatus().isOk()
+        read(creator, id).expectStatus().isOk()
                 .expectBody().jsonPath("$.status").isEqualTo("LEFT");
+        expectNotAPlayer(read(invited, id), id);
     }
 
     @Test
@@ -109,6 +118,6 @@ class GameVisibilityApiTests {
                 .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .expectBody()
                 .jsonPath("$.title").isEqualTo("Not a player")
-                .jsonPath("$.detail").isEqualTo("Only the players of game " + id + " and its invited user may see it");
+                .jsonPath("$.detail").isEqualTo("Only the players of game " + id + " may see it");
     }
 }

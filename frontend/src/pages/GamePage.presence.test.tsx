@@ -1,7 +1,6 @@
 import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Game } from '../api/game'
-import { joinGame } from '../api/games'
 import { FRIEND_GAME_WAITING, GAME_LEFT, NEW_GAME } from '../test/games'
 import { liveGame } from '../test/liveGame'
 import { openGame } from '../test/openGame'
@@ -44,18 +43,6 @@ describe('a player', () => {
 
     liveGame.drop()
     expect(presenceLines()).toEqual([])
-  })
-
-  it('connects again after joining, so the server counts them as a player that is online', async () => {
-    const { user } = await openGame({ ...FRIEND_GAME_WAITING, yourColor: null, youPlay: false })
-    vi.mocked(joinGame).mockResolvedValue({ ...FULL, yourColor: 'BLACK', youPlay: true })
-    expect(liveGame.connectionsOpened()).toBe(1)
-
-    await user.click(screen.getByRole('button', { name: 'Join game' }))
-
-    expect(await screen.findByText('You play Black.')).toBeInTheDocument()
-    expect(liveGame.connectionsOpened()).toBe(2)
-    expect(liveGame.watchedGameId()).toBe(FULL.id)
   })
 })
 

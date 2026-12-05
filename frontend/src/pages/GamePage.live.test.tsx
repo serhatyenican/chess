@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Game } from '../api/game'
-import { getGame, joinGame } from '../api/games'
+import { getGame } from '../api/games'
 import { FRIEND_GAME_WAITING, GAME_AFTER_E4, NEW_GAME } from '../test/games'
 import { liveGame } from '../test/liveGame'
 import { openGame } from '../test/openGame'
@@ -94,30 +94,5 @@ describe('a player', () => {
 
     expect(await screen.findByText('Your turn')).toBeInTheDocument()
     expect(screen.getByText('You play Black.')).toBeInTheDocument()
-  })
-
-  it('becomes a player even when their join is pushed before its own answer arrives', async () => {
-    // TEST_USER is the invited user of a game anna started.
-    const open: Game = {
-      ...FRIEND_GAME_WAITING,
-      whitePlayer: 'anna',
-      invitedUser: 'serhat',
-      yourColor: null,
-      youPlay: false,
-    }
-    const joined: Game = { ...open, version: 1, waitingForOpponent: false, legalMoves: ['e2e4'] }
-    let answerJoin: (game: Game) => void = () => {}
-    vi.mocked(joinGame).mockReturnValue(new Promise((resolve) => (answerJoin = resolve)))
-    const { user } = await openGame(open)
-
-    await user.click(screen.getByRole('button', { name: 'Join game' }))
-    liveGame.push(joined)
-    // The push says nobody's color, so until the answer arrives the page doesn't know this user plays Black.
-    expect(await screen.findByText('White to move')).toBeInTheDocument()
-
-    answerJoin({ ...joined, yourColor: 'BLACK' })
-
-    expect(await screen.findByText('You play Black.')).toBeInTheDocument()
-    expect(screen.getByText("Opponent's turn")).toBeInTheDocument()
   })
 })

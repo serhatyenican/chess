@@ -149,7 +149,7 @@ export interface paths {
         };
         /**
          * Get a game
-         * @description Only the game's players and its invited user may see it. `youPlay` says whether the caller is a player of the game, `yourColor` which side they play in a friend game.
+         * @description Only the game's players may see it, not the invited user before they join. `youPlay` says whether the caller is a player of the game, `yourColor` which side they play in a friend game.
          */
         get: operations["get_1"];
         put?: never;
@@ -369,11 +369,11 @@ export interface components {
             /** @description The moves the side to move can play, in UCI notation such as "e7e8q", so the board needs no copy of the rules; empty while the game waits for the opponent and once it has ended */
             legalMoves: string[];
             /**
-             * @description The color the logged-in user plays in this friend game; null in a solo game, whose owner plays both sides, for the invited user before they join, and in every pushed update
+             * @description The color the logged-in user plays in this friend game; null in a solo game, whose owner plays both sides, in the answer to the invited user's decline, and in every pushed update
              * @enum {string|null}
              */
             yourColor: "WHITE" | "BLACK" | null;
-            /** @description Whether the logged-in user is a player of this game: its owner, or a player of a friend game. False for the invited user before they join, and in every pushed update, which is the same for everyone; keep the value from the last REST answer */
+            /** @description Whether the logged-in user is a player of this game: its owner, or a player of a friend game. False in the answer to the invited user's decline, and in every pushed update, which is the same for everyone; keep the value from the last REST answer */
             youPlay: boolean;
         };
         /** @description A move played in a game */
@@ -1060,7 +1060,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description The caller is neither a player of the game nor its invited user */
+            /** @description The caller is not a player of the game */
             403: {
                 headers: {
                     [name: string]: unknown;

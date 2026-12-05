@@ -8,8 +8,8 @@ import org.srt.chess.game.GameChanged;
 import java.util.UUID;
 
 /**
- * Sends every changed game to its STOMP topic, {@code /topic/games/{id}}, where its players and its invited user may
- * subscribe ({@link SubscriptionGuard}), and which players are online to {@code /topic/games/{id}/presence} (ADR 0016).
+ * Sends every changed game to its STOMP topic, {@code /topic/games/{id}}, where its players may subscribe
+ * ({@link SubscriptionGuard}), and which players are online to {@code /topic/games/{id}/presence} (ADR 0016).
  * <p>
  * A {@code @TransactionalEventListener} runs after the transaction that published the event has committed, so nobody
  * is told about a change that is then rolled back, and a rejected request sends nothing. This keeps

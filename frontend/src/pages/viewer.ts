@@ -5,19 +5,15 @@ import { opponent } from '../chess/colors'
  * Who is looking at a game, which decides what the game page offers them (ADR 0020). One case per situation, so the
  * page can't mix them up, e.g. show a Join button to a player.
  *
- * Only a game's players and its invited user may see it (ADR 0021): there are no watchers. It comes from the game
- * alone: the server answers every request with `youPlay` and `yourColor` for the logged-in user.
+ * Only a game's players may see it (ADR 0023): there are no watchers, and the invited user joins from the start page
+ * before opening the game. It comes from the game alone: the server answers every request with `youPlay` and
+ * `yourColor` for the logged-in user.
  */
 export type Viewer =
   /** The owner of a solo game, who moves both sides. */
   | { kind: 'solo' }
   /** One of the two players of a friend game. */
   | { kind: 'player'; color: Color }
-  /**
-   * The user a friend game is meant for, who hasn't joined: they may join while it waits, and still see it after
-   * declining or after its creator cancelled.
-   */
-  | { kind: 'invited' }
 
 export function viewerOf(game: Game): Viewer {
   if (game.mode === 'SOLO') {
@@ -25,13 +21,12 @@ export function viewerOf(game: Game): Viewer {
     if (!game.youPlay) throw new Error('A solo game seen by someone who does not own it')
     return { kind: 'solo' }
   }
-  if (game.yourColor) {
-    return { kind: 'player', color: game.yourColor }
-  }
-  return { kind: 'invited' }
+  // The server shows a friend game only to its players, who each have a color.
+  if (!game.yourColor) throw new Error('A friend game seen by someone who does not play it')
+  return { kind: 'player', color: game.yourColor }
 }
 
-/** The side at the bottom of the board: a player's own, White for everyone else. */
+/** The side at the bottom of the board: a player's own, White in a solo game. */
 export function boardSide(viewer: Viewer): Color {
   return viewer.kind === 'player' ? viewer.color : 'WHITE'
 }
@@ -43,8 +38,6 @@ export function canMoveNow(viewer: Viewer, game: Game): boolean {
       return true
     case 'player':
       return viewer.color === game.sideToMove
-    case 'invited':
-      return false
   }
 }
 
@@ -60,8 +53,7 @@ export type EndAction = 'leave' | 'cancel' | 'resign'
  * both buttons, or one the server would refuse.
  *
  * A game in progress can be left where nobody could win: a solo game, or a friend game whose invited user hasn't
- * joined yet, which cancels the invite. Once both players are there, a player can only resign. The invited user can do
- * neither: they decline.
+ * joined yet, which cancels the invite. Once both players are there, a player can only resign.
  */
 export function endAction(viewer: Viewer, game: Game): EndAction | null {
   if (game.status !== 'IN_PROGRESS') {
@@ -72,8 +64,6 @@ export function endAction(viewer: Viewer, game: Game): EndAction | null {
       return 'leave'
     case 'player':
       return game.waitingForOpponent ? 'cancel' : 'resign'
-    case 'invited':
-      return null
   }
 }
 
@@ -87,7 +77,7 @@ export function canUndo(viewer: Viewer, game: Game): boolean {
 
 /**
  * What a player sees of draw offers in a running friend game with both players (ADR 0017), or null where there are
- * none: in a solo game, while the game waits for its second player, once it has ended, and for the invited user. One
+ * none: in a solo game, while the game waits for its second player, and once it has ended. One
  * case per situation, so the page can't offer a draw on top of an open one.
  */
 export type DrawOfferView =
@@ -108,7 +98,6 @@ export function drawOfferView(viewer: Viewer, game: Game): DrawOfferView | null 
       if (!by) return { kind: 'noOffer' }
       return by === viewer.color ? { kind: 'yours' } : { kind: 'toYou', by }
     case 'solo':
-    case 'invited':
       return null
   }
 }
@@ -126,7 +115,6 @@ export function presenceShown(viewer: Viewer, game: Game): Color[] {
     case 'player':
       return [opponent(viewer.color)]
     case 'solo':
-    case 'invited':
       return []
   }
 }

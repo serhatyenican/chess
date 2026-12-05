@@ -78,8 +78,8 @@ class ListGamesApiTests {
     void doesNotListTheGamesOfOthers() {
         UUID mine = SoloGames.start(me).id();
         SoloGames.start(friend.client());
-        UUID watched = FriendGames.start(friend, myAccount).id();
-        me.get().uri("/api/games/{id}", watched).exchange().expectStatus().isOk();
+        // A game I'm only invited to isn't mine until I join it.
+        FriendGames.start(friend, myAccount);
 
         assertThat(list(me, "/api/games").games()).extracting(GameSummary::id).containsExactly(mine);
     }

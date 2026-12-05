@@ -15,8 +15,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Lets a STOMP connection subscribe only to the live updates of a game its user may see: a player or the invited
- * user (ADR 0021), the same rule as {@code GET /api/games/{id}}. That is {@code /topic/games/{id}} and
+ * Lets a STOMP connection subscribe only to the live updates of a game its user plays (ADR 0023), the same rule as
+ * {@code GET /api/games/{id}}. That is {@code /topic/games/{id}} and
  * {@code /topic/games/{id}/presence}; every other destination is refused, so a topic added later stays closed until
  * it is allowed here.
  * <p>
@@ -73,7 +73,7 @@ class SubscriptionGuard implements ChannelInterceptor {
                 .orElse(false);
         return allowed
                 ? Optional.empty()
-                : Optional.of("Only the players of game " + gameId.get() + " and its invited user may see it");
+                : Optional.of("Only the players of game " + gameId.get() + " may see it");
     }
 
     /**

@@ -163,19 +163,6 @@ class PresenceApiTests {
     }
 
     @Test
-    void neverShowsTheInvitedUserOnlineBeforeTheyJoin() throws Exception {
-        presence.next(Presence.class);
-        StompTestClient tab = open(StompTestClient.connect(port, black.cookieHeader(), messagingTemplate,
-                jsonMapper));
-
-        tab.subscribe(GameBroadcaster.topic(id));
-        // Had the subscription above made anyone online, that push would come before the one for this one.
-        tab.subscribe(GameBroadcaster.presenceTopic(id));
-
-        assertThat(presence.next(Presence.class)).isEqualTo(NOBODY);
-    }
-
-    @Test
     void neverShowsAPlayerOnlineInAnotherGame() throws Exception {
         presence.next(Presence.class);
         UUID otherGame = FriendGames.start(white, black).id();

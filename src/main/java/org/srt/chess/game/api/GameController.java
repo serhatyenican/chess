@@ -117,17 +117,18 @@ class GameController {
     }
 
     /**
-     * Returns the game, so its link opens it again, also from another device. Only its players and its invited user
-     * may read it, whatever its status (ADR 0021); {@code youPlay} and {@code yourColor} say whether and which side
-     * the caller plays. An unknown id answers 404 before anyone is refused: ids are random, so that reveals nothing.
+     * Returns the game, so its link opens it again, also from another device. Only its players may read it, whatever
+     * its status, not the invited user before they join (ADR 0023); {@code youPlay} and {@code yourColor} say whether
+     * and which side the caller plays. An unknown id answers 404 before anyone is refused: ids are random, so that
+     * reveals nothing.
      */
-    @Operation(summary = "Get a game", description = "Only the game's players and its invited user may see it. "
-            + "`youPlay` says whether the caller is a player of the game, `yourColor` which side they play in a "
-            + "friend game.")
+    @Operation(summary = "Get a game", description = "Only the game's players may see it, not the invited user "
+            + "before they join. `youPlay` says whether the caller is a player of the game, `yourColor` which side "
+            + "they play in a friend game.")
     @ApiResponse(responseCode = "200", description = "The game")
     @ApiResponse(responseCode = "400", description = "The id is not a UUID", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "403", description = "The caller is neither a player of the game nor its invited user",
+    @ApiResponse(responseCode = "403", description = "The caller is not a player of the game",
             content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "No game with this id", content = @Content(
             mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetail.class)))
