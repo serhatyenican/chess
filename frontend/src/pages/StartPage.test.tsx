@@ -35,7 +35,6 @@ describe('StartPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Play solo' }))
 
-    // No mode, so no request body: the server starts a solo game, as in v1.
     expect(startGame).toHaveBeenCalledExactlyOnceWith({ mode: 'SOLO' })
     await expectGamePageOf(GAME.id)
   })

@@ -3,6 +3,7 @@ package org.srt.chess.security;
 import org.junit.jupiter.api.Test;
 import org.srt.chess.LoggedInClient;
 import org.srt.chess.TestcontainersConfiguration;
+import org.srt.chess.game.SoloGames;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,7 +12,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
-import java.util.Map;
 import java.util.UUID;
 
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
@@ -53,11 +53,7 @@ class LoginRequiredApiTests {
 
     @Test
     void letsALoggedInUserStartAGame() {
-        LoggedInClient.sharedFor(anonymousClient).client().post().uri("/api/games")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("mode", "SOLO"))
-                .exchange()
-                .expectStatus().isCreated();
+        SoloGames.start(LoggedInClient.sharedFor(anonymousClient).client());
     }
 
     @Test
