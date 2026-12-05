@@ -3,7 +3,7 @@ import { opponent } from '../chess/colors'
 
 /**
  * Who is looking at a game, which decides what the game page offers them (ADR 0020). One case per situation, so the
- * page can't mix them up, e.g. show a Join button to a player.
+ * page can't mix them up, e.g. offer a draw in a solo game.
  *
  * Only a game's players may see it (ADR 0023): there are no watchers, and the invited user joins from the start page
  * before opening the game. It comes from the game alone: the server answers every request with `youPlay` and
