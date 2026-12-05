@@ -43,16 +43,16 @@ class GameTimeoutJob {
     @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.SECONDS)
     void endGamesOutOfTime() {
         Instant now = GameClock.now(clock);
-        gameRepository.findIdsOutOfTime(now).forEach(id -> endOnTime(id, now));
+        gameRepository.findIdsOutOfTime(now).forEach(gameId -> endOnTime(gameId, now));
     }
 
-    private void endOnTime(UUID id, Instant now) {
+    private void endOnTime(UUID gameId, Instant now) {
         try {
-            gameTimeouts.endOnTime(id, now);
+            gameTimeouts.endOnTime(gameId, now);
         } catch (ObjectOptimisticLockingFailureException e) {
-            log.debug("Game {} changed while ending it on time; the next run looks again", id);
+            log.debug("Game {} changed while ending it on time; the next run looks again", gameId);
         } catch (RuntimeException e) {
-            log.warn("Could not end game {} on time; the next run tries again", id, e);
+            log.warn("Could not end game {} on time; the next run tries again", gameId, e);
         }
     }
 }
